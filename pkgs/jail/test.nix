@@ -826,8 +826,8 @@
         assert jrow() == "approved (/home/alice/alt/same.jail)", jrow()
         # it keeps its config: attaching with another FILE says so (both still attached at the timeout)
         for f, says in [("dev.jail", True), ("same.jail", False)]:
-            alice(f"cd ~/alt && rc=0; (sleep 7 | timeout 5 script -qfec 'jail --file {f} ~/repoh' /tmp/attach-{f}) >/dev/null 2>&1 || rc=$?; test $rc = 124")
-            out = alice(f"cat /tmp/attach-{f}")
+            out = alice(f"cd ~/alt && rc=0; (sleep 7 | TERM=xterm timeout 5 script -qfec 'jail --file {f} ~/repoh' /tmp/attach-{f}) >/dev/null 2>&1 || rc=$?; echo rc=$rc; cat /tmp/attach-{f}")
+            assert "rc=124" in out, (f, out)
             assert ("keeps the config it started with" in out) == says, (f, out)
         alice("systemctl --user stop 'jail-repoh-*' termh")
 
