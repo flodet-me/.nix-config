@@ -140,6 +140,23 @@ The format, with examples, and how a change is approved: the user guide
   `jail config` branch, never from the environment, so a start always checks.
   A `DIR` whose repository is not this jail's (a nested repository) gets no
   "in effect".
+- `--file FILE` (start and `jail config`): `FILE` is made absolute on the
+  host (its folder by `pwd -P`, its last component as given), its folder
+  opened as fd 4 and the file read by `read_jail` as `.jail` is, so a link
+  in its place is refused. Missing, a directory, or no value: an error
+  before the jail's state is made. The approved copy is still one per jail;
+  `jail.source` next to it holds `FILE`'s path or `.jail` (none: `.jail`).
+  It is rewritten when you approve, and when a start reads the approved text
+  from another source. The prompt, the diff label and the "not applied" line name
+  `FILE`; the fallback line names the source of the approved copy when it
+  is another. Inside, `JAIL_APPLIED_FROM` is that source's path. `jail
+  list` reads the recorded source (`approved (FILE)`), `jail status` reads
+  `.jail` and adds `approved from: FILE`. A shared start writes the hash of
+  what it applied to `shared.sha256`; a start that attaches with `--file`
+  compares `FILE` with it and says when it differs. A `FILE` the jail can
+  write (one in the repository) is no worse than `.jail`: only text you
+  approved applies. Without a terminal a start falls back to the approved
+  copy whichever file it came from (the line says which).
 
 Jailed code can write `.jail`, so `jail` applies only a copy you approved,
 stored outside the jail in `~/.local/share/jails/<name>/jail.approved`, the
@@ -420,7 +437,8 @@ the jail decides only where its data is.
 ## Managing jails
 
 - State per jail: `~/.local/share/jails/<name>/` holds `home/`,
-  `claude-plugin-data/`, `jail.approved`, `mirror.git/` (push URL),
+  `claude-plugin-data/`, `jail.approved`, `jail.source` (where it came
+  from), `shared.sha256` (what the shared jail started with), `mirror.git/` (push URL),
   `resolv.conf`, `var-tmp/` (with `containers`) and `repo` (the repository's path, written by every start;
   jails last started before that have none and show `?` in `jail list`); the
   cache is `~/.cache/jails/<name>/`. The jail never sees this folder, so
@@ -578,6 +596,20 @@ it (a swap after the check) and the jail holds no fd beyond 0 to 2
 the liveness check is covered by construction, the same sandbox, not by a
 test). Every negative check has
 a positive control outside the jail.
+
+`--file FILE` (relative to the current directory): not applied without a
+terminal, on one the prompt names `FILE` and its lines apply while
+`.jail`'s port does not, `jail.source` records it, the next start applies it
+without asking, inside `jail config` names it (`applied from:`), `jail list`
+shows `approved (FILE)` and then `pending (FILE)`, `jail status` shows
+`approved from:`, `jail config --file` checks `FILE` and writes nothing; a
+start without `--file` shows the diff against the copy from `FILE` and
+falls back to it when refused, and the other way round; a linked or too
+large `FILE` is not applied (start and `jail config`, exit status 1), a
+directory, a missing file and a missing value stop before any state is
+made, `jail status --file` is refused; attaching to a running shared jail
+with a differing `FILE` says it keeps its config, with the same text it says
+nothing; the completion offers `--file`, files after it, then folders.
 
 Windows VMs (a fake host home `~/winvm-host`, named by
 `~/.config/winvm/home`, with a 16 MiB qcow2 as `win10`'s base, a dummy key

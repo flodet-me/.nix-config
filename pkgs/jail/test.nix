@@ -671,7 +671,7 @@
     with subtest("jail config checks .jail inside a jail and on the host, and writes nothing"):
         readme = "/run/current-system/sw/share/doc/jail/README.md"
         out = alice("jail --help")
-        assert readme in out and "jail config [DIR]" in out, out
+        assert readme in out and "jail config [--file FILE] [DIR]" in out and "jail [--file FILE] [DIR]" in out, out
         jail(f"grep -q '^# jail' {readme} && grep -q 'jail config' {readme}")
         alice("""
           mkdir -p ~/cfg-ro && git init -q ~/repof && cd ~/repof && git commit -q --allow-empty -m one
@@ -731,6 +731,95 @@
         # nothing approved or stored from inside
         alice("printf 'port 8095\\nro ~/cfg-ro\\n' | cmp - ~/.local/share/jails/repof-*/jail.approved")
         alice("! ls ~/.local/share/jails/repof-*/jail.approved.new ~/.local/share/jails/repof-*/home/.local/share/jails 2>/dev/null")
+
+    with subtest("jail --file FILE: FILE instead of the repository's .jail, approved the same way"):
+        import re
+        alice("""
+          mkdir -p ~/file-ro ~/alt && echo x > ~/file-ro/f && git init -q ~/repoh && cd ~/repoh && git commit -q --allow-empty -m one
+          printf 'port 8098\\n' > .jail
+          printf 'ro ~/file-ro\\n' > ~/alt/dev.jail
+        """)
+        dev = "/home/alice/alt/dev.jail"
+        # ~/file-ro/f: the bind (an approved ro line leaves its mount point in the jail home)
+
+        def at_alt(cmd, a=None, ok=True):
+            # cmd from ~/alt (FILE relative to it): without a terminal, or on one typing a
+            if a is None:
+                return alice(f"cd ~/alt && {cmd} </dev/null 2>&1", ok)
+            rc = f"cd ~/alt && rc=0; printf '{a}\\n' | timeout 60 script -qec {shlex.quote(cmd)} /dev/null || rc=$?; echo rc=$rc; "
+            return alice(rc + ("test $rc = 0" if ok else "test $rc != 0 && test $rc != 124"))
+
+        def oneoff(f, cmd):
+            return f"jail --file {f} ~/repoh -- sh -c {shlex.quote(cmd)}"
+
+        # without a terminal nothing is approved; the message names FILE
+        out = at_alt(oneoff("dev.jail", "test ! -e ~/file-ro/f"))
+        assert f"jail: {dev} is not applied (it changed, and there is no terminal" in out, out
+        alice("! ls ~/.local/share/jails/repoh-*/jail.approved")
+        # on a terminal: the prompt names FILE; FILE's lines apply, .jail's port does not
+        inner = 'test -f ~/file-ro/f && test "$JAIL_IN_EFFECT" = "ports none | ro /home/alice/file-ro | rw none"'
+        out = at_alt(oneoff("dev.jail", inner), "yes")
+        assert f"jail: {dev} asks for:" in out and "jail: in effect: ports none | ro /home/alice/file-ro | rw none" in out, out
+        h = alice("cd ~ && basename ~/.local/share/jails/repoh-*").strip()
+        st = f"/home/alice/.local/share/jails/{h}"
+        assert alice(f"cat {st}/jail.source").strip() == dev
+        # then without asking; inside, jail config names FILE
+        out = at_alt(oneoff("dev.jail", "jail config > ~/repoh/cfg.out 2>&1 || true"))
+        assert "not applied" not in out, out
+        out = alice("cat ~/repoh/cfg.out")
+        assert f"applied from: {dev}" in out and "in effect in this jail: ports none | ro /home/alice/file-ro | rw none" in out, out
+        assert ".jail differs from what is in effect in this jail" in out, out
+
+        def jrow():
+            rows = [re.split(r"  +", l.strip()) for l in alice("cd ~ && jail list").splitlines() if l.startswith(h + " ")]
+            return rows[0][4]
+
+        # jail list and jail status name the source
+        assert jrow() == f"approved ({dev})", jrow()
+        out = alice("jail status ~/repoh 2>&1")
+        assert f"approved from: {dev}" in out and ".jail differs from the approved copy" in out, out
+        # jail config --file checks FILE, and writes nothing
+        alice("echo 'port 8099' >> ~/alt/dev.jail")
+        snap = f"find {st} -printf '%p %s %T@\\n' | sort"
+        before = alice(snap)
+        out = at_alt("jail config --file dev.jail ~/repoh")
+        assert alice(snap) == before
+        assert f"jail config: {dev}" in out and "would add: ports 8099 | ro /home/alice/file-ro | rw none" in out, out
+        assert f"{dev} differs from the approved copy" in out and f"jail --file {dev} /home/alice/repoh" in out, out
+        assert jrow() == f"pending ({dev})", jrow()
+        # a start without --file asks about .jail again, and the other way round
+        out = start("test -f ~/file-ro/f", answer="no", repo="~/repoh")
+        assert f"jail: /home/alice/repoh/.jail differs from the copy you approved from {dev}:" in out and "+port 8098" in out, out
+        assert f"using the copy you approved last (from {dev})" in out, out
+        start("test ! -e ~/file-ro/f", answer="yes", repo="~/repoh")
+        assert alice(f"cat {st}/jail.source").strip() == ".jail" and jrow() == "approved", jrow()
+        out = at_alt(oneoff("dev.jail", "test ! -e ~/file-ro/f"), "no")
+        assert f"jail: {dev} differs from the copy you approved from /home/alice/repoh/.jail:" in out, out
+        # refused, as .jail is: a link, too large
+        alice("cd ~/alt && ln -s dev.jail link.jail && mkdir dir.jail && head -c 65537 /dev/zero | tr '\\0' '#' > big.jail")
+        for f, why in [("link.jail", "it is not a regular file"), ("big.jail", "it is larger than 64 KiB")]:
+            out = at_alt(oneoff(f, "test ! -e ~/file-ro/f"), "yes")
+            assert f"jail: /home/alice/alt/{f} is not applied ({why})" in out, out
+            out = at_alt(f"{{ rc=0; jail config --file {f} ~/repoh || rc=$?; echo rc=$rc; }}")
+            assert f"/home/alice/alt/{f} is not applied: {why}" in out and "rc=1" in out, out
+        # errors, before anything is made: a directory, a missing file, no value
+        for args, why in [("--file dir.jail ~/repog -- true", "--file dir.jail: is a directory"),
+                          ("--file nope ~/repog -- true", "--file nope: no such file"),
+                          ("~/repog --file", "--file needs a FILE"), ("--file -- true", "--file needs a FILE"),
+                          ("config ~/repog --file", "--file needs a FILE"), ("status --file dev.jail ~/repoh", "usage")]:
+            out = alice(f"cd ~/alt && rc=0; timeout 60 jail {args} </dev/null 2>&1 || rc=$?; echo rc=$rc; test $rc != 0 && test $rc != 124")
+            assert why in out, (args, out)
+        alice("! ls -d ~/.local/share/jails/repog-* ~/.cache/jails/repog-* 2>/dev/null")
+        # a running shared jail keeps its config: attaching with another FILE says so
+        terminal("termh", repo="/home/alice/repoh")
+        sockh = "$(echo /run/user/1000/jails/repoh-*/tmux.sock)"
+        machine.wait_until_succeeds(f"su - alice -c 'tmux -S {sockh} list-clients' | grep -q .", timeout=60)
+        alice("cp ~/repoh/.jail ~/alt/same.jail")
+        for f, says in [("dev.jail", True), ("same.jail", False)]:
+            alice(f"cd ~/alt && (sleep 7 | timeout 5 script -qfec 'jail --file {f} ~/repoh' /tmp/attach-{f}) >/dev/null 2>&1 || true")
+            out = alice(f"cat /tmp/attach-{f}")
+            assert ("keeps the config it started with" in out) == says, (f, out)
+        alice("systemctl --user stop 'jail-repoh-*' termh")
 
     with subtest("terminals of one repository share one jail"):
         sock = "$(echo /run/user/1000/jails/repo-*/tmux.sock)"
@@ -817,7 +906,7 @@
     with subtest("jail help groups the commands"):
         out = alice("jail help")
         for s in ["Work in a jail", "Overview", "Manage", "jail push [DIR]", "jail list", "jail status [DIR]",
-                  "jail stop [DIR|NAME]", "jail reset [DIR|NAME]", "jail config [DIR]"]:
+                  "jail stop [DIR|NAME]", "jail reset [DIR|NAME]", "jail config [--file FILE] [DIR]"]:
             assert s in out, (s, out)
         assert alice("jail --help") == out
 
@@ -960,6 +1049,12 @@
         assert "/home/alice/repo" in complete(["jail-push", ""], "_jail_push")
         assert "main" in complete(["jail-push", "/home/alice/repo", "m"], "_jail_push")
         assert complete(["jail", "list", ""]) == []
+        # --file, then a file; for a start, then DIR or --
+        assert "--file" in complete(["jail", "--"]) and "--file" in complete(["jail", "config", "--"])
+        assert "claude.json.orig" in complete(["jail", "--file", "cla"])
+        assert "claude.json.orig" in complete(["jail", "config", "--file", "cla"])
+        assert {"--", "repo"} <= set(complete(["jail", "--file", "x", ""]))
+        assert "repo" in complete(["jail", "config", "--file", "x", "re"])
         # names jailed code chooses never run on the host: a mirror branch and a repository path
         evil = "m$(touch''${IFS}/tmp/pwned)"
         alice(f"git --git-dir={jails}/{r}/mirror.git update-ref refs/heads/{shlex.quote(evil)} refs/heads/main")
