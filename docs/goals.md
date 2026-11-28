@@ -49,3 +49,26 @@ created and reset on desktop.
 |---|---|---|---|
 | I1 jail-containers | rootless podman, docker CLI, networks, compose, VM test, ADR | done | b1a869b |
 | I2 jail-winvm | .jail winvm line, ro base images and key, desktop run | done (desktop run pending) | 1989fce |
+
+## G-13 jail --file: another .jail file  (status: open)
+
+Goal: "by default use the .jail in the repo but allow to reference another
+.jail file. Nalso allow and override kinda scheme." User's choice: "jail
+--file FILE" (FILE replaces the repo's .jail for that start; no override
+syntax).
+Accept:
+- `jail --file FILE [DIR] [-- CMD]` and `jail config --file FILE [DIR]` read
+  FILE instead of DIR's .jail, with the same checks (regular file, size,
+  parse) and the same approval on a terminal; the prompt names FILE.
+- Without `--file`, behaviour is unchanged (the repo's .jail).
+- `jail config` inside, `jail status` and `jail list` say which file was
+  applied; a later start without `--file` asks again if the content differs.
+- VM test, README, docs/jail.md; Check (`-- --jail`) and Gate green.
+Not in scope: include lines, override/merge syntax, a sticky per-repo file.
+Assumptions: FILE is a host path given by you on the command line; it is
+read as data like .jail, and a file the jail can write gains nothing (the
+approval shows its content).
+
+| Item | What | Status | Commit |
+|---|---|---|---|
+| I1 jail-file | --file for start and config, status/list, tests, docs | open | |
