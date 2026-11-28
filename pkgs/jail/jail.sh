@@ -590,6 +590,29 @@ if [ -e /etc/resolv.conf ]; then
   args+=(--ro-bind "$state/resolv.conf" "$(readlink -f /etc/resolv.conf)")
 fi
 
+# ssh: OpenSSH refuses an Include'd file not owned by root or you, and in
+# the jail root is unmapped (the store shows as nobody's). So the store
+# files /etc/ssh/ssh_config includes are bound over by copies you own, with
+# the same content, read-only.
+# shortcut: includes of included files and globbed paths are not covered; add them when a config uses them.
+if [ -f /etc/ssh/ssh_config ]; then
+  mkdir -p "$state/ssh-include" || die "cannot create $state/ssh-include"
+  n=0
+  while read -r -a words; do
+    w=${words[0]:-}
+    [ "${w,,}" = include ] || continue
+    for f in "${words[@]:1}"; do
+      [[ $f == /nix/store/* && $f != *[*?[]* ]] || continue
+      f=$(readlink -e -- "$f") && [ -f "$f" ] || continue
+      n=$((n + 1))
+      # replaced, not rewritten: a running jail keeps the copy it bound
+      { install -m 0444 -- "$f" "$state/ssh-include/$n.$$" && mv -f -- "$state/ssh-include/$n.$$" "$state/ssh-include/$n"; } ||
+        die "cannot copy $f to $state/ssh-include"
+      args+=(--ro-bind "$state/ssh-include/$n" "$f")
+    done
+  done </etc/ssh/ssh_config
+fi
+
 # The config to apply: the approved copy, or the repository's .jail once
 # you approve it now. Args: shared or one-off (a taken port then is skipped).
 load_config() {

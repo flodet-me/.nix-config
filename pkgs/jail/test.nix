@@ -55,6 +55,8 @@
           ];
         };
       };
+      # as on the hosts (libvirt, systemd): /etc/ssh/ssh_config includes a store file
+      programs.ssh.extraConfig = "Include ${pkgs.writeText "jail-test-ssh.conf" "Host jailtest\n  Port 2345\n"}";
       programs.gnupg.agent.enable = true; # its socket is the control for "no gpg-agent"
       environment.systemPackages = [
         (pkgs.callPackage ./. { }) # as on the workstations
@@ -321,6 +323,10 @@
     with subtest("home-manager dotfiles are mirrored into the jail home"):
         jail("grep -q from-home-manager ~/probe")
         alice("test -d ~/.local/share/jails/repo-*/home")
+
+    with subtest("ssh in the jail reads /etc/ssh/ssh_config's store includes"):
+        alice("ssh -G jailtest | grep -qx 'port 2345'")  # control: the host
+        jail("ssh -G jailtest | grep -qx 'port 2345'")
 
     with subtest("the repository's .envrc loads in the jail without direnv allow, the host still asks"):
         alice("echo 'export DIRENV_PROBE=loaded' > ~/repo/.envrc")
