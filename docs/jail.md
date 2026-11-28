@@ -71,7 +71,7 @@ The environment is built, not inherited: `HOME`, `USER`, `LOGNAME`, `PATH`
 (per-user profile, system), `SHELL`, `LANG`, `XDG_RUNTIME_DIR` and, if set,
 `TERM`, `COLORTERM`, `EDITOR`, `LOCALE_ARCHIVE`, `TERMINFO_DIRS`, `TZDIR`, and
 `DBUS_SESSION_BUS_ADDRESS` for the proxy; `JAIL` (the jail's name),
-`JAIL_IN_EFFECT` and `JAIL_APPLIED_SHA256` (for `jail config`, below), and
+`JAIL_IN_EFFECT`, `JAIL_APPLIED_SHA256` and `JAIL_APPLIED_FROM` (for `jail config`, below), and
 `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n` setting
 `commit.gpgSign` and `tag.gpgSign` to false, so commits and tags inside are
 unsigned (there is no gpg-agent inside, and you do not commit there; the

@@ -802,6 +802,12 @@
             assert f"jail: /home/alice/alt/{f} is not applied ({why})" in out, out
             out = at_alt(f"{{ rc=0; jail config --file {f} ~/repoh || rc=$?; echo rc=$rc; }}")
             assert f"/home/alice/alt/{f} is not applied: {why}" in out and "rc=1" in out, out
+        # a bad line names FILE, on a start and in jail config
+        alice("printf '# x\\nport 80\\n' > ~/alt/bad.jail")
+        out = at_alt(oneoff("bad.jail", "true"), "yes")
+        assert "jail: /home/alice/alt/bad.jail line 2: port 80: a port is" in out and "is not applied" in out, out
+        out = at_alt("{ rc=0; jail config --file bad.jail ~/repoh || rc=$?; echo rc=$rc; }")
+        assert "jail: /home/alice/alt/bad.jail line 2: port 80: a port is" in out and "rc=1" in out, out
         # errors, before anything is made: a directory, a missing file, no value
         for args, why in [("--file dir.jail ~/repog -- true", "--file dir.jail: is a directory"),
                           ("--file nope ~/repog -- true", "--file nope: no such file"),
@@ -810,13 +816,17 @@
             out = alice(f"cd ~/alt && rc=0; timeout 60 jail {args} </dev/null 2>&1 || rc=$?; echo rc=$rc; test $rc != 0 && test $rc != 124")
             assert why in out, (args, out)
         alice("! ls -d ~/.local/share/jails/repog-* ~/.cache/jails/repog-* 2>/dev/null")
-        # a running shared jail keeps its config: attaching with another FILE says so
-        terminal("termh", repo="/home/alice/repoh")
+        # a shared jail with --file: the same text from another file, applied
+        # without asking, now recorded as from that file
+        alice("cp ~/repoh/.jail ~/alt/same.jail")
+        terminal("termh", repo="--file /home/alice/alt/same.jail /home/alice/repoh")
         sockh = "$(echo /run/user/1000/jails/repoh-*/tmux.sock)"
         machine.wait_until_succeeds(f"su - alice -c 'tmux -S {sockh} list-clients' | grep -q .", timeout=60)
-        alice("cp ~/repoh/.jail ~/alt/same.jail")
+        assert alice(f"cat {st}/jail.source").strip() == "/home/alice/alt/same.jail"
+        assert jrow() == "approved (/home/alice/alt/same.jail)", jrow()
+        # it keeps its config: attaching with another FILE says so (both still attached at the timeout)
         for f, says in [("dev.jail", True), ("same.jail", False)]:
-            alice(f"cd ~/alt && (sleep 7 | timeout 5 script -qfec 'jail --file {f} ~/repoh' /tmp/attach-{f}) >/dev/null 2>&1 || true")
+            alice(f"cd ~/alt && rc=0; (sleep 7 | timeout 5 script -qfec 'jail --file {f} ~/repoh' /tmp/attach-{f}) >/dev/null 2>&1 || rc=$?; test $rc = 124")
             out = alice(f"cat /tmp/attach-{f}")
             assert ("keeps the config it started with" in out) == says, (f, out)
         alice("systemctl --user stop 'jail-repoh-*' termh")
@@ -1079,6 +1089,7 @@
         z = zcomplete(["jail", "push", "/home/alice/repo", "m"])
         assert "main" in z and not any("touch" in x for x in z), z
         assert "main" in zcomplete(["jail-push", "/home/alice/repo", ""], "_jail_push")
+        assert "claude.json.orig" in zcomplete(["jail", "--file", "cla"])
         machine.succeed("test ! -e /tmp/pwned && test ! -e /tmp/chpwd")
 
     # Containers (.jail line containers; docs/jail.md, ADR 0007)

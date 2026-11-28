@@ -133,8 +133,8 @@ bind_path() {
   done
   printf '%s\n' "$p"
 }
-# Applies a config's lines to args, mounts and ports; on the first bad
-# line says which and why (stderr) and fails.
+# Applies a config's lines ($1, from the file named $2, default .jail) to
+# args, mounts and ports; on the first bad line says which and why (stderr) and fails.
 parse() {
   local n=0 line key val p
   while IFS= read -r line || [ -n "$line" ]; do
@@ -166,7 +166,7 @@ parse() {
         *) p="unknown keyword (port, ro, rw, containers, winvm)" ;;
       esac
     fi
-    [ -z "$p" ] || { echo "jail: .jail line $n: $(esc "$line"): $p" >&2; return 1; }
+    [ -z "$p" ] || { echo "jail: ${2:-.jail} line $n: $(esc "$line"): $p" >&2; return 1; }
   done <<<"$1"
 }
 # ports, then the ro and rw paths parse added after fdbinds' first $1 entries
@@ -370,8 +370,9 @@ at
 # what is read: the repository's .jail, or FILE (label: in messages, lbl: short)
 label=$root/.jail lbl=.jail
 [ -z "$file" ] || label=$file lbl=$(esc "$file")
-# the label of the approved copy's source $1 (recorded)
+# the label of the approved copy's source $1 (recorded), long and short
 from_label() { if [ -n "$1" ]; then esc "$1"; else esc "$root/.jail"; fi; }
+from_short() { if [ -n "$1" ]; then esc "$1"; else echo .jail; fi; }
 
 # The shared jail's tmux server (started below), for status and the start.
 run=${XDG_RUNTIME_DIR:?jail: XDG_RUNTIME_DIR is not set}
@@ -407,7 +408,7 @@ if [ "$cmd" = config ] || [ "$cmd" = status ]; then
   echo "jail config: $(esc "$label")"
   open_src "$file"
   if read_jail "${file##*/}"; then
-    if add=$(parse "$new" && in_effect 0); then
+    if add=$(parse "$new" "$lbl" && in_effect 0); then
       echo "would add: $add"
       cmp=1 # a start would apply it, also an empty one
     else
@@ -444,7 +445,7 @@ if [ "$cmd" = config ] || [ "$cmd" = status ]; then
       echo "approved: nothing yet"
     else
       conf=$(cat "$approved") || die "cannot read $approved"
-      if s=$(parse "$conf" && in_effect 0); then
+      if s=$(parse "$conf" "$(from_short "$(recorded)")" && in_effect 0); then
         echo "approved: $s"
         from=$(recorded)
         [ -z "$from" ] || echo "approved from: $(esc "$from")"
@@ -602,7 +603,7 @@ load_config() {
     # what the file amounts to, shown below the diff
     if ! summary=$(
       base=${#fdbinds[@]}
-      parse "$new" && in_effect "$base"
+      parse "$new" "$lbl" && in_effect "$base"
     ); then
       why="see the line above"
     elif [ ! -t 0 ] || [ ! -t 2 ]; then
@@ -641,7 +642,8 @@ load_config() {
       "$([ -n "$conf" ] && echo "using the copy you approved last$([ "$from" = "$file" ] || echo " (from $(from_label "$from"))")" || echo "nothing approved yet")" >&2
   fi
   base=${#fdbinds[@]}
-  parse "$conf" || die "the approved .jail ($approved) no longer applies: change .jail and start jail on a terminal"
+  p=$(from_short "$from")
+  parse "$conf" "$p" || die "the approved $p ($approved) no longer applies: change $p and start jail on a terminal"
   # host 127.0.0.1:PORT, forwarded by jail-run's pasta
   for p in "${ports[@]}"; do
     why=$(ss -Htln "sport = :$p") || die "cannot check port $p (ss)"
