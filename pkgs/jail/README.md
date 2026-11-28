@@ -32,6 +32,7 @@ jail ~/Projects/foo            # a shell in foo's jail (tmux); every terminal at
 jail                           # the same, for the repository around the current directory
 jail ~/Projects/foo -- make    # a one-off command in a fresh jail, its exit status passed on
 jail config [DIR]              # check DIR's .jail (below); never applies anything
+jail --file FILE ~/Projects/foo  # FILE instead of foo's .jail for this start (below)
 jail help                      # every command, by task (also jail --help)
 ```
 
@@ -127,25 +128,38 @@ winvm
 - `rw` gives up the isolation for that path, and `ro` shows the jail
   whatever is in it: read the paths you approve.
 
+### Another file: --file
+
+`jail --file FILE [DIR] [-- CMD...]` reads `FILE` instead of the
+repository's `.jail` for that start, with the same checks and the same
+approval: the prompt names `FILE`. There is no include or merge: `FILE`
+replaces `.jail`. `FILE` is a path on the host, relative to the current
+directory; a link, a FIFO or more than 64 KiB is refused like a `.jail`, a
+missing file or a directory is an error. The approved copy stays one per
+jail, so a later start without `--file` asks about `.jail` again when its
+text differs, and the other way round. A shared jail that already runs keeps
+its config; attaching with a `FILE` that differs says so.
+
 ### Check it: jail config
 
-`jail config [DIR]`, inside a jail or on the host, reads the repository's
-`.jail` as a start does and prints:
+`jail config [--file FILE] [DIR]`, inside a jail or on the host, reads the
+repository's `.jail` (or `FILE`) as a start does and prints:
 
 - the path of the `.jail` it read (in a container of worktrees the
   container's);
 
 - an error naming the line (exit status 1);
 - `would add: ports ... | ro ... | rw ...`;
-- what is in effect: inside, in this jail; on the host, the copy you
-  approved;
+- what is in effect: inside, in this jail and the file it came from
+  (`applied from:`); on the host, the copy you approved (and `approved
+  from: FILE` when it came from one);
 - whether `.jail` differs from that, and how to get it applied.
 
 It never approves or writes anything. Inside a jail it cannot see the host's
 paths, so it skips the checks that `ro`/`rw` paths exist, are a directory or
 file, and have no symlink in them; the host makes them when you approve.
 Inside, "in effect" comes from the environment the jail started with
-(`JAIL_IN_EFFECT`, `JAIL_APPLIED_SHA256`), which code in the jail can
+(`JAIL_IN_EFFECT`, `JAIL_APPLIED_SHA256`, `JAIL_APPLIED_FROM`), which code in the jail can
 change for itself.
 
 ### How a change takes effect
@@ -255,7 +269,8 @@ jail reset [DIR|NAME] --home  # delete state (below); always asks
 - `jail list` shows each jail's name, its repository (`?` for a jail last
   started before jail recorded it, `(gone)` when that folder no longer
   exists), whether its shared jail runs and how many one-off jails, its
-  `.jail` (`approved`, `pending` your approval, `refused`, or `none`), the
+  `.jail` (`approved`, `pending` your approval, `refused`, or `none`;
+  followed by `(FILE)` when the approved copy came from `--file FILE`), the
   push URL and the size of its home and cache.
 - `jail status [DIR]` prints what `jail config` does, then whether it runs,
   its unit, the tmux clients attached, its state and cache folders and the
@@ -271,7 +286,7 @@ jail reset [DIR|NAME] --home  # delete state (below); always asks
 ## Reset
 
 ```sh
-jail reset [DIR|NAME] --approved   # the approved .jail: the next start asks again
+jail reset [DIR|NAME] --approved   # the approved .jail (and where it came from): the next start asks again
 jail reset [DIR|NAME] --home       # the jail home (history, nvim state, trust lists, Claude/Codex state) and its Claude plugin data
 jail reset [DIR|NAME] --all        # all its state (also the push mirror and its stored URL) and its caches (~/.cache inside)
 ```

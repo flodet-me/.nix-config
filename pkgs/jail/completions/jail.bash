@@ -75,13 +75,25 @@ _jail() {
     [[ -z ${ZSH_VERSION:-} ]] || setopt localoptions ksharrays shwordsplit nonomatch
     local cur=${COMP_WORDS[COMP_CWORD]} i
     COMPREPLY=()
+    # --file FILE (also among CMD's arguments: files either way)
+    if ((COMP_CWORD > 1)) && [[ ${COMP_WORDS[COMP_CWORD - 1]} == --file ]]; then
+        compopt -o filenames 2>/dev/null || true
+        COMPREPLY=($(compgen -f -- "$cur"))
+        return
+    fi
     if ((COMP_CWORD == 1)); then
-        COMPREPLY=($(compgen -W "config list status stop reset push help --help" -- "$cur"))
+        COMPREPLY=($(compgen -W "config list status stop reset push help --help --file" -- "$cur"))
         [[ $cur == -* ]] || _jail_dirs
         return
     fi
     case ${COMP_WORDS[1]} in
-        config | status) ((COMP_CWORD == 2)) && _jail_dirs ;;
+        config)
+            if [[ $cur == -* ]]; then
+                COMPREPLY=($(compgen -W "--file" -- "$cur"))
+            elif ((COMP_CWORD == 2)) || { ((COMP_CWORD == 4)) && [[ ${COMP_WORDS[2]} == --file ]]; }; then
+                _jail_dirs
+            fi ;;
+        status) ((COMP_CWORD == 2)) && _jail_dirs ;;
         stop | reset)
             if [[ $cur == -* ]]; then
                 COMPREPLY=($(compgen -W "--all $([[ ${COMP_WORDS[1]} == reset ]] && echo --approved --home)" -- "$cur"))
@@ -92,10 +104,12 @@ _jail() {
         push) _jail_push_args 2 ;;
         list | help) ;;
         *)
-            # jail [DIR] -- CMD...: --, then a command, then files
+            # jail [--file FILE] [DIR] -- CMD...: --, then a command, then files
             for ((i = 1; i < COMP_CWORD; i++)); do [[ ${COMP_WORDS[i]} == -- ]] && break; done
             if ((i == COMP_CWORD)); then
                 COMPREPLY=($(compgen -W "--" -- "$cur"))
+                # after --file FILE: DIR too
+                ((COMP_CWORD == 3)) && [[ ${COMP_WORDS[1]} == --file && $cur != -* ]] && _jail_dirs
             elif ((COMP_CWORD == i + 1)); then
                 COMPREPLY=($(compgen -c -- "$cur"))
             else

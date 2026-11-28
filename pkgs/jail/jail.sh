@@ -1,11 +1,13 @@
 readme=/run/current-system/sw/share/doc/jail/README.md
-usage="usage: jail [DIR] [-- CMD...] | jail COMMAND
+usage="usage: jail [--file FILE] [DIR] [-- CMD...] | jail COMMAND
 Work in a jail:
   jail [DIR]                     a shell in DIR's repository jail (tmux; every terminal attaches to it)
   jail [DIR] -- CMD...           CMD in a fresh one-off jail, its exit status passed on
   jail push [DIR] [GIT-ARGS...]  push DIR's branch from outside (host only; also: jail-push DIR)
 Ports and folders:
-  jail config [DIR]              check DIR's .jail; approves nothing
+  jail config [--file FILE] [DIR]
+                                 check DIR's .jail (or FILE); approves nothing
+  jail [--file FILE] [DIR] ...   start with FILE instead of DIR's .jail, approved the same way
 Overview:
   jail list                      every jail: repository, running, .jail, push URL, sizes
   jail status [DIR]              jail config, plus running, unit, tmux clients, state, push URL
@@ -19,7 +21,13 @@ name from jail list, unless a directory here has that name.
 Guide: $readme"
 case $HOME in /home/?*) ;; *) die "HOME must be under /home: $HOME" ;; esac
 jails=$HOME/.local/share/jails
-dir=$PWD cmd="" flag="" arg="" nohost=""
+dir=$PWD cmd="" flag="" arg="" nohost="" file=""
+# --file FILE (start, config): $2 after --file in $@
+take_file() {
+  [ $# -gt 1 ] && [ -n "$2" ] && [ "$2" != -- ] || die "--file needs a FILE"
+  [ -z "$file" ] || die "$usage"
+  file=$2
+}
 case ${1-} in config | list | status | stop | reset | push | help) cmd=$1 && shift ;; esac
 case ${1-} in -h | --help) echo "$usage"; exit 0 ;; esac
 case $cmd in
@@ -39,15 +47,18 @@ if [ "$cmd" = push ]; then
   if [ $# -gt 0 ] && [ -d "$1" ]; then dir=$1 && shift; fi
   exec @jailPush@/bin/jail-push "$dir" "$@"
 elif [ -n "$cmd" ]; then
-  for a; do
-    case $a in
-      --approved | --home | --all) [ -z "$flag" ] || die "$usage"; flag=$a ;;
+  nargs=$#
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --file) [ "$cmd" = config ] || die "$usage"; take_file "$@"; shift ;;
+      --approved | --home | --all) [ -z "$flag" ] || die "$usage"; flag=$1 ;;
       -*) die "$usage" ;;
-      *) [ -z "$arg" ] || die "$usage"; arg=$a ;;
+      *) [ -z "$arg" ] || die "$usage"; arg=$1 ;;
     esac
+    shift
   done
   case $cmd/$flag in
-    list/ | help/) [ $# -eq 0 ] || die "$usage" ;;
+    list/ | help/) [ "$nargs" -eq 0 ] || die "$usage" ;;
     config/ | status/ | stop/) ;;
     stop/--all) [ -z "$arg" ] || die "$usage" ;;
     reset/) die "reset: say what to delete: --approved (the approved .jail), --home (the jail home and its Claude plugin data) or --all (all its state and its cache)" ;;
@@ -57,10 +68,18 @@ elif [ -n "$cmd" ]; then
   [ "$cmd" != help ] || { echo "$usage"; exit 0; }
   dir=${arg:-$PWD}
 else
-  if [ $# -gt 0 ] && [ "$1" != -- ]; then
-    dir=$1
+  # [--file FILE] and DIR in either order, up to --
+  d=""
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do
+    if [ "$1" = --file ]; then
+      take_file "$@"
+      shift
+    else
+      [ -z "$d" ] || die "$usage"
+      d=1 dir=$1
+    fi
     shift
-  fi
+  done
   if [ $# -gt 0 ]; then
     [ "$1" = -- ] && [ $# -gt 1 ] || die "$usage"
     shift
@@ -114,8 +133,8 @@ bind_path() {
   done
   printf '%s\n' "$p"
 }
-# Applies a config's lines to args, mounts and ports; on the first bad
-# line says which and why (stderr) and fails.
+# Applies a config's lines ($1, from the file named $2, default .jail) to
+# args, mounts and ports; on the first bad line says which and why (stderr) and fails.
 parse() {
   local n=0 line key val p
   while IFS= read -r line || [ -n "$line" ]; do
@@ -147,7 +166,7 @@ parse() {
         *) p="unknown keyword (port, ro, rw, containers, winvm)" ;;
       esac
     fi
-    [ -z "$p" ] || { echo "jail: .jail line $n: $(esc "$line"): $p" >&2; return 1; }
+    [ -z "$p" ] || { echo "jail: ${2:-.jail} line $n: $(esc "$line"): $p" >&2; return 1; }
   done <<<"$1"
 }
 # ports, then the ro and rw paths parse added after fdbinds' first $1 entries
@@ -160,10 +179,14 @@ in_effect() {
 }
 # the repository as fd 4, checked to be that directory
 open_root() { exec 4<"$root" && [ "$(readlink /proc/self/fd/4)" = "$root" ] || die "$root is not a plain directory"; }
-# The repository's .jail (through fd 4) as data into new. Fails with why
-# set when it is refused, with why empty when there is none.
+# the config's source as fd 4, for read_jail: FILE's folder ($1 set) or the repository
+open_src() {
+  if [ -z "$1" ]; then open_root; else exec 4<"${1%/*}/" || die "cannot open the folder of $(esc "$1")"; fi
+}
+# The repository's .jail, or the file $1 (through fd 4), as data into new.
+# Fails with why set when it is refused, with why empty when there is none.
 read_jail() {
-  local f=/proc/self/fd/4/.jail
+  local f=/proc/self/fd/4/${1:-.jail}
   new="" why=""
   if [ ! -e "$f" ] && [ ! -L "$f" ]; then
     return 1
@@ -179,6 +202,21 @@ read_jail() {
   return 1
 }
 sha() { printf %s "$1" | sha256sum | cut -d" " -f1; }
+# --file FILE: a path from your command line, made absolute here (its last
+# component is not resolved: a link there is refused like a linked .jail)
+if [ -n "$file" ]; then
+  [ -e "$file" ] || [ -L "$file" ] || die "--file $(esc "$file"): no such file"
+  [ -L "$file" ] || [ ! -d "$file" ] || die "--file $(esc "$file"): is a directory"
+  d=$(cd -- "$(dirname -- "$file")" && pwd -P) || die "--file $(esc "$file"): cannot open its folder"
+  file=${d%/}/$(basename -- "$file")
+fi
+# where the approved copy came from: FILE's path, nothing for the
+# repository's .jail (also when jail.source is missing, as before --file)
+recorded() {
+  local s=""
+  [ ! -f "$state/jail.source" ] || s=$(cat "$state/jail.source") || s=""
+  [[ $s != /* ]] || printf '%s' "$s"
+}
 
 # The jails' state, for list, status, stop and reset. The jail never sees
 # $state, so what is in it was written by jail on the host.
@@ -216,19 +254,22 @@ size() {
   s=${s%%[[:space:]]*}
   echo "${s:--}"
 }
-# the .jail of repository $1 against the approved copy: approved, pending, refused or none
+# the .jail of repository $1 (or the FILE the approved copy came from)
+# against the approved copy: approved, pending, refused or none, then (FILE)
 jail_state() {
-  local conf="" new why
+  local conf="" new why src s
+  src=$(recorded)
   [ ! -e "$state/jail.approved" ] || conf=$(cat "$state/jail.approved") || { echo "?"; return 0; }
-  exec 4<"$1" || { echo "?"; return 0; }
-  if read_jail; then
-    if [ "$new" = "$conf" ]; then echo approved; else echo pending; fi
+  if [ -n "$src" ]; then { exec 4<"${src%/*}/"; } 2>/dev/null; else exec 4<"$1"; fi || { echo "?"; return 0; }
+  if read_jail "${src##*/}"; then
+    if [ "$new" = "$conf" ]; then s=approved; else s=pending; fi
   elif [ -n "$why" ]; then
-    echo refused
+    s=refused
   else
-    echo none
+    s=none
   fi
   exec 4<&-
+  echo "$s${src:+ ($(esc "$src"))}"
 }
 
 if [ "$cmd" = list ]; then
@@ -291,7 +332,7 @@ if [ "$cmd" = reset ]; then
   }
   idle
   case $flag in
-    --approved) del=("$state/jail.approved") ;;
+    --approved) del=("$state/jail.approved" "$state/jail.source") ;;
     --home) del=("$state/home" "$state/claude-plugin-data") ;;
     *) del=("$state" "$cache") ;;
   esac
@@ -326,6 +367,12 @@ cwd=$(cd "$dir" && pwd -P)
 case "$HOME/" in "$root"/*) die "$root contains your home directory" ;; esac
 name=$(jail_name "$root")
 at
+# what is read: the repository's .jail, or FILE (label: in messages, lbl: short)
+label=$root/.jail lbl=.jail
+[ -z "$file" ] || label=$file lbl=$(esc "$file")
+# the label of the approved copy's source $1 (recorded), long and short
+from_label() { if [ -n "$1" ]; then esc "$1"; else esc "$root/.jail"; fi; }
+from_short() { if [ -n "$1" ]; then esc "$1"; else echo .jail; fi; }
 
 # The shared jail's tmux server (started below), for status and the start.
 run=${XDG_RUNTIME_DIR:?jail: XDG_RUNTIME_DIR is not set}
@@ -357,19 +404,19 @@ alive() { client has-session -t main 2>/dev/null; }
 if [ "$cmd" = config ] || [ "$cmd" = status ]; then
   fdbinds=() mounts=() rc=0 inside="" cmp=""
   [ -z "${JAIL:-}" ] || inside=1 nohost=1
-  hint="To apply it: on a host terminal, jail stop $(esc "$root") (this ends every shell in that jail), then jail $(esc "$root"); it shows the change and applies it once you type yes."
-  echo "jail config: $(esc "$root")/.jail"
-  open_root
-  if read_jail; then
-    if add=$(parse "$new" && in_effect 0); then
+  hint="To apply it: on a host terminal, jail stop $(esc "$root") (this ends every shell in that jail), then jail ${file:+--file $lbl }$(esc "$root"); it shows the change and applies it once you type yes."
+  echo "jail config: $(esc "$label")"
+  open_src "$file"
+  if read_jail "${file##*/}"; then
+    if add=$(parse "$new" "$lbl" && in_effect 0); then
       echo "would add: $add"
       cmp=1 # a start would apply it, also an empty one
     else
-      echo "jail config: that line is refused; a start would not apply this .jail"
+      echo "jail config: that line is refused; a start would not apply $([ -n "$file" ] && echo "$lbl" || echo "this .jail")"
       rc=1
     fi
   elif [ -n "$why" ]; then
-    echo "jail config: .jail is not applied: $why"
+    echo "jail config: $lbl is not applied: $why"
     rc=1
   else
     echo "would add: nothing (no .jail; the next start applies nothing)"
@@ -383,11 +430,12 @@ if [ "$cmd" = config ] || [ "$cmd" = status ]; then
       echo "in effect: not known (this jail started before jail config: restart it)"
     else
       echo "in effect in this jail: $JAIL_IN_EFFECT"
+      [ -z "${JAIL_APPLIED_FROM:-}" ] || echo "applied from: $(esc "$JAIL_APPLIED_FROM")"
       if [ -z "$cmp" ]; then :
       elif [ "$(sha "$new")" = "${JAIL_APPLIED_SHA256:-}" ]; then
-        echo ".jail matches what is in effect in this jail"
+        echo "$lbl matches what is in effect in this jail"
       else
-        echo ".jail differs from what is in effect in this jail: pending your approval at the next start"
+        echo "$lbl differs from what is in effect in this jail: pending your approval at the next start"
         echo "$hint"
       fi
     fi
@@ -397,17 +445,19 @@ if [ "$cmd" = config ] || [ "$cmd" = status ]; then
       echo "approved: nothing yet"
     else
       conf=$(cat "$approved") || die "cannot read $approved"
-      if s=$(parse "$conf" && in_effect 0); then
+      if s=$(parse "$conf" "$(from_short "$(recorded)")" && in_effect 0); then
         echo "approved: $s"
+        from=$(recorded)
+        [ -z "$from" ] || echo "approved from: $(esc "$from")"
       else
         echo "approved: $approved no longer applies (the line above); the next start stops until .jail changes and you approve it"
       fi
     fi
     if [ -z "$cmp" ]; then :
     elif [ "$new" = "$conf" ]; then
-      echo ".jail matches the approved copy (applied at the next start; a running shared jail keeps what it started with)"
+      echo "$lbl matches the approved copy (applied at the next start; a running shared jail keeps what it started with)"
     else
-      echo ".jail differs from the approved copy: pending your approval"
+      echo "$lbl differs from the approved copy: pending your approval"
       echo "$hint"
     fi
   fi
@@ -543,26 +593,31 @@ fi
 # The config to apply: the approved copy, or the repository's .jail once
 # you approve it now. Args: shared or one-off (a taken port then is skipped).
 load_config() {
-  local approved=$state/jail.approved conf="" new why="" answer p summary fwd=() base
+  local approved=$state/jail.approved conf="" new why="" answer p summary fwd=() base from
+  from=$(recorded)
   [ ! -e "$approved" ] || conf=$(cat "$approved") || die "cannot read $approved"
-  open_root
-  if ! read_jail; then
+  open_src "$file"
+  if ! read_jail "${file##*/}"; then
     [ -n "$why" ] || conf= # no .jail: nothing applied
   elif [ "$new" != "$conf" ]; then
     # what the file amounts to, shown below the diff
     if ! summary=$(
       base=${#fdbinds[@]}
-      parse "$new" && in_effect "$base"
+      parse "$new" "$lbl" && in_effect "$base"
     ); then
       why="see the line above"
     elif [ ! -t 0 ] || [ ! -t 2 ]; then
       why="it changed, and there is no terminal to approve it"
     else
       if [ -n "$conf" ]; then
-        echo "jail: $root/.jail changed since you approved it:"
-        { diff -u --label approved --label .jail <(printf '%s\n' "$conf") <(printf '%s\n' "$new") || true; } | cat -vT
+        if [ "$from" = "$file" ]; then
+          echo "jail: $(esc "$label") changed since you approved it:"
+        else
+          echo "jail: $(esc "$label") differs from the copy you approved from $(from_label "$from"):"
+        fi
+        { diff -u --label approved --label "$lbl" <(printf '%s\n' "$conf") <(printf '%s\n' "$new") || true; } | cat -vT
       else
-        echo "jail: $root/.jail asks for:"
+        echo "jail: $(esc "$label") asks for:"
         printf '%s\n' "$new" | cat -vT
       fi >&2
       echo "jail: in effect: $summary" >&2
@@ -570,19 +625,25 @@ load_config() {
       read -r answer || true
       if [ "$answer" = yes ]; then
         { printf '%s\n' "$new" >"$approved.new" && mv "$approved.new" "$approved"; } || die "cannot store $approved"
-        conf=$new
+        conf=$new from=$file
+        record_source
       else
         why="not approved"
       fi
     fi
+  elif [ "$from" != "$file" ]; then
+    # the same text from another file: that one is in effect now
+    from=$file
+    record_source
   fi
   exec 4<&-
   if [ -n "$why" ]; then
-    printf 'jail: %s/.jail is not applied (%s); %s. To review it, start jail on a terminal.\n' "$root" "$why" \
-      "$([ -n "$conf" ] && echo "using the copy you approved last" || echo "nothing approved yet")" >&2
+    printf 'jail: %s is not applied (%s); %s. To review it, start jail on a terminal.\n' "$(esc "$label")" "$why" \
+      "$([ -n "$conf" ] && echo "using the copy you approved last$([ "$from" = "$file" ] || echo " (from $(from_label "$from"))")" || echo "nothing approved yet")" >&2
   fi
   base=${#fdbinds[@]}
-  parse "$conf" || die "the approved .jail ($approved) no longer applies: change .jail and start jail on a terminal"
+  p=$(from_short "$from")
+  parse "$conf" "$p" || die "the approved $p ($approved) no longer applies: change $p and start jail on a terminal"
   # host 127.0.0.1:PORT, forwarded by jail-run's pasta
   for p in "${ports[@]}"; do
     why=$(ss -Htln "sport = :$p") || die "cannot check port $p (ss)"
@@ -596,7 +657,14 @@ load_config() {
   done
   portspec=$(IFS=,; echo "${fwd[*]}")
   # for jail config inside: what this jail got, and from which .jail
-  env+=(--setenv JAIL_IN_EFFECT "$(ports=("${fwd[@]}") && in_effect "$base")" --setenv JAIL_APPLIED_SHA256 "$(sha "$conf")")
+  applied_sha=$(sha "$conf")
+  env+=(--setenv JAIL_IN_EFFECT "$(ports=("${fwd[@]}") && in_effect "$base")" --setenv JAIL_APPLIED_SHA256 "$applied_sha"
+    --setenv JAIL_APPLIED_FROM "${from:-$root/.jail}")
+}
+# the approved copy's source, next to it: FILE's path or .jail
+record_source() {
+  { printf '%s\n' "${file:-.jail}" >"$state/jail.source.new" && mv "$state/jail.source.new" "$state/jail.source"; } ||
+    die "cannot store $state/jail.source"
 }
 
 # The environment is built, not inherited: no agent sockets or tokens.
@@ -704,6 +772,8 @@ install -d -m 0700 "$sockdir"
 
 if ! alive; then
   load_config shared
+  # what it starts with, for a start that attaches with --file
+  printf '%s\n' "$applied_sha" >"$state/shared.sha256" || die "cannot write $state/shared.sha256"
   with_containers
   with_winvm
   prepare
@@ -717,6 +787,13 @@ if ! alive; then
     echo "jail: jail-$name did not start, maybe it is starting already" >&2
   for _ in $(seq 50); do alive && break; sleep 0.2; done
   alive || die "jail-$name is not running: journalctl --user -u jail-$name; jail stop $(esc "$root") before the next start"
+elif [ -n "$file" ]; then
+  # it runs: it keeps the config it started with (shared.sha256)
+  open_src "$file"
+  if ! read_jail "${file##*/}" || [ "$(sha "$new")" != "$(cat "$state/shared.sha256" 2>/dev/null || true)" ]; then
+    echo "jail: jail-$name runs already and keeps the config it started with; $lbl is not applied. To apply it: jail stop $(esc "$root") (this ends every shell in it), then jail --file $lbl $(esc "$root")" >&2
+  fi
+  exec 4<&-
 fi
 exec 9>&-
 # attach-session, never new-session -A: that would start a server outside the jail
