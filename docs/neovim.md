@@ -109,6 +109,8 @@ home-manager option completion and turns on format on save.
 - A server that already started with a global binary keeps running after
   direnv switches `PATH`; `:lsp restart` (or reopening Neovim in the project)
   picks up the project's version.
+- nixpkgs' `netcoredbg` 3.1.3 debugs .NET 10 but crashes (SIGSEGV) on .NET
+  11: no C# debugging for .NET 11 projects until a newer version lands.
 - `.nvim.lua` and `.envrc` are code that runs in your editor and shell, outside
   any agent sandbox. Review changes an agent made to them before `:trust` or
   `direnv allow`.
