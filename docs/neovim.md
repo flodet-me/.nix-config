@@ -57,8 +57,8 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   branch, `l` log, `r` rebase, `Z` stash, `m` merge, `?` every popup);
   `Space g c` / `g l` / `g b` open the commit, log and branch popups
   directly. A commit message is written in a buffer (Insert mode when it is
-  empty; with `commit.verbose` the diff is below it): `:wq` commits, `:q!`
-  aborts. `d` in the status opens the diff popup, `d d` the file under the
+  empty; with `commit.verbose` the diff is below it): `:wq` commits,
+  `Ctrl-c Ctrl-k` aborts. `d` in the status opens the diff popup, `d d` the file under the
   cursor in codediff (side by side, VS Code's diff algorithm, its own
   highlights, not Vim's diff mode; `]c`/`[c` hunks, `]f`/`[f` files, `-`
   stage the file, `Space h s`/`h u`/`h r` the hunk, `g?` its keys, `q`

@@ -67,7 +67,7 @@ Keys run in Normal mode; Esc always gets you there.
   Space h b    who changed the line
   Space h d    compare with the staged version
   Space g g    git status: s stage, c c commit, ? keys
-  Space g c    commit (message: :wq commits, :q! drops)
+  Space g c    commit (message: :wq, drop it: C-c C-k)
   Space g l    log           Space g b  branches
   Space g d    all changes side by side (q closes)
   Space g h    the history of the file

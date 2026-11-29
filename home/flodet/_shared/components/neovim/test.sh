@@ -143,11 +143,14 @@ for k in c:Commit l:Log b:Branch; do
   tm send-keys q
   want 'expand("%:t")' a.txt "q closes it"
 done
+hs='maparg("<Space>hs", "n", 0, 1)->get("desc", "")'
+want "$hs" 'Stage the change' "gitsigns' Space h s in the file"
 tm send-keys ' gd'
 want "$panel" explorer "Space g d opens the changes in codediff"
 want "$tabwins" 'list a.txt@rev+ a.txt+' "the first file side by side" # before q: it loads asynchronously
 tm send-keys q
 want "$panel" none "q closes them"
+want "$hs" 'Stage the change' "gitsigns' Space h s is back"
 tm send-keys ' gh'
 want "$panel" history "Space g h opens the file's history"
 screen 'File History: a.txt' "with its commits"
