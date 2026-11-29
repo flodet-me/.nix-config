@@ -1,3 +1,5 @@
 # Commits git blame skips: git config blame.ignoreRevsFile .git-blame-ignore-revs
 # reformat the whole repo with treefmt
 d45e8832e13f964b1d9309dab2f834169633b597
+# reformat Claude Code's settings JSON with treefmt (json-stringify)
+c42c9a440d61501ea1650aa0d394d071306ac7bd
