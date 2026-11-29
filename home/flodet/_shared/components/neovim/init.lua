@@ -323,6 +323,7 @@ local servers = {
   yamlls = 'yaml-language-server',
   taplo = 'taplo',
   marksman = 'marksman',
+  typos_lsp = 'typos-lsp', -- spelling; reads the project's _typos.toml
 }
 
 vim.lsp.config('nixd', { settings = { nixd = { formatting = { command = { 'nixfmt' } } } } })
@@ -348,7 +349,6 @@ enable_available()
 -- outside the project, :cd): pick up the servers its dev shell brought.
 vim.api.nvim_create_autocmd('User', { pattern = 'DirenvLoaded', callback = enable_available })
 
--- Format on save is per project: `vim.g.format_on_save = true` in .nvim.lua.
 vim.api.nvim_create_autocmd('LspAttach', {
   callback = function(ev)
     local client = vim.lsp.get_client_by_id(ev.data.client_id)
@@ -368,23 +368,167 @@ vim.api.nvim_create_autocmd('LspAttach', {
     if client:supports_method('textDocument/inlayHint') then
       vim.lsp.inlay_hint.enable(true, { bufnr = ev.buf })
     end
-    map({ 'n', 'x' }, '<leader>cf', function()
-      vim.lsp.buf.format({ async = true })
-    end, opts('Format'))
     map('n', '<leader>ch', function()
       vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = ev.buf }), { bufnr = ev.buf })
     end, opts('Toggle inlay hints'))
-    if client:supports_method('textDocument/formatting') then
-      vim.api.nvim_create_autocmd('BufWritePre', {
-        buffer = ev.buf,
-        group = vim.api.nvim_create_augroup('format-on-save-' .. ev.buf, { clear = true }),
-        callback = function()
-          if vim.g.format_on_save then
-            vim.lsp.buf.format({ bufnr = ev.buf, timeout_ms = 2000 })
-          end
-        end,
-      })
+  end,
+})
+
+-- Formatting (conform.nvim). In a project with treefmt.toml (and treefmt on
+-- PATH) a file is formatted as `nix fmt` formats it, on save unless .nvim.lua
+-- sets `vim.g.format_on_save = false`; a file treefmt excludes or no formatter
+-- matches stays as it is. Elsewhere the language server formats, on save only
+-- with `vim.g.format_on_save = true`. treefmt gets a copy of the buffer next to
+-- the file (.conform.<n>.<name>), whose name its excludes miss: whether it
+-- formats the file is asked first, for the real path. Rust goes to
+-- rust-analyzer, else rustfmt on stdin: rustfmt on a copy follows `mod x;`
+-- (it rewrites the child modules on disk).
+local conform = require('conform')
+local copies = {} -- treefmt's copies (path -> buffer), for the cleanup at exit
+
+-- the treefmt.toml directory, nil without one or without treefmt
+local function treefmt_root(buf)
+  local root = vim.fs.root(buf, { 'treefmt.toml', '.treefmt.toml' })
+  if root and vim.fn.executable('treefmt') == 0 then
+    vim.notify_once(root .. ' has a treefmt.toml, but treefmt is not on PATH: add treefmt to the dev shell')
+    return nil
+  end
+  return root
+end
+
+-- Whether treefmt formats the file at path: `--stdin` reports "emitted 0
+-- files" for one it excludes or nothing matches (else it runs the formatter on
+-- empty input). Cached per path and treefmt.toml version, started at FileType;
+-- wait = false only starts it.
+local verdicts = {}
+local function treefmt_formats(path, root, wait)
+  local toml = vim.uv.fs_stat(root .. '/treefmt.toml') or vim.uv.fs_stat(root .. '/.treefmt.toml')
+  local key = path .. '\0' .. (toml and toml.mtime.sec .. '.' .. toml.mtime.nsec or '')
+  local verdict = verdicts[key]
+  if verdict == nil then
+    verdict = vim.system({ 'treefmt', '--stdin', '--no-cache', path }, { cwd = root, stdin = '' })
+    verdicts[key] = verdict
+  end
+  if type(verdict) == 'boolean' or not wait then
+    return verdict
+  end
+  -- only an explicit "no": a broken config still shows its error on the real run
+  verdicts[key] = not (verdict:wait(10000).stderr or ''):find('emitted 0 files', 1, true)
+  return verdicts[key]
+end
+
+-- the options to format buf with; nil: it stays as it is
+local function format_opts(buf, saving)
+  local on = vim.g.format_on_save
+  if saving and on == false then
+    return nil
+  end
+  local opts = { timeout_ms = 5000 } -- dotnet format takes over a second
+  local root = treefmt_root(buf)
+  if root then
+    return treefmt_formats(vim.api.nvim_buf_get_name(buf), root, true) and opts or nil
+  end
+  local formatters, lsp = conform.list_formatters_to_run(buf)
+  if (saving and not on) or (#formatters == 0 and not lsp) then
+    return nil -- nothing formats this file: no "unavailable" message on every save
+  end
+  return opts
+end
+
+conform.setup({
+  formatters_by_ft = { _ = { 'treefmt' }, rust = { 'rustfmt', lsp_format = 'prefer' } },
+  default_format_opts = { lsp_format = 'fallback' },
+  formatters = {
+    treefmt = {
+      -- timeout's process group: a formatter that outlives a killed treefmt
+      -- would write the copy again
+      command = 'timeout',
+      args = function(_, ctx)
+        copies[ctx.filename] = ctx.buf
+        -- a copy no formatter matches stays as it is (also with on-unmatched =
+        -- "fatal"); the copies' random names stay out of treefmt's cache
+        return { '-k', '1', '30', 'treefmt', '--no-cache', '--on-unmatched', 'debug', ctx.filename }
+      end,
+    },
+  },
+  format_on_save = function(buf)
+    return format_opts(buf, true)
+  end,
+})
+map({ 'n', 'x' }, '<leader>cf', function()
+  local opts = format_opts(0, false)
+  if not opts then
+    vim.notify('Nothing formats this file')
+    return
+  end
+  conform.format(vim.tbl_extend('force', opts, { async = true }))
+end, { desc = 'Format' })
+vim.api.nvim_create_autocmd('FileType', {
+  callback = function(ev)
+    local root = vim.bo[ev.buf].buftype == '' and treefmt_root(ev.buf)
+    if root then
+      treefmt_formats(vim.api.nvim_buf_get_name(ev.buf), root, false)
     end
+  end,
+})
+-- Conform removes a copy when its job ends, which can be after Neovim (a
+-- timeout, then :wq): stop what still runs, then remove what is left.
+vim.api.nvim_create_autocmd('VimLeavePre', {
+  callback = function()
+    local function left()
+      return vim.tbl_filter(function(path)
+        return vim.uv.fs_stat(path) ~= nil
+      end, vim.tbl_keys(copies))
+    end
+    if not vim.wait(1000, function()
+      return #left() == 0
+    end, 20) then
+      for _, path in ipairs(left()) do
+        local buf = copies[path]
+        local pid = vim.api.nvim_buf_is_valid(buf) and vim.b[buf].conform_pid -- its job hasn't ended
+        if pid then
+          vim.uv.kill(pid, 'sigterm')
+        end
+      end
+      vim.wait(3000, function()
+        return #left() == 0
+      end, 20)
+    end
+    for _, path in ipairs(left()) do
+      os.remove(path)
+    end
+  end,
+})
+
+-- Linters without a language server (nvim-lint), each only when its binary
+-- is on PATH (the dev shell), run in the directory of the nearest linter
+-- config (nested projects have their own), else the git root. Projects add
+-- more in .nvim.lua:
+-- require('lint').linters_by_ft.<filetype> = { '<linter>' }.
+local lint = require('lint')
+lint.linters_by_ft = { markdown = { 'markdownlint-cli2' } }
+-- the buffer only (stdin), not also every file the config's "globs" list
+table.insert(lint.linters['markdownlint-cli2'].args, 1, '--no-globs')
+local lint_configs = { -- equal priority: the nearest one
+  '.markdownlint-cli2.jsonc',
+  '.markdownlint-cli2.yaml',
+  '.markdownlint-cli2.cjs',
+  '.markdownlint.json',
+  '.markdownlint.jsonc',
+  '.markdownlint.yaml',
+}
+-- FileType, not BufReadPost: at a file's BufReadPost its filetype isn't set yet
+vim.api.nvim_create_autocmd({ 'FileType', 'BufWritePost', 'InsertLeave' }, {
+  callback = function(ev)
+    if vim.bo[ev.buf].buftype ~= '' then
+      return
+    end
+    lint.try_lint(nil, {
+      cwd = vim.fs.root(ev.buf, { lint_configs, '.git' }) or vim.fn.getcwd(),
+      filter = function(linter)
+        return type(linter.cmd) ~= 'string' or vim.fn.executable(linter.cmd) == 1
+      end,
+    })
   end,
 })
 

@@ -96,9 +96,15 @@ tm send-keys Escape o alp
 want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the menu opens again"
 tm send-keys Enter
 want 'getline(3) . "|" . getline(4)' 'alp|' "Enter without a selected item is a new line"
-tm send-keys alp
+# Whether blink keeps line 3's context over Enter depends on timing (a person
+# typing fast or slowly sees it too): kept, it reuses the words read with line
+# 3's alp as the word being typed, left out; a new context reads alp as a word,
+# an exact match listed first. alpha matches alpha_beta alone either way (alph
+# would still match alp: the fuzzy match allows a typo per 4 characters).
+tm send-keys alpha
 want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the menu opens"
-sleep 0.5 # a Ctrl-n right after the menu opened sometimes lost its selection (the list still updating)
+want 'luaeval("vim.iter(require([[blink.cmp.completion.list]]).items):map(function(i) return i.label end):join([[,]])")' \
+  alpha_beta "it lists alpha_beta alone"
 tm send-keys C-n
 want 'getline(4)' alpha_beta "Ctrl-n picks the item"
 want 'luaeval("require([[blink.cmp]]).get_selected_item() ~= nil")' true "and it stays selected"
@@ -195,6 +201,10 @@ tm send-keys Escape ':close' Enter
 want '&filetype' lua "it closes"
 tm send-keys ':e long.lua' Enter
 want 'expand("%")' long.lua "a long function"
+# treesitter-context parses asynchronously and doesn't update when that parse
+# ends: a jump while the file is still being parsed shows no header until the
+# next move
+want 'luaeval("vim.treesitter.get_parser(0):is_valid(true)")' true "the file is parsed"
 tm send-keys 50G
 want "$floats" 2 "the enclosing function stays on top" # its text and its line number
 screen 'local function long()' "it shows the function"
@@ -206,6 +216,185 @@ want '&winbar' '' "has no breadcrumbs"
 want "$floats" 0 "and no sticky header"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 sock=${sock%.e}
+
+# until FILE has the bytes of REF, for 10 seconds
+same() {
+  local until=$((SECONDS + 10))
+  while [ "$SECONDS" -lt "$until" ]; do
+    cmp -s "$1" "$2" && return 0
+    sleep 0.1
+  done
+  echo "FAIL: $3: $1 differs from $2" >&2
+  diff "$2" "$1" >&2 || true
+  tm capture-pane -p >&2 || true
+  exit 1
+}
+# a project with treefmt.toml: saving formats through treefmt, as `nix fmt`
+# does; a copy formatted by treefmt itself has the expected bytes
+lsp='luaeval("#vim.lsp.get_clients({ bufnr = 0, name = [[lua_ls]] })")'
+# whether the buffer has a diagnostic whose source names $1
+diag_from() {
+  echo "luaeval(\"#vim.tbl_filter(function(d) return (d.source or [[]]):lower():find([[$1]], 1, true) ~= nil end, vim.diagnostic.get(0)) > 0\")"
+}
+# until Neovim has run what was scheduled before (a notification)
+settled=0
+settle() {
+  settled=$((settled + 1))
+  ex "luaeval(\"(function() vim.schedule(function() vim.g.settled = $settled end); return 0 end)()\")" >/dev/null
+  want 'get(g:, "settled")' "$settled" "Neovim settles"
+}
+mkdir -p fmt/skip fmt/crate/src/a nofmt
+# keep.lua: excluded by name, which the copy conform formats doesn't have;
+# slow: a formatter that outlasts the timeout (instant on the empty probe input)
+printf '%s\n' 'tree-root-file = "treefmt.toml"' 'on-unmatched = "fatal"' 'excludes = ["skip/**", "keep.lua"]' \
+  '[formatter.stylua]' 'command = "stylua"' 'includes = ["*.lua"]' \
+  '[formatter.nixfmt]' 'command = "nixfmt"' 'includes = ["*.nix"]' \
+  '[formatter.rustfmt]' 'command = "rustfmt"' 'options = ["--edition", "2021"]' 'includes = ["*.rs"]' \
+  '[formatter.slow]' 'command = "sh"' "options = [\"-c\", \"[ -s \\\"\$1\\\" ] || exit 0; sleep 7; echo slow >\\\"\$1\\\"\", \"--\"]" \
+  'includes = ["*.slow"]' >fmt/treefmt.toml
+for d in fmt nofmt; do
+  printf 'local  t = {1,2}\nif t then print( "x" ) end\n' >$d/m.lua
+  cp $d/m.lua $d/off.lua
+  cp $d/m.lua $d/key.lua
+done
+cp fmt/m.lua fmt/keep.lua
+cp fmt/m.lua fmt/skip/m.lua
+printf '{a=1;b={c=2;};}\n' >fmt/f.nix
+printf 'plain  text  \n' >fmt/notes.txt
+printf 'a teh typo\n' >fmt/typo.txt
+printf '# Title\n## Next\n' >fmt/bad.md
+printf 'orig\n' >fmt/a.slow
+# a crate: main.rs has `mod a;`, a.rs `mod inner;`
+printf '[package]\nname = "c"\nversion = "0.1.0"\nedition = "2021"\n' >fmt/crate/Cargo.toml
+printf 'mod a;\nfn main(){a::f( );}\n' >fmt/crate/src/main.rs
+printf 'mod inner;\npub fn f(){inner::g( );}\n' >fmt/crate/src/a.rs
+printf 'pub fn g(){let  x=1;}\n' >fmt/crate/src/a/inner.rs
+cp nofmt/m.lua nofmt/s.lua
+cp fmt/typo.txt fmt/bad.md nofmt/
+for d in fmt nofmt; do git -C $d init -q; done
+cp -r fmt fmt-orig
+cp -r fmt fmt-ref
+(cd fmt-ref && treefmt -q m.lua f.nix)
+for f in main a; do rustfmt --edition 2021 --emit stdout <fmt/crate/src/$f.rs >fmt-ref/crate/src/$f.rs; done
+tm new-session -d -s fmt -c "$PWD/fmt" -x 120 -y 40 "$nvim" --listen "$sock.f" -u "$init" m.lua
+sock=$sock.f
+wait=60 want "$lsp" 1 "lua_ls attaches (it formats too, treefmt wins)"
+tm send-keys ':w' Enter
+same fmt/m.lua fmt-ref/m.lua "saving a Lua file gives treefmt's bytes"
+tm send-keys ':e f.nix' Enter
+want '&filetype' nix "a Nix file"
+tm send-keys ':w' Enter
+same fmt/f.nix fmt-ref/f.nix "saving a Nix file gives treefmt's bytes"
+# record notifications (conform reports a failed formatter with one)
+ex 'luaeval("(function() local n = vim.notify; _G.notes = {}; vim.notify = function(m, ...) table.insert(_G.notes, m); return n(m, ...) end; return 0 end)()")' \
+  >/dev/null || { echo "FAIL: recording notifications" >&2; exit 1; }
+tm send-keys ':e notes.txt' Enter ':w | let g:saved = 1' Enter
+want 'get(g:, "saved")' 1 "a file no formatter matches saves"
+settle
+want 'luaeval("#_G.notes")' 0 "without an error (on-unmatched = fatal)"
+cmp -s fmt/notes.txt fmt-ref/notes.txt || { echo "FAIL: the unmatched file changed" >&2; exit 1; }
+for f in keep.lua skip/m.lua; do
+  tm send-keys ":e $f" Enter
+  wait=60 want "$lsp" 1 "lua_ls attaches to $f"
+  tm send-keys ":w | let g:saved = '$f'" Enter
+  want 'get(g:, "saved")' "$f" "$f saves"
+  settle
+  cmp -s fmt/$f fmt-orig/$f || { echo "FAIL: $f, excluded by treefmt, was formatted" >&2; exit 1; }
+done
+want 'luaeval("#_G.notes")' 0 "without a notification"
+# Rust: rustfmt on the buffer (no rust-analyzer here), not on a copy that
+# follows `mod a;` and rewrites a.rs on disk
+want 'executable("rust-analyzer")' 0 "no rust-analyzer"
+tm send-keys ':e crate/src/main.rs' Enter
+want '&filetype' rust "a Rust file"
+tm send-keys ':w' Enter
+same fmt/crate/src/main.rs fmt-ref/crate/src/main.rs "saving the crate root gives rustfmt's bytes"
+tm send-keys ':e crate/src/a.rs' Enter
+want 'expand("%:t")' a.rs "a module with a child module"
+cmp -s fmt/crate/src/a.rs fmt-orig/crate/src/a.rs || { echo "FAIL: saving main.rs rewrote a.rs" >&2; exit 1; }
+tm send-keys ':w' Enter
+same fmt/crate/src/a.rs fmt-ref/crate/src/a.rs "saving a nested module gives rustfmt's bytes"
+cmp -s fmt/crate/src/a/inner.rs fmt-orig/crate/src/a/inner.rs || { echo "FAIL: saving a.rs rewrote a/inner.rs" >&2; exit 1; }
+settle
+want 'luaeval("#_G.notes")' 0 "without an error"
+tm send-keys ':let g:format_on_save = v:false' Enter ':e off.lua' Enter ':w | let g:saved = 2' Enter
+want 'get(g:, "saved")' 2 "saved with format on save off"
+cmp -s fmt/off.lua fmt-ref/off.lua || { echo "FAIL: vim.g.format_on_save = false still formats" >&2; exit 1; }
+tm send-keys ':e key.lua' Enter
+want 'expand("%")' key.lua "another Lua file"
+tm send-keys ' cf'
+want 'getline(3)' '	print("x")' "Space c f formats through treefmt"
+tm send-keys ':w' Enter
+same fmt/key.lua fmt-ref/m.lua "with treefmt's bytes"
+tm send-keys ':e typo.txt' Enter
+wait=30 want "$(diag_from typos)" true "typos-lsp marks the typo"
+tm send-keys ':e bad.md' Enter
+wait=30 want "$(diag_from markdownlint)" true "markdownlint-cli2 reports the heading without a blank line"
+# a formatter still running at exit: stopped, its copy removed
+tm send-keys ':e a.slow' Enter
+want 'expand("%")' a.slow "a file with a slow formatter"
+tm send-keys ' cf'
+want 'len(glob(".conform.*", 1, 1))' 1 "Space c f runs it on a copy"
+tm send-keys ':q!' Enter
+gone() {
+  local until=$((SECONDS + 20))
+  while tm has-session -t "$1" 2>/dev/null; do
+    [ "$SECONDS" -lt "$until" ] || { echo "FAIL: $2" >&2; tm capture-pane -t "$1" -p >&2; exit 1; }
+    sleep 0.1
+  done
+}
+gone fmt "Neovim quits with a formatter running"
+sock=${sock%.f}
+# a save whose formatter times out, then :wq
+start=$SECONDS
+tm new-session -d -s slow -c "$PWD/fmt" -x 120 -y 40 "$nvim" --listen "$sock.w" -u "$init" a.slow
+sock=$sock.w
+want 'expand("%")' a.slow "the slow file again"
+tm send-keys ':wq' Enter
+gone slow "Neovim quits after the timeout"
+sock=${sock%.w}
+while [ $((SECONDS - start)) -lt 9 ]; do sleep 0.2; done # past the formatter's 7 seconds
+copies=$(find fmt -name '.conform.*')
+[ -z "$copies" ] || { echo "FAIL: copies left: $copies" >&2; exit 1; }
+[ "$(cat fmt/a.slow)" = orig ] || { echo "FAIL: a.slow is $(cat fmt/a.slow)" >&2; exit 1; }
+
+# without treefmt.toml: nothing formats on save unless the project asks
+tm new-session -d -s nofmt -c "$PWD/nofmt" -x 120 -y 40 "$nvim" --listen "$sock.n" -u "$init" m.lua
+sock=$sock.n
+wait=60 want "$lsp" 1 "lua_ls attaches"
+tm send-keys ':w | let g:saved = 1' Enter
+want 'get(g:, "saved")' 1 "saved"
+cmp -s nofmt/m.lua nofmt/off.lua || { echo "FAIL: saving formats without treefmt.toml" >&2; exit 1; }
+tm send-keys ':let g:format_on_save = v:true' Enter ':w | let g:saved = 2' Enter
+want 'get(g:, "saved")' 2 "saved with format on save on"
+! cmp -s nofmt/m.lua nofmt/off.lua || { echo "FAIL: vim.g.format_on_save = true doesn't format (lua_ls)" >&2; exit 1; }
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+sock=${sock%.n}
+
+# without the tools on PATH: silent, except one notice for a treefmt.toml
+bare=$(tr : '\n' <<<"$PATH" | while read -r d; do
+  [ -e "$d/treefmt" ] || [ -e "$d/typos-lsp" ] || [ -e "$d/markdownlint-cli2" ] || echo "$d"
+done | paste -sd:)
+record='lua _G.notes = {}; local n = vim.notify; vim.notify = function(m, ...) table.insert(_G.notes, m); return n(m, ...) end'
+tm new-session -d -s bare -c "$PWD/nofmt" -x 120 -y 40 env PATH="$bare" "$nvim" --listen "$sock.b" --cmd "$record" -u "$init" s.lua
+sock=$sock.b
+want 'executable("treefmt") + executable("typos-lsp") + executable("markdownlint-cli2")' 0 "the tools are not on PATH"
+wait=60 want "$lsp" 1 "lua_ls attaches"
+for f in s.lua typo.txt bad.md; do
+  tm send-keys ":e $f" Enter ":w | let g:saved = '$f'" Enter
+  want 'get(g:, "saved")' "$f" "$f saves"
+done
+settle
+want 'luaeval("#_G.notes")' 0 "no notification without a treefmt.toml"
+cmp -s nofmt/s.lua nofmt/off.lua || { echo "FAIL: s.lua was formatted" >&2; exit 1; }
+tm send-keys ':e ../fmt/off.lua' Enter ':w | let g:saved = 1' Enter ':e ../fmt/f.nix' Enter ':w | let g:saved = 2' Enter
+want 'get(g:, "saved")' 2 "files in the treefmt project save"
+settle
+want 'luaeval("#_G.notes")' 1 "one notice"
+want 'luaeval("_G.notes[1]:find([[treefmt is not on PATH]], 1, true) ~= nil")' true "that treefmt is missing"
+cmp -s fmt/off.lua nofmt/off.lua || { echo "FAIL: off.lua was formatted without treefmt" >&2; exit 1; }
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+sock=${sock%.b}
 
 # debugging (Rust: cargo and lldb-dap are on PATH, as a dev shell would put them)
 mkdir -p crate/src

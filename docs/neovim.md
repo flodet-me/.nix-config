@@ -10,7 +10,8 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   `nvim-lspconfig`. A server from the list in `init.lua` is enabled as soon as
   its binary is on `PATH`: `nixd`, `lua_ls`, `bashls`, `rust_analyzer`,
   `roslyn_ls` (C#), `ts_ls`, `basedpyright`, `ruff`, `clangd`, `gopls`,
-  `jsonls`, `yamlls`, `taplo`, `marksman`.
+  `jsonls`, `yamlls`, `taplo`, `marksman`, `typos_lsp` (spelling, with the
+  project's `_typos.toml`).
 - **Always available** (on nvim's own `PATH`, after the project's):
   `nixd` + `nixfmt`, `lua-language-server`, `bash-language-server` +
   `shellcheck`, and `ripgrep`, `fd`, `fzf`, `wl-clipboard` for the pickers and
@@ -67,6 +68,43 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   after it on the REPL tab, which has the program's output; `Space d v` hides
   it. No terminal for the program, so it can't read input (lldb stops on each
   `SIGWINCH` of one).
+- **Formatting** (`conform.nvim`): in a project with `treefmt.toml` (or
+  `.treefmt.toml`) and `treefmt` on `PATH`, a saved file has the bytes
+  `nix fmt` gives it, and format on save is on (`vim.g.format_on_save =
+  false` in `.nvim.lua` turns it off). Without treefmt the language server
+  formats, on save only with `vim.g.format_on_save = true`. `Space c f`
+  formats the file or the selection either way. A file treefmt excludes or
+  no formatter matches stays as it is, as with `nix fmt`: no language server,
+  no error (even with `on-unmatched = "fatal"`). Neovim asks treefmt about
+  the real path when the file opens (`treefmt --stdin <path>`, which runs the
+  formatter on empty input), once per file and `treefmt.toml` version. A
+  `treefmt.toml` without the binary gives one notice: add `treefmt` to the
+  dev shell. treefmt formats a copy of the buffer next to the file,
+  `.conform.<n>.<name>`, so it sees the project's config (`.editorconfig`,
+  `dotnet format --folder`), git or not; the copy is gone when the save ends,
+  also after a timeout and `:wq` (treefmt runs under `timeout`, whose process
+  group is stopped with it, and Neovim removes its own copies at exit). Two
+  exceptions:
+  - **Rust** goes to rust-analyzer, else to rustfmt on the buffer (stdin,
+    the edition from `Cargo.toml`), not to treefmt: rustfmt on the copy
+    follows `mod x;`, fails for a file whose child modules sit in its own
+    directory (`src/m.rs` with `src/m/inner.rs`) and rewrites the child
+    module files on disk. rustfmt's settings belong in `rustfmt.toml` or
+    `Cargo.toml`, not in options in `treefmt.toml` (keep the edition there
+    the same as in `Cargo.toml`).
+  - Includes that name a whole file (`{,**/}.envrc`, `.gitignore`,
+    `Makefile`) don't match the copy's name: those files are left alone on
+    save (`nix fmt` still formats them).
+
+  Format on save waits up to 5 s (`dotnet format` alone takes over 1 s), then
+  saves the file as it is.
+- **Lint inline:** `typos-lsp` (spelling) and `markdownlint-cli2` for
+  Markdown (`nvim-lint`, on opening, saving and leaving Insert mode), each
+  only when the project's dev shell has it. markdownlint reads the buffer and
+  runs in the directory of the nearest `.markdownlint-cli2.{jsonc,yaml,cjs}`
+  or `.markdownlint.{json,jsonc,yaml}` (a nested project has its own), else
+  the git root, so it uses that config; `--no-globs` keeps it from linting the
+  files the config's `globs` list as well.
 - `.editorconfig` is honored by Neovim itself.
 - Grammars come from Nix: `:TSInstall` is not used, and `:checkhealth
   nvim-treesitter` errors about `tree-sitter-cli` and a non-writable install
@@ -116,6 +154,8 @@ locked version):
 | `grug-far.nvim` | 1.6.78 (luarocks, commit `11595bf`) | 2026-08-13 |
 | `dropbar.nvim` | 14.2.1-unstable-2026-11-15 | 2026-11-15 |
 | `nvim-treesitter-context` | 1.0.0-unstable-2026-10-09 | 2026-10-09 |
+| `conform.nvim` | 9.1.0-unstable-2026-08-11 (commit `016802d`) | 2026-08-11 |
+| `nvim-lint` | 05-unstable-2026-10-29 (commit `52107ce`, Codeberg) | 2026-10-29 |
 
 Not used, though common: `trouble.nvim` (last commit 2025-10), `snacks.nvim`,
 `overseer.nvim` (2026-05), `toggleterm.nvim` (2025-03), `diffview.nvim`
@@ -131,7 +171,11 @@ Every project brings its own tools through its flake and direnv
    `rust-analyzer` and `cargo`, `basedpyright` and `ruff`. With a server from
    the list above that is all: Neovim started in the project (or `:cd` into
    it, direnv.vim loads the environment) enables it, and the project's version
-   wins over a global one.
+   wins over a global one. For formatting and lint the dev shell adds
+   `treefmt` with the formatters its `treefmt.toml` names (the flake's
+   `formatter` runs the same, so `nix fmt` and saving agree), `typos-lsp`
+   (with `_typos.toml`) and `markdownlint-cli2` (with
+   `.markdownlint-cli2.jsonc`).
 2. **Settings, other servers, format on save: `.nvim.lua`** in the project
    root, committed. Neovim runs it (`'exrc'`, also from parent directories)
    only after you trust it, and asks again after every change, so read it
@@ -145,8 +189,16 @@ Every project brings its own tools through its flake and direnv
      settings = { ['rust-analyzer'] = { check = { command = 'clippy' } } },
    })
    vim.lsp.enable('csharp_ls')    -- a server outside the default list
-   vim.g.format_on_save = true    -- off by default
+   vim.g.format_on_save = true    -- LSP format on save; with treefmt.toml on by default, false turns it off
+   require('lint').linters_by_ft.yaml = { 'yamllint' }   -- more linters (nvim-lint's names)
    ```
+
+   With `treefmt.toml`, a project's own format-on-save code in `.nvim.lua`
+   is redundant: treefmt formats every file as `nix fmt` does, ahead of any
+   language server. That covers the project templates' workarounds (`lua_ls`'s
+   formatter switched off, the `stylua` language server with treefmt's flags,
+   the LaTeX template's `BufWritePre` autocmd that runs `tex-fmt`, together
+   with its `vim.g.format_on_save = true`).
 
    More debug configurations: `.vscode/launch.json` (nvim-dap reads it), or
    `require('dap').configurations.rust` / `.cs` in `.nvim.lua`. For `F5` the
