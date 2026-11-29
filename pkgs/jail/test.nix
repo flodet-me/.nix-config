@@ -1383,7 +1383,7 @@
         assert complete(["jail", "rdp", n, "t1", ""]) == []
 
         # a listener on the host that is not the jail's pasta, while a one-off of it runs without the port
-        alice("pkill -u alice -f 'TCP-LISTEN:33891'")
+        alice("pkill -u alice -f '[T]CP-LISTEN:33891'")
         no_pasta()
         alice("(socat TCP-LISTEN:33891,bind=127.0.0.1,fork SYSTEM:'echo host' </dev/null & wait) >/dev/null 2>&1 &")
         machine.wait_until_succeeds("su - alice -c 'socat -u TCP:127.0.0.1:33891 -' | grep -q host", timeout=30)
@@ -1391,7 +1391,7 @@
         machine.wait_until_succeeds("pgrep -u alice -f '^sleep 301$'", timeout=30)
         out, got = rdp(f"{n} t1", ok=False)
         assert f"127.0.0.1:33891 is not the forward of jail {n}" in out and got is None, out
-        alice("pkill -u alice -f 'TCP-LISTEN:33891'; pkill -u alice -f '^sleep 301$'")
+        alice("pkill -u alice -f '[T]CP-LISTEN:33891'; pkill -u alice -f '^slee[p] 301$'")
         no_pasta()
         alice(f"rm -rf {vms} {c}/config.local.env ~/slot1")
 
