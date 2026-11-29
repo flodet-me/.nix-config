@@ -1,23 +1,61 @@
-Neovim: the keys you need        Space ?  this as a page (q back) · Space, wait: every key
+# Neovim keys                                 q: back
 
-── Modes and files ─────────────────────────  ── Find (Space f …) ─────────────────────────
-i  type (insert mode)      Esc  back to keys  Space ff  a file       Space fg  text in files
-v  select   V  lines   Ctrl-v  a block        Space fb  open files   Space fr  last search
-:w  save   :q  close   :wq  both   :q!  drop  Space fe  file explorer: l open, h up, q close
-:e path  open a file   Ctrl-6  previous file  Space fh  help         Space fd  all errors
+Keys run in Normal mode; Esc always gets you there.
+"Space f f" means: Space, then f, then f.
 
-── Move ────────────────────────────────────  ── Code (needs the project's language server)
-h j k l  ← ↓ ↑ →  (the arrow keys work too)   gd  definition         grr  references
-w b  next/previous word   0 $  line start/end K   documentation      grn  rename
-gg G  top/bottom   Ctrl-d Ctrl-u  half page   gra  fix / action      Space cf  format
-/text  search   n N  next/previous hit        ]d [d  next/previous error, Space e  show it
-Ctrl-o  jump back   Ctrl-i  forward again     Ctrl-Space  complete, Ctrl-y  accept
+# Modes
+  i  a  o      type before / after the cursor, on a new line
+  Esc          back to Normal mode
+  v  V         select characters / whole lines
+  Ctrl-v       select a block (columns)
+  :            a command, e.g. :w save, :q quit
 
-── Edit ────────────────────────────────────  ── Windows ───────────────────────────────────
-u  undo   Ctrl-r  redo   .  repeat the last   :vsplit  side by side    :split  one above
-dd  cut line   yy  copy line   p  paste       Ctrl-w h j k l  go to that window
-ciw  change word   diw  delete word   x  char Ctrl-w q  close the window   Ctrl-w =  even out
-gcc  comment line (gc + selection: lines)     y p  use the desktop clipboard (not in a jail)
-saiw"  surround word with "   sd"  remove "   Mouse (outside tmux): click, scroll, select
+# Files
+  :w           save            :wq  save and quit
+  :q           quit            :q!  quit, drop changes
+  Space f f    find a file by name
+  Space f e    file browser: l open, h up, q close
+  Space f g    search text in all files
+  Space f b    switch between open files
+  Ctrl-6       back to the previous file
+  :e path      open (or create) a file
 
-More: :Tutor (a 30-minute lesson), :help word, ~/.nix-config/docs/neovim.md
+# Move
+  h j k l      left down up right (arrows work too)
+  w  b         next / previous word
+  0  $         start / end of the line
+  gg  G        top / bottom of the file
+  Ctrl-d  u    half a page down / up
+  /text        search; n next, N previous
+  Ctrl-o       jump back to where you were
+
+# Edit
+  u            undo            Ctrl-r  redo
+  x            delete a character
+  dd  yy  p    cut line, copy line, paste
+  ciw  diw     change / delete the word
+  .            repeat the last change
+  gcc          comment a line in or out
+  saiw"        put " around the word
+
+# Code (needs the project's language server)
+  gd           go to the definition
+  K            documentation of the word
+  grr          where it is used
+  grn          rename it everywhere
+  gra          fixes and actions
+  ]d  [d       next / previous error
+  Space e      show the error of the line
+  Space c f    format the file
+  Ctrl-Space   complete; Ctrl-y takes it
+
+# Windows
+  :vsplit      a second window side by side
+  Ctrl-w w     go to the next window
+  Ctrl-w q     close the window
+
+# More help
+  Space        wait a moment: a menu of what follows
+  :Tutor       a 30-minute hands-on lesson
+  :help word   the manual
+  docs         ~/.nix-config/docs/neovim.md

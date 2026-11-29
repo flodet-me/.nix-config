@@ -26,13 +26,16 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   nvim-treesitter` errors about `tree-sitter-cli` and a non-writable install
   directory are expected.
 
-**Cheat sheet:** Neovim started without a file shows
-`home/flodet/_shared/components/neovim/cheatsheet.txt` instead of its intro:
-modes, saving, moving, editing, finding, code, windows. It is drawn into the
-empty buffer (virtual lines; the buffer stays empty) until you type or open
-a file. `Space ?` or `:Cheatsheet` opens it as a page, `q` goes back. Edit
-that file to change it; the flake check `neovim` drives it in tmux. Longer
-lessons: `:Tutor`, `:help`.
+**Cheat sheets** (`home/flodet/_shared/components/neovim/`): Neovim started
+without a file shows `start.txt` instead of its intro, the first steps
+(write, save, quit, undo, open a file, search, help) in 21 lines of at most
+52 columns, so it fits an 80×24 terminal. It is drawn into the empty buffer
+(virtual lines; the buffer stays empty) until you type or open a file.
+`Space ?` or `:Cheatsheet` opens `cheatsheet.txt`, the longer page (modes,
+files, moving, editing, code, windows); `q` goes back. Their format: `# ` a
+heading, two spaces and a key in 13 columns then its meaning, other lines
+plain. The flake check `neovim` drives both in tmux. Longer lessons:
+`:Tutor`, `:help`.
 
 Keys (leader is Space; `which-key` shows the rest):
 

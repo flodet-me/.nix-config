@@ -1,0 +1,21 @@
+# Welcome to Neovim
+
+Keys are commands here, until you press i to write.
+  i            start writing (Esc stops)
+  :w Enter     save
+  :q Enter     quit (:q! quits without saving)
+  u            undo (Ctrl-r: redo)
+
+# Open a file
+  Space f f    find a file by its name
+  Space f e    browse folders (l opens, h goes up)
+  Space f g    search a text in all files
+
+# Move around
+  arrow keys   move the cursor (h j k l work too)
+  /text Enter  search, n jumps to the next hit
+
+# Help
+  Space ?      more keys, on one page
+  Space        wait a moment: a menu of what follows
+  :Tutor       a 30-minute hands-on lesson

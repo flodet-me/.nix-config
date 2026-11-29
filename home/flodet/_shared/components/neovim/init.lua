@@ -63,26 +63,47 @@ map('n', '<leader>fe', function()
   MiniFiles.open(vim.uv.fs_stat(file) and file or nil)
 end, { desc = 'File explorer' })
 
--- Cheat sheet (cheatsheet.txt next to this file, path set by default.nix).
--- A start without files shows it instead of Neovim's intro, drawn into the
--- empty buffer (virtual lines, the buffer stays empty) until you type or
--- open a file. Space ? opens it as a page; q goes back.
-local cheatsheet_lines = vim.fn.readfile(vim.g.cheatsheet_file)
-local cheatsheet_ns = vim.api.nvim_create_namespace('cheatsheet')
+-- Cheat sheets: start.txt and cheatsheet.txt next to this file (paths from
+-- default.nix). Their format: "# " starts a heading; "  KEY" in 13 columns,
+-- then what it does; other lines are plain text. start.txt replaces Neovim's
+-- intro at a start without files, drawn into the empty buffer (virtual
+-- lines: the buffer stays empty) until you type or open a file. Space ?
+-- opens cheatsheet.txt as a page; q goes back.
 o.shortmess:append('I')
+local start_ns = vim.api.nvim_create_namespace('cheatsheet')
+local page_ns = vim.api.nvim_create_namespace('cheatsheet-page')
 
-local function draw_start_sheet(buf)
-  vim.api.nvim_buf_clear_namespace(buf, cheatsheet_ns, 0, -1)
+-- a sheet's line as { text, highlight } chunks
+local function sheet_chunks(line)
+  if line:sub(1, 2) == '# ' then
+    return { { line:sub(3), 'Title' } }
+  elseif line:match('^  %S') then
+    return { { '  ' }, { line:sub(3, 15), 'Special' }, { line:sub(16) } }
+  end
+  return { { line } }
+end
+
+local function read_sheet(file)
+  local lines = vim.fn.readfile(file)
   local width = 0
-  for _, line in ipairs(cheatsheet_lines) do
+  for _, line in ipairs(lines) do
     width = math.max(width, vim.fn.strdisplaywidth(line))
   end
-  local pad = string.rep(' ', math.max(0, math.floor((vim.o.columns - width) / 2) - 4))
-  local virt = { { { '' } } }
-  for _, line in ipairs(cheatsheet_lines) do
-    table.insert(virt, { { pad .. line, line:find('^──') and 'Title' or 'Normal' } })
+  return lines, width
+end
+
+local function draw_start(buf)
+  local lines, width = read_sheet(vim.g.cheatsheet_start_file)
+  local left = string.rep(' ', math.max(0, math.floor((vim.o.columns - width) / 2) - 3))
+  local virt = {}
+  for _ = 1, math.max(0, math.floor((vim.o.lines - #lines) / 2) - 3) do
+    table.insert(virt, { { '' } })
   end
-  vim.api.nvim_buf_set_extmark(buf, cheatsheet_ns, 0, 0, { virt_lines = virt })
+  for _, line in ipairs(lines) do
+    table.insert(virt, { { left }, unpack(sheet_chunks(line)) })
+  end
+  vim.api.nvim_buf_clear_namespace(buf, start_ns, 0, -1)
+  vim.api.nvim_buf_set_extmark(buf, start_ns, 0, 0, { virt_lines = virt })
 end
 
 vim.api.nvim_create_autocmd('VimEnter', {
@@ -94,13 +115,13 @@ vim.api.nvim_create_autocmd('VimEnter', {
     if vim.fn.argc() ~= 0 or not empty then
       return
     end
-    draw_start_sheet(buf)
+    draw_start(buf)
     local group = vim.api.nvim_create_augroup('cheatsheet-start', { clear = true })
     vim.api.nvim_create_autocmd('VimResized', {
       group = group,
       callback = function()
         if vim.api.nvim_buf_is_valid(buf) then
-          draw_start_sheet(buf)
+          draw_start(buf)
         end
       end,
     })
@@ -109,7 +130,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
       buffer = buf,
       once = true,
       callback = function()
-        vim.api.nvim_buf_clear_namespace(buf, cheatsheet_ns, 0, -1)
+        vim.api.nvim_buf_clear_namespace(buf, start_ns, 0, -1)
         vim.api.nvim_del_augroup_by_id(group)
       end,
     })
@@ -117,12 +138,31 @@ vim.api.nvim_create_autocmd('VimEnter', {
 })
 
 local function cheatsheet_page()
+  local lines = read_sheet(vim.g.cheatsheet_file)
   local buf = vim.api.nvim_create_buf(false, true)
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, cheatsheet_lines)
+  local texts, marks = {}, {}
+  for i, line in ipairs(lines) do
+    local text = ''
+    for _, chunk in ipairs(sheet_chunks(line)) do
+      if chunk[2] then
+        table.insert(marks, { i - 1, #text, #text + #chunk[1], chunk[2] })
+      end
+      text = text .. chunk[1]
+    end
+    texts[i] = text
+  end
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, texts)
+  for _, m in ipairs(marks) do
+    vim.api.nvim_buf_set_extmark(buf, page_ns, m[1], m[2], { end_col = m[3], hl_group = m[4] })
+  end
   vim.bo[buf].modifiable = false
   vim.bo[buf].bufhidden = 'wipe'
   vim.bo[buf].filetype = 'cheatsheet'
   vim.api.nvim_win_set_buf(0, buf)
+  for _, opt in ipairs({ 'number', 'relativenumber', 'list', 'cursorline' }) do
+    vim.wo[0][0][opt] = false
+  end
+  vim.wo[0][0].signcolumn = 'no'
   map('n', 'q', function()
     if vim.fn.buflisted(vim.fn.bufnr('#')) == 1 then
       vim.cmd.buffer('#')

@@ -35,6 +35,7 @@
     ];
 
     initLua = ''
+      vim.g.cheatsheet_start_file = '${./start.txt}'
       vim.g.cheatsheet_file = '${./cheatsheet.txt}'
     ''
     + builtins.readFile ./init.lua;
