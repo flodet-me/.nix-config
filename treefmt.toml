@@ -26,6 +26,20 @@ includes = ["*.nix"]
 command = "prettier"
 options = ["--write", "--no-config", "--embedded-language-formatting=off"]
 includes = ["*.md", "*.json", "*.yaml", "*.yml"]
+excludes = [
+  ".claude/*.json",
+  "home/flodet/_shared/components/claude-code/*settings.json",
+]
+
+# Claude Code writes its settings as JSON.stringify(_, null, 2) (arrays one
+# item per line): its own writes stay formatted.
+[formatter.prettier-json-stringify]
+command = "prettier"
+options = ["--write", "--no-config", "--parser", "json-stringify"]
+includes = [
+  ".claude/*.json",
+  "home/flodet/_shared/components/claude-code/*settings.json",
+]
 
 # --no-auto-config: no .taplo.toml / taplo.toml from the working directory.
 [formatter.taplo]
@@ -33,12 +47,20 @@ command = "taplo"
 options = ["format", "--no-auto-config"]
 includes = ["*.toml"]
 
+# `{,.conform.*.}name`: an exact name matches the copy Neovim formats on save
+# too (.conform.<n>.<name> next to the file, home/flodet/_shared/components/neovim).
 # Flags, not .editorconfig: it sets no indent, which shfmt reads as tabs (with
 # any formatting flag shfmt reads no .editorconfig).
 [formatter.shfmt]
 command = "shfmt"
 options = ["--write", "--indent", "2", "--case-indent"]
-includes = ["*.sh", "*.bash", "{,**/}.envrc", "pkgs/winvm/winvm"]
+includes = [
+  "*.sh",
+  "*.bash",
+  "{,**/}.envrc",
+  "{,**/}.conform.*..envrc",
+  "pkgs/winvm/{,.conform.*.}winvm",
+]
 
 # bash everywhere: .envrc and most scripts have no shebang (their builds add it).
 # --norc: no .shellcheckrc above the file or in HOME.
@@ -50,7 +72,13 @@ options = [
   "--external-sources",
   "--source-path=SCRIPTDIR",
 ]
-includes = ["*.sh", "*.bash", "{,**/}.envrc", "pkgs/winvm/winvm"]
+includes = [
+  "*.sh",
+  "*.bash",
+  "{,**/}.envrc",
+  "{,**/}.conform.*..envrc",
+  "pkgs/winvm/{,.conform.*.}winvm",
+]
 excludes = [
   # fragments: the build prepends common.sh, fills in @placeholders@ and
   # shellchecks the result (pkgs/jail/default.nix)
@@ -112,9 +140,10 @@ includes = [
   "*.age",
   "*Dockerfile",
   "*gitconfig",
-  "keys/admins",
+  "keys/{,.conform.*.}admins",
   "*.gitignore",
   "{,**/}.editorconfig",
-  ".actrc",
-  ".git-blame-ignore-revs",
+  "{,**/}.conform.*..editorconfig",
+  "{,.conform.*.}.actrc",
+  "{,.conform.*.}.git-blame-ignore-revs",
 ]
