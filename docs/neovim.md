@@ -51,7 +51,35 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
 - **Search and replace** in the project with a preview: `grug-far.nvim`
   (`Space s r`, prefilled with the word or the visual selection; ripgrep).
 - **Git changes** (`gitsigns`): `]h`/`[h`, `Space h` stage, reset, preview,
-  blame, diff. A full Git UI is item I4 of G-15.
+  blame, diff.
+- **Git** (`neogit`, with `codediff.nvim` as its diff view): `Space g g`
+  opens the status (`s` stage, `u` unstage, `x` discard, `c` commit, `b`
+  branch, `l` log, `r` rebase, `Z` stash, `m` merge, `?` every popup);
+  `Space g c` / `g l` / `g b` open the commit, log and branch popups
+  directly. A commit message is written in a buffer (Insert mode when it is
+  empty; with `commit.verbose` the diff is below it): `:wq` commits, `:q!`
+  aborts. `d` in the status opens the diff popup, `d d` the file under the
+  cursor in codediff (side by side, VS Code's diff algorithm, its own
+  highlights, not Vim's diff mode; `]c`/`[c` hunks, `]f`/`[f` files, `-`
+  stage the file, `Space h s`/`h u`/`h r` the hunk, `g?` its keys, `q`
+  closes). `Space g d` opens every change of the work tree and the index in
+  it, `Space g h` the history of the file (`:CodeDiff history` the
+  repository's). A merge conflict: `s` on the unmerged file in the status
+  opens codediff's 3-way view, theirs and ours on top, the result below;
+  `Space c o` takes ours, `c t` theirs, `c b` both, `c x` the base (upper
+  case: every conflict of the file), `]x`/`[x` the next conflict; `:w` in
+  the result window and `q`, and neogit stages the file. Everything is
+  local git: no forge, no account; only fetch, pull and push (and
+  codediff's `pr` subcommand) reach a remote. codediff's diff
+  library is built by Nix; its file watcher, a binary it would download,
+  is off (`CODEDIFF_WATCHER_NO_AUTO_INSTALL`), so an open view refreshes by
+  polling git every 500 ms. Inside a codediff tab its keys win: `Space e`
+  focuses its file list, `Space b` hides it, `gc` folds unchanged lines.
+  Signed commits (`commit.gpgSign`, `components/git/gitconfig`): git asks
+  gpg-agent, which shows pinentry-gnome3's dialog and waits for the
+  YubiKey's touch outside Neovim; a passphrase or PIN prompt on the
+  terminal instead (`Enter passphrase`, `Enter PIN for`) neogit asks for
+  in the command line.
 - **Where am I:** `dropbar.nvim` breadcrumbs in the winbar and
   `nvim-treesitter-context` (the enclosing function or block stays on top,
   at most 3 lines), both only in file buffers: not on the start sheet, the
@@ -144,7 +172,7 @@ without a file shows `start.txt` instead of its intro, the first steps
 52 columns, so it fits an 80×24 terminal. It is drawn into the empty buffer
 (virtual lines; the buffer stays empty) until you type or open a file.
 `Space ?` or `:Cheatsheet` opens `cheatsheet.txt`, the longer page (modes,
-files, moving, search, editing, code, git, debugging, windows); `q` goes back. Their format: `# ` a
+files, moving, search, editing, code, git, debugging, tests, Rust, windows); `q` goes back. Their format: `# ` a
 heading, two spaces and a key in 13 columns then its meaning, other lines
 plain. The flake check `neovim` drives both in tmux. Longer lessons:
 `:Tutor`, `:help`.
@@ -166,6 +194,9 @@ Keys (leader is Space; `which-key` shows the rest):
 | `<leader>cf`, `<leader>ch`, `<leader>cl`                           | format, toggle inlay hints, run the code lens of the line                                                            |
 | `Tab` / `S-Tab`, `Enter`, `<C-space>`, `<C-n>`/`<C-p>`, `<C-e>`    | completion: take the first or picked item / next snippet field, previous; take a picked item; open; move; close      |
 | `]h` / `[h`, `<leader>hs` / `hr` / `hp` / `hb` / `hd`              | next/previous git change; stage, reset (also on a visual selection), preview, blame the line, diff against the index |
+| `<leader>gg`, `<leader>gc` / `gl` / `gb`                           | git status (neogit); its commit, log, branch popups                                                                  |
+| `<leader>gd`, `<leader>gh`                                         | every change of the work tree and the index (codediff), the history of the file                                      |
+| `<leader>co` / `ct` / `cb` / `cx` (codediff's conflict view)       | take ours, theirs, both, the base (upper case: every conflict of the file); `]x` / `[x` next/previous conflict       |
 | `<leader>u`                                                        | undo tree                                                                                                            |
 | `F5` / `<leader>dc`, `S-F5` / `<leader>dq`                         | debug: build and start or continue, stop                                                                             |
 | `F9` / `<leader>db`, `<leader>dB`                                  | breakpoint, breakpoint with a condition                                                                              |
@@ -193,6 +224,8 @@ locked version):
 | `crates.nvim`                  | 0.7.1-unstable-2026-09-12 (commit `7039bc1`, upstream's last) | 2026-09-12  |
 | `neotest`                      | 5.20.0 (commit `1c529a1`; upstream's last commit 2026-08-16)  | 2026-07-24  |
 | `nvim-nio` (neotest's library) | 1.10.1 (commit `21f5324`; upstream's last commit 2026-07-15)  | 2025-01-20  |
+| `neogit`                       | 3.0.0-unstable-2026-11-17 (upstream's last commit 2026-11-24) | 2026-11-17  |
+| `codediff.nvim`                | 4.0.6 (tag `v4.0.6`, upstream's last commit)                  | 2026-11-13  |
 
 Not used, though common: `trouble.nvim` (last commit 2025-10), `snacks.nvim`,
 `overseer.nvim` (2026-05), `toggleterm.nvim` (2025-03), `diffview.nvim`

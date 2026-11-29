@@ -30,6 +30,10 @@
       crates-nvim # Cargo.toml: versions inline, completion
       neotest
       nvim-nio # neotest's async library
+      neogit # Git: status, stage, commit, branches, log, rebase, stash
+      # its diff view (neogit's d, file history, conflicts); nixpkgs lists
+      # nui.nvim as a dependency, which codediff no longer uses
+      (codediff-nvim.overrideAttrs { dependencies = [ ]; })
     ];
 
     # Only on nvim's PATH and after it: a project's dev shell wins. Nix and

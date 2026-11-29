@@ -66,6 +66,15 @@ Keys run in Normal mode; Esc always gets you there.
   Space h s    stage it (Space h r: undo it)
   Space h b    who changed the line
   Space h d    compare with the staged version
+  Space g g    git status: s stage, c c commit, ? keys
+  Space g c    commit (message: :wq commits, :q! drops)
+  Space g l    log           Space g b  branches
+  Space g d    all changes side by side (q closes)
+  Space g h    the history of the file
+  d d          in git status: the file's diff
+  s            on a conflict: ours / theirs side by side
+  Space c o    there: take ours (c t theirs, c b both)
+  :w  q        save the result, back: it is staged
 
 # Debug (needs lldb or netcoredbg in the dev shell)
   F9           breakpoint on this line (Space d B: if ...)
