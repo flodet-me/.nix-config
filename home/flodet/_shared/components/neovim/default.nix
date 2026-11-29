@@ -34,6 +34,24 @@
       # its diff view (neogit's d, file history, conflicts); nixpkgs lists
       # nui.nvim as a dependency, which codediff no longer uses
       (codediff-nvim.overrideAttrs { dependencies = [ ]; })
+      # C#: test runner and dotnet commands; its server comes from Nix
+      # (extraPackages), so its self-install (`dotnet tool install -g
+      # EasyDotnet` at startup and in `:Dotnet _server update`) and the
+      # server's "update available" notice that points there are cut out.
+      # --replace-fail: a plugin update that moves them breaks the build.
+      (easy-dotnet-nvim.overrideAttrs {
+        postPatch = ''
+          substituteInPlace lua/easy-dotnet/init.lua \
+            --replace-fail '  wrap(auto_install_easy_dotnet)()' ""
+          substituteInPlace lua/easy-dotnet/commands.lua \
+            --replace-fail 'local on_finished = job.register_job({ name = "Updating EasyDotnet"' \
+            'do return logger.info("EasyDotnet comes from Nix: ~/.nix-config/pkgs/easydotnet") end
+                  local on_finished = job.register_job({ name = "Updating EasyDotnet"'
+          substituteInPlace lua/easy-dotnet/rpc/notification-handler.lua \
+            --replace-fail 'logger.info(string.format("easy-dotnet-server %s update available' \
+            'local _ = (string.format("easy-dotnet-server %s update available'
+        '';
+      })
     ];
 
     # Only on nvim's PATH and after it: a project's dev shell wins. Nix and
@@ -43,6 +61,7 @@
       nixfmt
       lua-language-server
       bash-language-server
+      easydotnet # easy-dotnet.nvim's server (pkgs/easydotnet), on the project's dotnet
       shellcheck
       ripgrep
       fd

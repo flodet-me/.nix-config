@@ -2,7 +2,8 @@
 
 `home/flodet/_shared/components/neovim/` (imported by `home/flodet/_shared/global.nix`)
 sets up Neovim on every home-manager host. All plugins come from nixpkgs;
-nothing is downloaded at runtime. The config is `init.lua` next to the module.
+nothing is downloaded at runtime (easy-dotnet's server asks nuget.org for
+updates, see Limits). The config is `init.lua` next to the module.
 
 ## What is in the base
 
@@ -127,7 +128,32 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   nearest (nvim-dap), a summary of all tests with their results, a test's
   output, the output panel, stop. Results show as signs and failures as
   diagnostics. One adapter per language in `init.lua`; Rust's comes from
-  rustaceanvim (rust-analyzer finds the tests, cargo runs them).
+  rustaceanvim (rust-analyzer finds the tests, cargo runs them), C#'s from
+  easy-dotnet (below).
+- **C#** (`easy-dotnet.nvim`): a test runner and the `dotnet` commands of a
+  solution through its server, EasyDotnet, which nix-config packages
+  (`pkgs/easydotnet`, on Neovim's `PATH`): nothing runs
+  `dotnet tool install`. It brings about 341 MiB onto every workstation (its
+  own .NET 10 runtime and ICU, for when no project `dotnet` is on `PATH`). Nix patches out the plugin's self-install (at
+  startup and in `:Dotnet _server update`, which says where the server comes
+  from instead) and the server's "update available" notice that points
+  there. The server runs on the project's `dotnet` (its dev shell's SDK
+  builds and runs the tests), so it starts at first use, after direnv loaded
+  the shell. `Space n t` (in C# and project files) opens the runner: the
+  first time it asks for the solution when there are several and remembers
+  it per directory; `r` runs the test, class or project under the cursor,
+  `R` all, `d` debugs (with the netcoredbg EasyDotnet brings), `p` the
+  stack trace, `gf` the file, `e` the build
+  errors, `o` expands and `q` closes it. neotest's `Space t r` / `t f` /
+  `t d` run C# tests too once the solution is chosen. `Space n r` runs a
+  project, `n a` adds a NuGet package, `n s` the user secrets, `n n` every
+  `:Dotnet` command (build, restore, new, EF, outdated packages, ...).
+  roslyn_ls stays the C# language server: easy-dotnet's own Roslyn client
+  (which would download roslyn-language-server) and its `.csproj` language
+  server are off, and so is its filling of a new, empty `.cs` file with a
+  namespace and a class. Its own keys stay: `Space a r` in a `.csproj`
+  adds a project reference, `Space p u` / `p a` in `:Dotnet outdated`
+  upgrade a package / all.
 - **Build, check, terminal** (own Lua on Neovim's built-ins, no plugin:
   `overseer.nvim` and `toggleterm.nvim` are unmaintained by G-15's rule).
   `Space m b` builds the project in the background (`vim.system`) and puts
@@ -242,6 +268,7 @@ Keys (leader is Space; `which-key` shows the rest):
 | `<leader>dr`, `<leader>dl`, `<leader>dw`, `<leader>dv`             | run to the cursor, run the last again, watch the word, panel                                                         |
 | `<leader>tr` / `tf` / `ta`, `<leader>td`, `<leader>tq`             | tests: run the nearest, the file's, all; debug the nearest; stop                                                     |
 | `<leader>ts` / `to` / `tp`                                         | tests: summary, output of the nearest, output panel                                                                  |
+| `<leader>nt` / `nr` / `na` / `ns` / `nn` (C#)                      | test runner, run a project, add a NuGet package, user secrets, every `:Dotnet` command                               |
 | `<leader>rr` / `rt` / `rd` (Rust)                                  | runnables, testables (neotest), debuggables                                                                          |
 | `<leader>rm` / `re` / `rx` / `rc` / `rp` (Rust)                    | expand macro, explain error, the error as cargo prints it, open `Cargo.toml`, parent module                          |
 | `<leader>ru` / `rU` / `rv` (`Cargo.toml`)                          | update the crate, upgrade it, its versions                                                                           |
@@ -266,6 +293,7 @@ locked version):
 | `nvim-nio` (neotest's library) | 1.10.1 (commit `21f5324`; upstream's last commit 2026-07-15)  | 2025-01-20  |
 | `neogit`                       | 3.0.0-unstable-2026-11-17 (upstream's last commit 2026-11-24) | 2026-11-17  |
 | `codediff.nvim`                | 4.0.6 (tag `v4.0.6`, upstream's last commit)                  | 2026-11-13  |
+| `easy-dotnet.nvim`             | 0-unstable-2026-11-09 (commit `b44a867`, upstream's last)     | 2026-11-09  |
 
 Not used, though common: `trouble.nvim` (last commit 2025-10), `snacks.nvim`,
 `overseer.nvim` (2026-05), `toggleterm.nvim` (2025-03), `diffview.nvim`
@@ -356,6 +384,17 @@ jumps) and `Space m c` run `nix run .#check`.
   of the buffer (upstream; they are enabled from the start).
 - nixpkgs' `netcoredbg` 3.1.3 debugs .NET 10 but crashes (SIGSEGV) on .NET
   11: no C# debugging for .NET 11 projects until a newer version lands.
+- easy-dotnet: neotest's `Space t a` (all tests) in a solution whose
+  directory has no project of its own fails (`Node <dir> not found`) and
+  leaves C# runs through neotest waiting until Neovim restarts (upstream);
+  `R` in the runner (`Space n t`) runs them all. The server asks nuget.org
+  whether a newer EasyDotnet exists (no option turns that off); its answer
+  is not shown. A server started outside the dev shell runs on the .NET 10
+  runtime from Nix and finds no SDK (`Failed to initialize server`):
+  `:Dotnet _server restart` after direnv loaded it. A `dotnet` on `PATH`
+  that is a wrapper script rather than a symlink into an SDK's
+  `share/dotnet` (nixpkgs' SDK is fine) makes the server's wrapper set a
+  wrong `DOTNET_ROOT`: it exits with 131 (`.NET location: Not found`).
 - `.nvim.lua` and `.envrc` are code that runs in your editor and shell, outside
   any agent sandbox. Review changes an agent made to them before `:trust` or
   `direnv allow`.

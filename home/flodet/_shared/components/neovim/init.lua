@@ -855,11 +855,62 @@ crates.setup({
   },
 })
 
+-- C# (easy-dotnet.nvim): a test runner and the dotnet commands of a
+-- solution, through its server EasyDotnet (pkgs/easydotnet, on nvim's PATH;
+-- it runs on the dev shell's dotnet). Nix cut out its self-install
+-- (default.nix). roslyn_ls (above) stays the C# language server: easy-dotnet's
+-- own Roslyn client is off, and so is its .csproj server. Tests run through
+-- neotest too (Space t, below); Space n t opens its runner window.
+require('easy-dotnet').setup({
+  lsp = { enabled = false, suggest_updates = false },
+  projx_lsp = { enabled = false },
+  -- would fill an empty .cs file with a namespace and a class (or a class
+  -- made from JSON in the clipboard): nothing is written that you didn't type
+  auto_bootstrap_namespace = { enabled = false },
+  picker = 'fzf',
+  test_runner = {
+    -- the server starts at first use: by then direnv has loaded the dev shell
+    auto_start_testrunner = false,
+    neotest_integration = true, -- no signs and keys of its own in the code
+    -- in its window, without Space: Space d and Space g are groups here
+    mappings = {
+      run = { lhs = 'r' },
+      run_all = { lhs = 'R' },
+      debug_test = { lhs = 'd' },
+      go_to_file = { lhs = 'gf' },
+      peek_stacktrace = { lhs = 'p' },
+      get_build_errors = { lhs = 'e' },
+    },
+  },
+})
+-- its F5 entry (a launch profile through its server) would make F5 ask every
+-- time; its debug adapter, which the runner's d uses, stays
+dap.configurations.cs = vim.tbl_filter(function(c)
+  return c.name ~= 'easy-dotnet'
+end, dap.configurations.cs)
+local function dotnet_keys(ev)
+  require('which-key').add({ { '<leader>n', group = '.NET', buffer = ev.buf } })
+  for key, cmd in pairs({
+    t = { 'testrunner', 'Test runner' },
+    r = { 'run', 'Run a project' },
+    a = { 'add package', 'Add a NuGet package' },
+    s = { 'secrets', 'User secrets' },
+    n = { '', 'Every :Dotnet command' },
+  }) do
+    map('n', '<leader>n' .. key, '<cmd>Dotnet ' .. cmd[1] .. '<cr>', { buffer = ev.buf, desc = cmd[2] })
+  end
+end
+vim.api.nvim_create_autocmd('FileType', { pattern = { 'cs', 'fsharp', 'razor' }, callback = dotnet_keys })
+vim.api.nvim_create_autocmd(
+  'BufEnter',
+  { pattern = { '*.csproj', '*.fsproj', '*.sln', '*.slnx' }, callback = dotnet_keys }
+)
+
 -- Tests (neotest), one adapter per language: Rust's comes from rustaceanvim
--- (rust-analyzer finds the tests). After vim.g.rustaceanvim and nvim-dap:
--- loading the adapter reads both.
+-- (rust-analyzer finds the tests), C#'s from easy-dotnet (its server finds
+-- them). After vim.g.rustaceanvim and nvim-dap: loading the adapter reads both.
 local neotest = require('neotest')
-neotest.setup({ adapters = { require('rustaceanvim.neotest') } })
+neotest.setup({ adapters = { require('rustaceanvim.neotest'), require('easy-dotnet.neotest') } })
 require('which-key').add({ { '<leader>t', group = 'Tests' } })
 local function tests(key, fn, desc)
   map('n', '<leader>t' .. key, fn, { desc = desc })
