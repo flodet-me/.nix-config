@@ -297,6 +297,7 @@ let
         gawk
         git
         git-lfs
+        gnugrep
       ] { inherit gitSandbox; }
     }/bin/jail-push-lfs $out/pre-push
   '';

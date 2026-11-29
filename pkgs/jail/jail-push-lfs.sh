@@ -11,10 +11,23 @@ die() {
 }
 mirror=$(git rev-parse --absolute-git-dir)
 updates=$(cat)
-# what git-lfs would upload ("push OID => PATH"), lock checks off: no server asked
-oids=$(printf '%s\n' "$updates" | git -c lfs.locksverify=false lfs pre-push --dry-run "$@" |
-  awk '$2 ~ /^[0-9a-f]{64}$/ { print $2 }' | sort -u) || die "cannot list the LFS objects of the push"
-[ -n "$oids" ] || exit 0 # none: no connection to an LFS server
+# The LFS pointers git-lfs scans for, by plain git (git-lfs's dry run already
+# connects to the remote): blobs under 1024 bytes in the pushed commits, not
+# in what the remote has (the remote shas known here; the mirror has no
+# remote-tracking refs). A non-pointer with such a line only adds a lookup.
+new=() old=()
+while read -r _ lsha _ rsha; do
+  [ -n "$lsha" ] || continue
+  [[ $lsha =~ ^0+$ ]] || new+=("$lsha")
+  ! git cat-file -e "$rsha^{commit}" 2>/dev/null || old+=("^$rsha")
+done <<<"$updates"
+[ ${#new[@]} -gt 0 ] || exit 0
+oids=$(git rev-list --objects --no-object-names "${new[@]}" "${old[@]}" -- |
+  git cat-file --batch-check='%(objecttype) %(objectsize) %(objectname)' |
+  awk '$1 == "blob" && $2 < 1024 { print $3 }' | git cat-file --batch |
+  { LC_ALL=C grep -aoE '^oid sha256:[0-9a-f]{64}$' || true; } | cut -c12- | sort -u) ||
+  die "cannot list the LFS objects of the push"
+[ -n "$oids" ] || exit 0 # none: no git-lfs, no connection to an LFS server
 
 for oid in $oids; do
   sub=${oid:0:2}/${oid:2:2}
