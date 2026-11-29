@@ -27,11 +27,12 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   directory are expected.
 
 **Cheat sheet:** Neovim started without a file shows
-`home/flodet/_shared/components/neovim/cheatsheet.txt` in a window over the
-empty buffer: modes, saving, moving, editing, finding, code, windows. The
-next key you type closes it (and does nothing else); `Space ?` or
-`:Cheatsheet` shows it again. Edit that file to change it; the flake check
-`neovim` drives it in tmux. Longer lessons: `:Tutor`, `:help`.
+`home/flodet/_shared/components/neovim/cheatsheet.txt` instead of its intro:
+modes, saving, moving, editing, finding, code, windows. It is drawn into the
+empty buffer (virtual lines; the buffer stays empty) until you type or open
+a file. `Space ?` or `:Cheatsheet` opens it as a page, `q` goes back. Edit
+that file to change it; the flake check `neovim` drives it in tmux. Longer
+lessons: `:Tutor`, `:help`.
 
 Keys (leader is Space; `which-key` shows the rest):
 

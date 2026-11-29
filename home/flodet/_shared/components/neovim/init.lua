@@ -63,55 +63,76 @@ map('n', '<leader>fe', function()
   MiniFiles.open(vim.uv.fs_stat(file) and file or nil)
 end, { desc = 'File explorer' })
 
--- Cheat sheet (cheatsheet.txt next to this file, path set by default.nix):
--- at a start without files, and on Space ?. A float the next key you type
--- closes; that key does nothing else.
-local function cheatsheet()
-  local lines = vim.fn.readfile(vim.g.cheatsheet_file)
+-- Cheat sheet (cheatsheet.txt next to this file, path set by default.nix).
+-- A start without files shows it instead of Neovim's intro, drawn into the
+-- empty buffer (virtual lines, the buffer stays empty) until you type or
+-- open a file. Space ? opens it as a page; q goes back.
+local cheatsheet_lines = vim.fn.readfile(vim.g.cheatsheet_file)
+local cheatsheet_ns = vim.api.nvim_create_namespace('cheatsheet')
+o.shortmess:append('I')
+
+local function draw_start_sheet(buf)
+  vim.api.nvim_buf_clear_namespace(buf, cheatsheet_ns, 0, -1)
   local width = 0
-  for _, line in ipairs(lines) do
+  for _, line in ipairs(cheatsheet_lines) do
     width = math.max(width, vim.fn.strdisplaywidth(line))
   end
-  width = math.min(width, vim.o.columns - 2)
-  local height = math.min(#lines, vim.o.lines - 4)
-  local buf = vim.api.nvim_create_buf(false, true)
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
-  local win = vim.api.nvim_open_win(buf, false, {
-    relative = 'editor',
-    style = 'minimal',
-    border = 'rounded',
-    focusable = false,
-    width = width,
-    height = height,
-    row = math.max(0, math.floor((vim.o.lines - height) / 2) - 1),
-    col = math.max(0, math.floor((vim.o.columns - width) / 2) - 1),
-  })
-  local ns
-  ns = vim.on_key(function(_, typed)
-    if typed == '' or vim.fn.keytrans(typed):match('^<Focus') then
-      return -- keys from mappings, terminal focus events
-    end
-    vim.on_key(nil, ns)
-    vim.schedule(function()
-      if vim.api.nvim_win_is_valid(win) then
-        vim.api.nvim_win_close(win, true)
-      end
-    end)
-    return ''
-  end)
+  local pad = string.rep(' ', math.max(0, math.floor((vim.o.columns - width) / 2) - 4))
+  local virt = { { { '' } } }
+  for _, line in ipairs(cheatsheet_lines) do
+    table.insert(virt, { { pad .. line, line:find('^──') and 'Title' or 'Normal' } })
+  end
+  vim.api.nvim_buf_set_extmark(buf, cheatsheet_ns, 0, 0, { virt_lines = virt })
 end
-vim.api.nvim_create_user_command('Cheatsheet', cheatsheet, { desc = 'Show the cheat sheet' })
-map('n', '<leader>?', cheatsheet, { desc = 'Cheat sheet' })
+
 vim.api.nvim_create_autocmd('VimEnter', {
   callback = function()
-    local empty = vim.api.nvim_buf_get_name(0) == '' and vim.api.nvim_buf_line_count(0) == 1
-      and vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == ''
-    if vim.fn.argc() == 0 and empty and #vim.api.nvim_list_uis() > 0 then
-      cheatsheet()
+    local buf = vim.api.nvim_get_current_buf()
+    local empty = vim.api.nvim_buf_get_name(buf) == ''
+      and vim.api.nvim_buf_line_count(buf) == 1
+      and vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == ''
+    if vim.fn.argc() ~= 0 or not empty then
+      return
     end
+    draw_start_sheet(buf)
+    local group = vim.api.nvim_create_augroup('cheatsheet-start', { clear = true })
+    vim.api.nvim_create_autocmd('VimResized', {
+      group = group,
+      callback = function()
+        if vim.api.nvim_buf_is_valid(buf) then
+          draw_start_sheet(buf)
+        end
+      end,
+    })
+    vim.api.nvim_create_autocmd({ 'InsertEnter', 'TextChanged', 'BufLeave' }, {
+      group = group,
+      buffer = buf,
+      once = true,
+      callback = function()
+        vim.api.nvim_buf_clear_namespace(buf, cheatsheet_ns, 0, -1)
+        vim.api.nvim_del_augroup_by_id(group)
+      end,
+    })
   end,
 })
+
+local function cheatsheet_page()
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, cheatsheet_lines)
+  vim.bo[buf].modifiable = false
+  vim.bo[buf].bufhidden = 'wipe'
+  vim.bo[buf].filetype = 'cheatsheet'
+  vim.api.nvim_win_set_buf(0, buf)
+  map('n', 'q', function()
+    if vim.fn.buflisted(vim.fn.bufnr('#')) == 1 then
+      vim.cmd.buffer('#')
+    else
+      vim.cmd.enew()
+    end
+  end, { buffer = buf, desc = 'Back' })
+end
+vim.api.nvim_create_user_command('Cheatsheet', cheatsheet_page, { desc = 'Show the cheat sheet' })
+map('n', '<leader>?', cheatsheet_page, { desc = 'Cheat sheet' })
 
 -- Treesitter: all grammars are installed by Nix; highlight and fold with
 -- them where a parser exists, plain Vim syntax elsewhere.

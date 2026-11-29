@@ -6,8 +6,8 @@ nvim=$1 init=$2
 sock=$PWD/nvim.sock tsock=$PWD/tmux.sock
 tm() { tmux -S "$tsock" -f /dev/null "$@"; }
 ex() { timeout 2 "$nvim" --server "$sock" --remote-expr "$1"; }
-# windows showing the cheat sheet (which-key's popup is a float too)
-floats='luaeval("#vim.tbl_filter(function(w) return vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(w), 0, 1, false)[1]:find([[keys you need]]) ~= nil end, vim.api.nvim_list_wins())")'
+# the start sheet: virtual lines in the empty buffer
+marks='luaeval("#vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace([[cheatsheet]]), 0, -1, {})")'
 # until [ "$(ex EXPR)" = WANT ], 100 tries
 want() {
   for _ in $(seq 100); do
@@ -18,19 +18,21 @@ want() {
   tm capture-pane -p >&2 || true
   exit 1
 }
+screen() { tm capture-pane -p | grep -q "$1" || { echo "FAIL: $2" >&2; tm capture-pane -p >&2; exit 1; }; }
 
 tm new-session -d -x 120 -y 40 "$nvim" --listen "$sock" -u "$init"
-want "$floats" 1 "a start without files shows the cheat sheet"
-tm capture-pane -p | grep -q 'Neovim: the keys you need' || { echo "FAIL: its text" >&2; exit 1; }
-tm send-keys i
-want "$floats" 0 "a typed key closes it"
-want 'mode()' n "that key does nothing else"
-tm send-keys ' ?'
-want "$floats" 1 "Space ? shows it"
-tm send-keys x
-want "$floats" 0 "x closes it"
+want "$marks" 1 "a start without files shows the cheat sheet"
+screen 'Neovim: the keys you need' "it is on the screen"
+! tm capture-pane -p | grep -q 'NVIM v' || { echo "FAIL: Neovim's intro is still shown" >&2; exit 1; }
+want 'line("$") . getline(1)' 1 "the buffer stays empty"
 tm send-keys i hello Escape
-want 'getline(1)' hello "later keys work (x deleted nothing)"
+want "$marks" 0 "typing removes it"
+want 'getline(1)' hello "and types as usual"
+tm send-keys ' ?'
+want '&filetype' cheatsheet "Space ? opens it as a page"
+screen 'Neovim: the keys you need' "the page shows it"
+tm send-keys q
+want 'getline(1)' hello "q goes back to the buffer"
 tm send-keys ' fe'
 want '&filetype' minifiles "Space fe opens the file explorer"
 tm send-keys q
@@ -42,6 +44,6 @@ echo text >file.txt
 tm new-session -d -s file -x 120 -y 40 "$nvim" --listen "$sock.2" -u "$init" file.txt
 sock=$sock.2
 want 'getline(1)' text "the file is open"
-want "$floats" 0 "no cheat sheet with a file"
+want "$marks" 0 "no cheat sheet with a file"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 echo ok

@@ -1,4 +1,4 @@
-Neovim: the keys you need        Space ? shows this again · Space, then wait: every key
+Neovim: the keys you need        Space ?  this as a page (q back) · Space, wait: every key
 
 ── Modes and files ─────────────────────────  ── Find (Space f …) ─────────────────────────
 i  type (insert mode)      Esc  back to keys  Space ff  a file       Space fg  text in files
@@ -20,4 +20,4 @@ ciw  change word   diw  delete word   x  char Ctrl-w q  close the window   Ctrl-
 gcc  comment line (gc + selection: lines)     y p  use the desktop clipboard (not in a jail)
 saiw"  surround word with "   sd"  remove "   Mouse (outside tmux): click, scroll, select
 
-More: :Tutor (a 30-minute lesson), :help word, ~/.nix-config/docs/neovim.md   any key closes this
+More: :Tutor (a 30-minute lesson), :help word, ~/.nix-config/docs/neovim.md
