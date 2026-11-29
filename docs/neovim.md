@@ -19,12 +19,19 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   workstations.
 - **Treesitter** with all grammars (highlighting, folds), **blink.cmp**
   completion with signature help, **fzf-lua** pickers, **gitsigns**,
-  **which-key**, `mini.nvim` (statusline, pairs, surround, text objects,
-  icons; stylix's colors use `mini.base16`), **direnv.vim**.
+  **which-key**, `mini.nvim` (statusline, pairs, surround, text objects, file
+  explorer, icons; stylix's colors use `mini.base16`), **direnv.vim**.
 - `.editorconfig` is honored by Neovim itself.
 - Grammars come from Nix: `:TSInstall` is not used, and `:checkhealth
   nvim-treesitter` errors about `tree-sitter-cli` and a non-writable install
   directory are expected.
+
+**Cheat sheet:** Neovim started without a file shows
+`home/flodet/_shared/components/neovim/cheatsheet.txt` in a window over the
+empty buffer: modes, saving, moving, editing, finding, code, windows. The
+next key you type closes it (and does nothing else); `Space ?` or
+`:Cheatsheet` shows it again. Edit that file to change it; the flake check
+`neovim` drives it in tmux. Longer lessons: `:Tutor`, `:help`.
 
 Keys (leader is Space; `which-key` shows the rest):
 
@@ -32,6 +39,8 @@ Keys (leader is Space; `which-key` shows the rest):
 | --- | --- |
 | `<leader>ff` / `fg` / `fb` / `fh` / `fr` | files, grep, buffers, help, resume picker |
 | `<leader>fd` / `fs` | workspace diagnostics, workspace symbols |
+| `<leader>fe` | file explorer (`mini.files`): `l` open, `h` up, `q` close, edit names and `=` applies, `g?` help |
+| `<leader>?` | the cheat sheet |
 | `gd` / `gD` | definition, declaration |
 | `K`, `grn`, `gra`, `grr`, `gri`, `gO` | Neovim defaults: hover, rename, code action, references, implementation, symbols |
 | `[d` / `]d`, `<leader>e` | previous/next diagnostic, line diagnostics |

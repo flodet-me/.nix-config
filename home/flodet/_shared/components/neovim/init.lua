@@ -56,6 +56,63 @@ map('n', '<leader>fd', fzf.diagnostics_workspace, { desc = 'Diagnostics' })
 map('n', '<leader>fs', fzf.lsp_live_workspace_symbols, { desc = 'Workspace symbols' })
 map('n', '<leader>e', vim.diagnostic.open_float, { desc = 'Line diagnostics' })
 
+-- File explorer: l opens, h goes up, q closes; edit names and = applies (g? help)
+require('mini.files').setup()
+map('n', '<leader>fe', function()
+  local file = vim.api.nvim_buf_get_name(0)
+  MiniFiles.open(vim.uv.fs_stat(file) and file or nil)
+end, { desc = 'File explorer' })
+
+-- Cheat sheet (cheatsheet.txt next to this file, path set by default.nix):
+-- at a start without files, and on Space ?. A float the next key you type
+-- closes; that key does nothing else.
+local function cheatsheet()
+  local lines = vim.fn.readfile(vim.g.cheatsheet_file)
+  local width = 0
+  for _, line in ipairs(lines) do
+    width = math.max(width, vim.fn.strdisplaywidth(line))
+  end
+  width = math.min(width, vim.o.columns - 2)
+  local height = math.min(#lines, vim.o.lines - 4)
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.bo[buf].modifiable = false
+  local win = vim.api.nvim_open_win(buf, false, {
+    relative = 'editor',
+    style = 'minimal',
+    border = 'rounded',
+    focusable = false,
+    width = width,
+    height = height,
+    row = math.max(0, math.floor((vim.o.lines - height) / 2) - 1),
+    col = math.max(0, math.floor((vim.o.columns - width) / 2) - 1),
+  })
+  local ns
+  ns = vim.on_key(function(_, typed)
+    if typed == '' or vim.fn.keytrans(typed):match('^<Focus') then
+      return -- keys from mappings, terminal focus events
+    end
+    vim.on_key(nil, ns)
+    vim.schedule(function()
+      if vim.api.nvim_win_is_valid(win) then
+        vim.api.nvim_win_close(win, true)
+      end
+    end)
+    return ''
+  end)
+end
+vim.api.nvim_create_user_command('Cheatsheet', cheatsheet, { desc = 'Show the cheat sheet' })
+map('n', '<leader>?', cheatsheet, { desc = 'Cheat sheet' })
+vim.api.nvim_create_autocmd('VimEnter', {
+  callback = function()
+    local empty = vim.api.nvim_buf_get_name(0) == '' and vim.api.nvim_buf_line_count(0) == 1
+      and vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == ''
+    if vim.fn.argc() == 0 and empty and #vim.api.nvim_list_uis() > 0 then
+      cheatsheet()
+    end
+  end,
+})
+
 -- Treesitter: all grammars are installed by Nix; highlight and fold with
 -- them where a parser exists, plain Vim syntax elsewhere.
 vim.api.nvim_create_autocmd('FileType', {

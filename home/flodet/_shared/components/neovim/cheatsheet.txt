@@ -1,0 +1,23 @@
+Neovim: the keys you need        Space ? shows this again · Space, then wait: every key
+
+── Modes and files ─────────────────────────  ── Find (Space f …) ─────────────────────────
+i  type (insert mode)      Esc  back to keys  Space ff  a file       Space fg  text in files
+v  select   V  lines   Ctrl-v  a block        Space fb  open files   Space fr  last search
+:w  save   :q  close   :wq  both   :q!  drop  Space fe  file explorer: l open, h up, q close
+:e path  open a file   Ctrl-6  previous file  Space fh  help         Space fd  all errors
+
+── Move ────────────────────────────────────  ── Code (needs the project's language server)
+h j k l  ← ↓ ↑ →  (the arrow keys work too)   gd  definition         grr  references
+w b  next/previous word   0 $  line start/end K   documentation      grn  rename
+gg G  top/bottom   Ctrl-d Ctrl-u  half page   gra  fix / action      Space cf  format
+/text  search   n N  next/previous hit        ]d [d  next/previous error, Space e  show it
+Ctrl-o  jump back   Ctrl-i  forward again     Ctrl-Space  complete, Ctrl-y  accept
+
+── Edit ────────────────────────────────────  ── Windows ───────────────────────────────────
+u  undo   Ctrl-r  redo   .  repeat the last   :vsplit  side by side    :split  one above
+dd  cut line   yy  copy line   p  paste       Ctrl-w h j k l  go to that window
+ciw  change word   diw  delete word   x  char Ctrl-w q  close the window   Ctrl-w =  even out
+gcc  comment line (gc + selection: lines)     y p  use the desktop clipboard (not in a jail)
+saiw"  surround word with "   sd"  remove "   Mouse (outside tmux): click, scroll, select
+
+More: :Tutor (a 30-minute lesson), :help word, ~/.nix-config/docs/neovim.md   any key closes this

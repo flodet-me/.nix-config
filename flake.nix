@@ -169,6 +169,29 @@
           [ "$status" = 0 ] && touch $out
           exit $status
         '';
+        # Neovim's cheat sheet with the desktop's home-manager config (docs/neovim.md).
+        neovim =
+          let
+            hm = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
+          in
+          pkgs.runCommand "neovim-check"
+            {
+              # git: gitsigns stops at a "Press ENTER" prompt without it
+              nativeBuildInputs = [
+                pkgs.tmux
+                pkgs.git
+              ];
+            }
+            ''
+              export HOME=$TMPDIR/home
+              export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state
+              mkdir -p $XDG_CONFIG_HOME $XDG_DATA_HOME/nvim/site/pack
+              ln -s ${hm.xdg.dataFile."nvim/site/pack/hm".source} $XDG_DATA_HOME/nvim/site/pack/hm
+              cd $TMPDIR
+              timeout 300 bash ${./home/flodet/_shared/components/neovim/test.sh} \
+                ${hm.programs.neovim.finalPackage}/bin/nvim ${hm.xdg.configFile."nvim/init.lua".source}
+              touch $out
+            '';
         # VM test: what a repository jail can see and do (docs/jail.md).
         jail = pkgs.testers.runNixOSTest (import ./pkgs/jail/test.nix { inherit home-manager; });
       });

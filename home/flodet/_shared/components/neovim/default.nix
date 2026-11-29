@@ -34,6 +34,9 @@
       wl-clipboard
     ];
 
-    initLua = builtins.readFile ./init.lua;
+    initLua = ''
+      vim.g.cheatsheet_file = '${./cheatsheet.txt}'
+    ''
+    + builtins.readFile ./init.lua;
   };
 }
