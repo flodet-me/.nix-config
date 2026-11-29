@@ -183,7 +183,7 @@ Every project brings its own tools through its flake and direnv
    })
    vim.lsp.enable('csharp_ls')    -- a server outside the default list
    vim.g.format_on_save = true    -- LSP format on save; with treefmt.toml on by default, false turns it off
-   require('lint').linters_by_ft.sh = { 'shellcheck' }   -- more linters (nvim-lint's names)
+   require('lint').linters_by_ft.yaml = { 'yamllint' }   -- more linters (nvim-lint's names)
    ```
 
    With `treefmt.toml`, the workarounds the project templates' `.nvim.lua`
