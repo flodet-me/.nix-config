@@ -51,7 +51,7 @@ Assumptions:
 | I5   | Tasks and terminal: build into quickfix, project check, toggle terminal                                                                                                                                             | open   |         |
 | I6   | C#: easy-dotnet.nvim with the EasyDotnet tool packaged in pkgs/, no self-install                                                                                                                                    | open   |         |
 
-## G-16 Deterministic formatting for the whole repo (status: open)
+## G-16 Deterministic formatting for the whole repo (status: done)
 
 Goal: "also apply a formatting that is deterministic and easily doable to this repo, like we already did in
 templates. Like every formatting should always result in the same reulst for every file in the repo that has text"
@@ -72,6 +72,6 @@ Assumptions: the same formatter set and `fmt-pipe` pattern as ~/Projects/templat
 taplo, shfmt + shellcheck, stylua, ruff for Python, xmlstarlet for XML, GNU sed for text without a language). Runs
 after G-15 I3 merges (a repo-wide reformat would conflict with the open Neovim branch); G-15 I4-I6 branch from it.
 
-| Item | What                                                                            | Status | Commit |
-| ---- | ------------------------------------------------------------------------------- | ------ | ------ |
-| J1   | treefmt for every text file, check + flake check, reformat commit, blame-ignore | open   |        |
+| Item | What                                                                            | Status | Commit  |
+| ---- | ------------------------------------------------------------------------------- | ------ | ------- |
+| J1   | treefmt for every text file, check + flake check, reformat commit, blame-ignore | done   | cdbc6b1 |
