@@ -178,7 +178,7 @@
             {
               # git: gitsigns stops at a "Press ENTER" prompt without it;
               # cargo, rustc, lldb (and cc, runCommandCC): the debugger test's Rust project;
-              # treefmt, stylua, nixfmt, typos-lsp, markdownlint-cli2: what a project's dev shell brings
+              # treefmt, stylua, nixfmt, rustfmt, typos-lsp, markdownlint-cli2: what a project's dev shell brings
               nativeBuildInputs = [
                 pkgs.tmux
                 pkgs.git
@@ -188,6 +188,7 @@
                 pkgs.treefmt
                 pkgs.stylua
                 pkgs.nixfmt
+                pkgs.rustfmt
                 pkgs.typos-lsp
                 pkgs.markdownlint-cli2
               ];
