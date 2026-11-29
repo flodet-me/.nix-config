@@ -69,35 +69,42 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   it. No terminal for the program, so it can't read input (lldb stops on each
   `SIGWINCH` of one).
 - **Formatting** (`conform.nvim`): in a project with `treefmt.toml` (or
-  `.treefmt.toml`) and `treefmt` on `PATH`, treefmt formats every file type,
-  so a saved file has the bytes `nix fmt` gives it, and format on save is on
-  (`vim.g.format_on_save = false` in `.nvim.lua` turns it off). Without
-  treefmt the language server formats, on save only with
-  `vim.g.format_on_save = true`. `Space c f` formats the file or the
-  selection either way. A file no treefmt formatter matches stays as it is
-  (no error, even with `on-unmatched = "fatal"`). A `treefmt.toml` without
-  the binary gives one notice: add `treefmt` to the dev shell. treefmt gets a
-  copy of the buffer next to the file, `.conform.<n>.<name>`, so it sees the
-  project's config (`.editorconfig`, `rustfmt.toml`, `dotnet format
-  --folder`), git or not. Two exceptions:
-  - **Rust** goes to rust-analyzer first (treefmt when no server is
-    attached): rustfmt on that copy follows `mod x;`, fails for a file whose
-    child modules sit in its own directory (`src/m.rs` with `src/m/inner.rs`)
-    and rewrites the child module files on disk. rust-analyzer runs rustfmt
-    on the buffer with the crate's edition, so rustfmt's settings belong in
-    `rustfmt.toml` or `Cargo.toml`, not in options in `treefmt.toml`.
+  `.treefmt.toml`) and `treefmt` on `PATH`, a saved file has the bytes
+  `nix fmt` gives it, and format on save is on (`vim.g.format_on_save =
+  false` in `.nvim.lua` turns it off). Without treefmt the language server
+  formats, on save only with `vim.g.format_on_save = true`. `Space c f`
+  formats the file or the selection either way. A file treefmt excludes or
+  no formatter matches stays as it is, as with `nix fmt`: no language server,
+  no error (even with `on-unmatched = "fatal"`). Neovim asks treefmt about
+  the real path when the file opens (`treefmt --stdin <path>`, which runs the
+  formatter on empty input), once per file and `treefmt.toml` version. A
+  `treefmt.toml` without the binary gives one notice: add `treefmt` to the
+  dev shell. treefmt formats a copy of the buffer next to the file,
+  `.conform.<n>.<name>`, so it sees the project's config (`.editorconfig`,
+  `dotnet format --folder`), git or not; the copy is gone when the save ends,
+  also after a timeout and `:wq` (treefmt runs under `timeout`, whose process
+  group is stopped with it, and Neovim removes its own copies at exit). Two
+  exceptions:
+  - **Rust** goes to rust-analyzer, else to rustfmt on the buffer (stdin,
+    the edition from `Cargo.toml`), not to treefmt: rustfmt on the copy
+    follows `mod x;`, fails for a file whose child modules sit in its own
+    directory (`src/m.rs` with `src/m/inner.rs`) and rewrites the child
+    module files on disk. rustfmt's settings belong in `rustfmt.toml` or
+    `Cargo.toml`, not in options in `treefmt.toml` (keep the edition there
+    the same as in `Cargo.toml`).
   - Includes that name a whole file (`{,**/}.envrc`, `.gitignore`,
     `Makefile`) don't match the copy's name: those files are left alone on
-    save (`nix fmt` still formats them), and an exclude by name doesn't apply
-    to them.
+    save (`nix fmt` still formats them).
 
-  Format on save waits up to 3 s (`dotnet format` alone takes over 1 s).
+  Format on save waits up to 5 s (`dotnet format` alone takes over 1 s), then
+  saves the file as it is.
 - **Lint inline:** `typos-lsp` (spelling) and `markdownlint-cli2` for
   Markdown (`nvim-lint`, on opening, saving and leaving Insert mode), each
   only when the project's dev shell has it. markdownlint reads the buffer and
-  runs in the project root (`.git`), so it uses the project's
-  `.markdownlint-cli2.jsonc`; `--no-globs` keeps it from linting the files the
-  config's `globs` list as well.
+  runs in the directory of the nearest `.markdownlint-cli2.{jsonc,yaml,cjs}`
+  or `.markdownlint.{json,jsonc,yaml}` (a nested project has its own), else
+  the git root, so it uses that config; `--no-globs` keeps it from linting the
+  files the config's `globs` list as well.
 - `.editorconfig` is honored by Neovim itself.
 - Grammars come from Nix: `:TSInstall` is not used, and `:checkhealth
   nvim-treesitter` errors about `tree-sitter-cli` and a non-writable install
@@ -186,10 +193,12 @@ Every project brings its own tools through its flake and direnv
    require('lint').linters_by_ft.yaml = { 'yamllint' }   -- more linters (nvim-lint's names)
    ```
 
-   With `treefmt.toml`, the workarounds the project templates' `.nvim.lua`
-   files carry for formatting (`lua_ls`'s formatter switched off, the
-   `stylua` language server with treefmt's flags) are no longer needed:
-   treefmt formats Lua as `nix fmt` does, ahead of any language server.
+   With `treefmt.toml`, a project's own format-on-save code in `.nvim.lua`
+   is redundant: treefmt formats every file as `nix fmt` does, ahead of any
+   language server. That covers the project templates' workarounds (`lua_ls`'s
+   formatter switched off, the `stylua` language server with treefmt's flags,
+   the LaTeX template's `BufWritePre` autocmd that runs `tex-fmt`, together
+   with its `vim.g.format_on_save = true`).
 
    More debug configurations: `.vscode/launch.json` (nvim-dap reads it), or
    `require('dap').configurations.rust` / `.cs` in `.nvim.lua`. For `F5` the

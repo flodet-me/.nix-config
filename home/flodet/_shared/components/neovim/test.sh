@@ -195,6 +195,10 @@ tm send-keys Escape ':close' Enter
 want '&filetype' lua "it closes"
 tm send-keys ':e long.lua' Enter
 want 'expand("%")' long.lua "a long function"
+# treesitter-context parses asynchronously and doesn't update when that parse
+# ends: a jump while the file is still being parsed shows no header until the
+# next move
+want 'luaeval("vim.treesitter.get_parser(0):is_valid(true)")' true "the file is parsed"
 tm send-keys 50G
 want "$floats" 2 "the enclosing function stays on top" # its text and its line number
 screen 'local function long()' "it shows the function"
