@@ -610,6 +610,82 @@
         alice("git --git-dir ~/repo4/evil.git rev-parse main")
         alice("! ls /tmp/marker-* 2>/dev/null")
 
+    with subtest("jail push carries the LFS objects of the pushed commits, checked, from the host's config only"):
+        # every assertion runs, the failures are listed at the end (one run shows all that fail)
+        failed = []
+        def expect(what, cmd):
+            status, out = machine.execute("su - alice -c " + shlex.quote("export XDG_RUNTIME_DIR=/run/user/1000; set -e; " + cmd))
+            print(f"--- {what}: rc={status}\n{out}")
+            if status != 0:
+                failed.append(what)
+            return out
+        def push_fails(what, args):
+            # jail push refuses, does not hang, and moves no ref
+            return expect(what, f"rc=0; timeout 60 jail push {args} </dev/null 2>&1 || rc=$?; echo rc=$rc; test $rc != 0 && test $rc != 124")
+        def new_file(name):
+            # random content written outside, committed in the jail; its LFS oid
+            return alice(f"head -c 3000 /dev/urandom > ~/repol/{name} && sha256sum ~/repol/{name} | cut -c1-64").strip()
+        def obj(oid):
+            return f"lfs/objects/{oid[:2]}/{oid[2:4]}/{oid}"
+        remote = "/home/alice/lfs-remote.git"
+        gc = "git -c user.name=a -c user.email=a@example.com"
+        alice("git init -q --bare ~/lfs-remote.git && git init -q --bare ~/lfs-elsewhere.git"
+              f" && git -C ~/repol remote add origin {remote}")
+        big = new_file("big.bin")
+        jail(f"cd /home/alice/repol && git lfs track '*.bin' >/dev/null && git add .gitattributes big.bin && {gc} commit -qm big", repo="~/repol")
+        # ~/repol ran jailed code before it had a remote: confirmed on a terminal
+        expect("push", "rc=0; printf 'yes\\n' | timeout 60 script -qec 'jail push /home/alice/repol' /dev/null || rc=$?; test $rc = 0")
+        expect("remote has the object", f"test \"$(sha256sum < {remote}/{obj(big)} | cut -c1-64)\" = {big}")
+        expect("a fresh clone has the content",
+               f"rm -rf ~/lfs-clone && git clone -q file://{remote} ~/lfs-clone && test \"$(sha256sum < ~/lfs-clone/big.bin | cut -c1-64)\" = {big}")
+
+        # a .lfsconfig the jail committed names other endpoints and allows a push with missing objects: ignored
+        cfg = "file:///home/alice/lfs-elsewhere.git"
+        new2 = new_file("new2.bin")
+        jail(f"cd /home/alice/repol && printf '[lfs]\\n\\turl = {cfg}\\n\\tpushurl = {cfg}\\n\\tallowincompletepush = true\\n"
+             f"[remote \"origin\"]\\n\\tlfsurl = {cfg}\\n' > .lfsconfig && git add .lfsconfig new2.bin && {gc} commit -qm cfg", repo="~/repol")
+        expect("push with a .lfsconfig", "jail push ~/repol </dev/null")
+        expect("the object went to origin", f"test -f {remote}/{obj(new2)}")
+        expect(".lfsconfig's endpoint got nothing", "test ! -e ~/lfs-elsewhere.git/lfs")
+
+        # objects the jail swapped: each on a branch of its own, pushed by name
+        alice("head -c 3000 /dev/urandom > ~/lfs-secret1 && mkdir -p ~/lfs-hostdir && head -c 3000 /dev/urandom > ~/lfs-secret2"
+              " && cp ~/lfs-secret1 ~/repol/leak1.bin && cp ~/lfs-secret2 ~/repol/leak2.bin")
+        leak1 = alice("sha256sum < ~/lfs-secret1 | cut -c1-64").strip()
+        leak2 = alice("sha256sum < ~/lfs-secret2 | cut -c1-64").strip()
+        alice(f"cp ~/lfs-secret2 ~/lfs-hostdir/{leak2}")
+        bad, gone = new_file("bad.bin"), new_file("gone.bin")
+        branches = " ".join(f"&& git checkout -q -b {b} main && git add {b}.bin && {gc} commit -qm {b} && git checkout -q main"
+                            for b in ["leak1", "leak2", "bad", "gone"])
+        jail(f"""set -e; cd /home/alice/repol {branches}
+          p=.git/{obj(leak1)} && rm -f $p && ln -s /home/alice/lfs-secret1 $p
+          d=.git/{obj(leak2)} && d=''${{d%/*}} && rm -rf $d && ln -s /home/alice/lfs-hostdir $d
+          p=.git/{obj(bad)} && rm -f $p && echo other > $p
+          rm .git/{obj(gone)}""", repo="~/repol")
+        for b, oid in [("leak1", leak1), ("leak2", leak2), ("bad", bad), ("gone", gone)]:
+            out = push_fails(f"{b}: refused", f"~/repol {b}")
+            expect(f"{b}: no ref, no object", f"! git --git-dir {remote} rev-parse -q --verify {b} && test ! -e {remote}/{obj(oid)}")
+            if b == "gone" and not (gone in out and "gone.bin" in out):
+                failed.append("gone: the error names the object and its path")
+
+        # a local remote the jail can write (inside the repository): its LFS config and links reach nothing outside
+        alice("""
+          git init -q ~/lfsjr && cd ~/lfsjr && git commit -q --allow-empty -m one
+          git init -q --bare ~/lfsjr/remote.git && git remote add origin /home/alice/lfsjr/remote.git
+          mkdir ~/lfs-stolen
+        """)
+        alice("head -c 3000 /dev/urandom > ~/lfsjr/a.bin && head -c 3000 /dev/urandom > ~/lfsjr/b.bin")
+        jail(f"cd /home/alice/lfsjr && git lfs track '*.bin' >/dev/null && git add .gitattributes a.bin && {gc} commit -qm a"
+             " && ln -s /home/alice/lfs-stolen remote.git/lfs", repo="~/lfsjr")
+        # it fails (the link leads nowhere in the sandbox); the URL is stored
+        alice("printf 'yes\\n' | timeout 60 script -qec 'jail push /home/alice/lfsjr' /dev/null || true")
+        expect("a link in the remote reaches nothing outside", "test -z \"$(find ~/lfs-stolen -mindepth 1)\"")
+        jail(f"cd /home/alice/lfsjr && rm remote.git/lfs && git -C remote.git config lfs.storage /home/alice/lfs-stolen"
+             f" && git add b.bin && {gc} commit -qm b", repo="~/lfsjr")
+        alice("jail push ~/lfsjr </dev/null || true")
+        expect("the remote's lfs.storage reaches nothing outside", "test -z \"$(find ~/lfs-stolen -mindepth 1)\"")
+        assert not failed, failed
+
     with subtest("per-repository .jail: applied only as approved on a terminal"):
         alice("""
           mkdir -p ~/data-ro ~/data-rw && echo ro > ~/data-ro/f && echo secret > ~/secret
