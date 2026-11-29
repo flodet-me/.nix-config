@@ -10,7 +10,7 @@ git show fc929d4:docs/goals.md              # G-1 to G-6, the last full version
 git log -p --grep 'G-<n>' -- docs/goals.md  # one goal's history
 ```
 
-## G-15 Neovim as the IDE (status: open)
+## G-15 Neovim as the IDE (status: done)
 
 Goal: "Do them and only use supported and update packages." (the suggestions of 2026-11-29: editor basics,
 formatting through treefmt with inline lint, C# and Rust tooling with tests, Git, tasks and terminal; project
@@ -49,7 +49,7 @@ Assumptions:
 | I3   | Rust: rustaceanvim (code lens, runnables), crates.nvim, neotest                                                                                                                                                     | done   | 5baa72f |
 | I4   | Git: neogit with a maintained diff view                                                                                                                                                                             | done   | 3343a63 |
 | I5   | Tasks and terminal: build into quickfix, project check, toggle terminal                                                                                                                                             | done   | ca851d0 |
-| I6   | C#: easy-dotnet.nvim with the EasyDotnet tool packaged in pkgs/, no self-install                                                                                                                                    | open   |         |
+| I6   | C#: easy-dotnet.nvim with the EasyDotnet tool packaged in pkgs/, no self-install                                                                                                                                    | done   | b332c15 |
 
 ## G-16 Deterministic formatting for the whole repo (status: done)
 
