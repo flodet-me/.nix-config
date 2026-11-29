@@ -75,3 +75,32 @@ after G-15 I3 merges (a repo-wide reformat would conflict with the open Neovim b
 | Item | What                                                                            | Status | Commit  |
 | ---- | ------------------------------------------------------------------------------- | ------ | ------- |
 | J1   | treefmt for every text file, check + flake check, reformat commit, blame-ignore | done   | cdbc6b1 |
+
+## G-17 Generic Git LFS support (status: open)
+
+Goal: "add generic support for gitlfs"
+
+Accept:
+
+- On the workstations, git-lfs smudges and cleans wherever git runs: the user's shell, root and system services
+  (system git config, `programs.git.lfs` in NixOS) and inside a jail; the jail VM test clones a repository with an
+  LFS file from a local `file://` remote and gets the content, not the pointer.
+- `jail push` pushes the LFS objects of the pushed commits, from outside the jail, without running hooks or config
+  the jail wrote (ADR); the jail VM test: after `jail push` to a local bare remote, a fresh clone outside has the
+  content.
+- docs (git, jail, testing as needed) say how LFS works here, including Nix: a flake whose own files are in LFS sets
+  `inputs.self.lfs = true` (Nix 2.35), an input `?lfs=1` / `lfs = true`; tools that walk files (treefmt
+  `on-unmatched = "fatal"`) need LFS paths excluded.
+- `nix run .#check -- --jail` and `nix run .#gate` pass.
+
+Not in scope: an LFS server; servers (`moon`, `vps` stay dumb: no git work there); the templates repo (its own goal,
+with the G-15 follow-up); GitHub LFS quota.
+
+Assumptions: "generic" means every place git runs on these machines, not one project. git-lfs's standalone `file://`
+transfer serves as the offline test remote.
+
+| Item | What                                                                    | Status | Commit |
+| ---- | ----------------------------------------------------------------------- | ------ | ------ |
+| K1   | LFS wherever git runs on workstations: system git config, jail; VM test | open   |        |
+| K2   | `jail push` carries LFS objects (ADR); VM test                          | open   |        |
+| K3   | docs: LFS on these machines, Nix flakes (`self.lfs`), treefmt excludes  | open   |        |
