@@ -216,7 +216,7 @@ Files:
 | `winvm ssh` opens cmd.exe | Fine for a VM where the recipe set cmd.exe; `winvm ssh` itself starts PowerShell. Plain `ssh winvm` (ssh-config) gives the login shell: type `powershell`. |
 
 Everything here was tested on 2026-11-05: Linux host (NixOS, QEMU VM, VS Code
-1.140 + C# 2.160.4, Rider 2026.2) and Windows host (VirtualBox, VS 2026, VS Code
-+ C# 2.160.4), each with console apps, a worker service, and a packaged WinUI 3
+1.140 + C# 2.160.4, Rider 2026.2) and Windows host (VirtualBox, VS 2026,
+VS Code + C# 2.160.4), each with console apps, a worker service, and a packaged WinUI 3
 app (install + attach). Not tested: Rider on a Windows host; classic UWP on .NET
 9+ (`UseUwp`) and `.wapproj` packaging projects with Visual Studio.
