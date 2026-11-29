@@ -90,6 +90,7 @@ Keys run in Normal mode; Esc always gets you there.
 
 # Rust (needs rust-analyzer in the dev shell)
   Space r r    run: the program, an example
+  Space r t    tests: pick one, run it
   Space r d    debug: the program, a test
   Space r m    expand the macro
   Space r e    explain the error
