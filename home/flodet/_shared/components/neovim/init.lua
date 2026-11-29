@@ -150,7 +150,6 @@ require('treesitter-context').setup({
 -- download) stays off: open views refresh by polling git every 500 ms.
 -- shortcut: polling instead of the watcher, until nixpkgs packages codediff-watcher
 vim.env.CODEDIFF_WATCHER_NO_AUTO_INSTALL = '1'
-vim.env.VSCODE_DIFF_NO_AUTO_INSTALL = '1'
 local neogit = require('neogit')
 neogit.setup({ diff_viewer = 'codediff', integrations = { diffview = false } })
 require('which-key').add({ { '<leader>g', group = 'Git' } })

@@ -69,8 +69,10 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   `Space c o` takes ours, `c t` theirs, `c b` both, `c x` the base (upper
   case: every conflict of the file), `]x`/`[x` the next conflict; `:w` in
   the result window and `q`, and neogit stages the file. Everything is
-  local git: no forge, no account; only fetch, pull and push (and
-  codediff's `pr` subcommand) reach a remote. codediff's diff
+  local git: no forge, no account. Only what you ask for reaches a remote:
+  fetch, pull, push, the tag popup's prune (`git ls-remote --tags`, then a
+  push) and codediff's `pr` subcommand; neogit's fetch after a checkout is
+  off (its default `fetch_after_checkout = false`). codediff's diff
   library is built by Nix; its file watcher, a binary it would download,
   is off (`CODEDIFF_WATCHER_NO_AUTO_INSTALL`), so an open view refreshes by
   polling git every 500 ms. Inside a codediff tab its keys win: `Space e`
@@ -79,7 +81,10 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   gpg-agent, which shows pinentry-gnome3's dialog and waits for the
   YubiKey's touch outside Neovim; a passphrase or PIN prompt on the
   terminal instead (`Enter passphrase`, `Enter PIN for`) neogit asks for
-  in the command line.
+  in the command line. Without a graphical session (over SSH, on a
+  TTY) pinentry-gnome3 falls back to its curses prompt, which neogit's
+  pseudo-terminal doesn't show: the commit seems to hang until pinentry
+  times out, so commit from a shell there.
 - **Where am I:** `dropbar.nvim` breadcrumbs in the winbar and
   `nvim-treesitter-context` (the enclosing function or block stays on top,
   at most 3 lines), both only in file buffers: not on the start sheet, the

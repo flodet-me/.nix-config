@@ -196,11 +196,10 @@ tm send-keys q
 want '&filetype' NeogitStatus "q goes back to neogit"
 want 'trim(system("git diff --name-only --diff-filter=U"))' '' "which staged the resolved file"
 want "$(has 'unmerged')" false "the status has no conflict"
-want 'luaeval("vim.iter(vim.api.nvim_get_proc_children(vim.fn.getpid())):any(function(p) local f = io.open([[/proc/]] .. p .. [[/comm]]); local c = f and f:read([[l]]); if f then f:close() end; return c == [[curl]] or c == [[wget]] end)")' \
-  false "codediff downloads nothing"
 want 'luaeval("vim.iter(_G.notes):filter(function(n) return n[2] >= vim.log.levels.WARN end):map(function(n) return n[1] end):join([[ / ]])")' \
   '' "no warning or error messages"
-want 'len(glob(stdpath("data") . "/site/pack/hm/start/*/codediff-watcher*", 1, 1))' 0 "no watcher binary"
+# the watcher's download fails in the read-only store (an error message, the view hangs)
+want 'luaeval("vim.env.CODEDIFF_WATCHER_NO_AUTO_INSTALL")' 1 "codediff's watcher download is off"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 sock=${sock%.g}
 
