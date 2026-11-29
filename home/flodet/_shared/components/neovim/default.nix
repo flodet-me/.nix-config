@@ -26,6 +26,10 @@
       mini-nvim # stylix's mini.base16 colors come from here too
       nvim-dap
       nvim-dap-view
+      rustaceanvim # rust-analyzer with its client commands (code lenses, runnables)
+      crates-nvim # Cargo.toml: versions inline, completion
+      neotest
+      nvim-nio # neotest's async library
     ];
 
     # Only on nvim's PATH and after it: a project's dev shell wins. Nix and

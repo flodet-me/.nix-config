@@ -1,8 +1,9 @@
 # The cheat sheets and debugging (flake check `neovim`): Neovim with the
 # home-manager config in tmux, driven by keys, its state read over --listen.
-# Args: NVIM INIT_LUA. HOME and XDG_* point at a scratch home with the plugins.
+# Args: NVIM INIT_LUA RUST_ANALYZER_DIR (a bin directory, on PATH only in the
+# Rust project). HOME and XDG_* point at a scratch home with the plugins.
 set -euo pipefail
-nvim=$1 init=$2
+nvim=$1 init=$2 ra=$3
 sock=$PWD/nvim.sock tsock=$PWD/tmux.sock
 tm() { tmux -S "$tsock" -f /dev/null "$@"; }
 ex() { timeout 2 "$nvim" --server "$sock" --remote-expr "$1"; }
@@ -203,10 +204,17 @@ tm send-keys ':e long.lua' Enter
 want 'expand("%")' long.lua "a long function"
 # treesitter-context parses asynchronously and doesn't update when that parse
 # ends: a jump while the file is still being parsed shows no header until the
-# next move
+# next move (even after the parse looks done, now and then), so move again
 want 'luaeval("vim.treesitter.get_parser(0):is_valid(true)")' true "the file is parsed"
-tm send-keys 50G
+for _ in 1 2 3 4 5; do
+  tm send-keys 49G 50G
+  for _ in $(seq 20); do
+    [ "$(ex "$floats" 2>/dev/null)" = 2 ] && break 2
+    sleep 0.1
+  done
+done
 want "$floats" 2 "the enclosing function stays on top" # its text and its line number
+want 'line(".")' 50 "on line 50"
 screen 'local function long()' "it shows the function"
 tm send-keys ':e m.lua' Enter
 want 'expand("%")' m.lua "back in the Lua file"
@@ -396,8 +404,10 @@ cmp -s fmt/off.lua nofmt/off.lua || { echo "FAIL: off.lua was formatted without 
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 sock=${sock%.b}
 
-# debugging (Rust: cargo and lldb-dap are on PATH, as a dev shell would put them)
-mkdir -p crate/src
+# Rust: rust-analyzer (rustaceanvim), code lenses, neotest, debugging, crates.nvim.
+# rust-analyzer, cargo, lldb-dap on PATH and RUST_SRC_PATH set, as a dev shell
+# would; crates.io is offline here.
+mkdir -p crate/src deps
 printf '[package]\nname = "crate"\nversion = "0.1.0"\nedition = "2021"\n' >crate/Cargo.toml
 # launch.json: a plain entry is offered, one that needs VS Code's tasks is not
 mkdir crate/.vscode
@@ -405,10 +415,37 @@ printf '%s\n' '{ "version": "0.2.0", "configurations": [' \
   '{ "name": "From launch.json", "type": "lldb", "request": "launch", "program": "/bin/true" },' \
   '{ "name": "Needs VS Code", "type": "lldb", "request": "launch", "program": "/bin/true", "preLaunchTask": "build" } ] }' \
   >crate/.vscode/launch.json
-printf 'fn main() {\n    let answer = 6 * 7;\n    let doubled = answer * 2;\n    println!("answer is {doubled}");\n}\n' >crate/src/main.rs
-tm new-session -d -s debug -c "$PWD/crate" -x 120 -y 40 "$nvim" --listen "$sock.3" -u "$init" src/main.rs
+# main on lines 1-5, test `passes` on line 10 (its assert on 11), `fails` on 15
+printf '%s\n' 'fn main() {' '    let answer = 6 * 7;' '    let doubled = answer * 2;' '    println!("answer is {doubled}");' '}' '' \
+  '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn passes() {' '        assert_eq!(6 * 7, 42);' '    }' '' \
+  '    #[test]' '    fn fails() {' '        assert_eq!(6 * 7, 43);' '    }' '}' >crate/src/main.rs
+# the project's .nvim.lua (as the rust template's), trusted: settings under
+# nvim-lspconfig's name rust_analyzer
+printf '%s\n' "vim.lsp.config('rust_analyzer', {" \
+  "  settings = { ['rust-analyzer'] = { check = { command = 'clippy' } } }," '})' >crate/.nvim.lua
+mkdir -p "$XDG_STATE_HOME/nvim"
+echo "$(sha256sum <crate/.nvim.lua | cut -d' ' -f1) $PWD/crate/.nvim.lua" >>"$XDG_STATE_HOME/nvim/trust"
+# a manifest with a crates.io dependency, outside the crate (cargo is offline)
+printf '[package]\nname = "deps"\nversion = "0.1.0"\n\n[dependencies]\nserde = "1.0"\n' >deps/Cargo.toml
+record='lua _G.notes = {}; local n = vim.notify; vim.notify = function(m, l, ...) table.insert(_G.notes, { m, l or 0 }); return n(m, l, ...) end'
+# init.lua as the user's config, not -u, which skips the .nvim.lua (exrc)
+mkdir -p "$XDG_CONFIG_HOME/nvim"
+ln -s "$init" "$XDG_CONFIG_HOME/nvim/init.lua"
+tm new-session -d -s debug -c "$PWD/crate" -x 120 -y 40 env PATH="$ra:$PATH" \
+  "$nvim" --listen "$sock.3" --cmd "$record" src/main.rs
 sock=$sock.3
 want 'getline(3)' '    let doubled = answer * 2;' "the program is open"
+wait=60 want 'luaeval("#vim.lsp.get_clients({ bufnr = 0, name = [[rust-analyzer]] })")' 1 "rustaceanvim starts rust-analyzer"
+want 'luaeval("#vim.lsp.get_clients({ name = [[rust_analyzer]] })")' 0 "nvim-lspconfig's rust_analyzer doesn't start too"
+want 'executable("cargo-clippy")' 0 "no clippy here (rustaceanvim would pick it by itself)"
+want 'luaeval("vim.tbl_get(vim.lsp.get_clients({ name = [[rust-analyzer]] })[1].settings, [[rust-analyzer]], [[check]], [[command]]) or [[]]")' \
+  clippy "the .nvim.lua settings for rust_analyzer reach it"
+# rust-analyzer has loaded the crate once its code lenses are there
+lens_on() {
+  echo "luaeval(\"vim.iter(vim.lsp.codelens.get({ bufnr = 0 })):any(function(l) return l.lens.range.start.line == $1 end)\")"
+}
+wait=120 want "$(lens_on 0)" true "a code lens above main"
+want "$(lens_on 9)" true "and above a test"
 tm send-keys 3G F9
 want 'luaeval("#require([[dap.breakpoints]]).get()[vim.api.nvim_get_current_buf()]")' 1 "F9 sets a breakpoint"
 tm send-keys F5
@@ -417,16 +454,72 @@ screen 'From launch.json' "it offers launch.json entries"
 ! tm capture-pane -p | grep -q 'Needs VS Code' || { echo "FAIL: an entry with a VS Code task is offered" >&2; exit 1; }
 tm send-keys 1 Enter
 frame='luaeval("require([[dap]]).session() and require([[dap]]).session().current_frame and require([[dap]]).session().current_frame.line or 0")'
+nosession='luaeval("require([[dap]]).session() == nil")'
 wait=120 want "$frame" 3 "it builds and stops at the breakpoint"
 screen 'answer = 42' "the panel shows the variables"
 want "$bars" 1 "breadcrumbs only on the code, not on the panel"
 tm send-keys F5
-want 'luaeval("require([[dap]]).session() == nil")' true "F5 runs the program to its end"
+want "$nosession" true "F5 runs the program to its end"
 screen 'answer is 84' "the REPL tab shows its output"
 want '&filetype' rust "the cursor is back in the code"
 tm send-keys F5
 screen 'Build and debug the tests' "F5 there starts again"
 tm send-keys 1 Enter
 wait=120 want "$frame" 3 "and stops at the breakpoint again"
+tm send-keys ' dq'
+want "$nosession" true "Space d q stops it"
+# the lenses above main: Run (rustaceanvim's command, in a terminal) and Debug (our lldb-dap)
+tm send-keys 1G ' cl'
+screen '^[0-9]\+: .*Debug' "Space c l asks which lens of the line"
+tm send-keys "$(tm capture-pane -p | sed -n 's/^\([0-9]\+\): .*Run.*/\1/p' | head -1)" Enter
+term_has() {
+  echo "luaeval(\"vim.iter(vim.api.nvim_list_bufs()):any(function(b) return vim.bo[b].buftype == [[terminal]] and table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), [[ ]]):find([[$1]], 1, true) ~= nil end)\")"
+}
+wait=120 want "$(term_has 'answer is 84')" true "Run runs the program in a terminal"
+tm send-keys ':wincmd p' Enter
+want '&filetype' rust "back in the code"
+tm send-keys 1G ' cl'
+screen '^[0-9]\+: .*Debug' "the lenses again"
+tm send-keys "$(tm capture-pane -p | sed -n 's/^\([0-9]\+\): .*Debug.*/\1/p' | head -1)" Enter
+wait=120 want "$frame" 3 "Debug stops at the breakpoint"
+tm send-keys ' dq'
+want "$nosession" true "and stops"
+# neotest: the test under the cursor, then a failing one, then one under the debugger
+counts='luaeval("(function() local n = require([[neotest]]); local id = n.state.adapter_ids()[1]; local c = id and n.state.status_counts(id, { buffer = vim.fn.bufnr([[src/main.rs]]) }); return c and (c.passed .. [[/]] .. c.failed) or [[none]] end)()")'
+tm send-keys 10G ' tr'
+wait=120 want "$counts" 1/0 "Space t r runs the test: passed"
+tm send-keys 15G ' tr'
+wait=60 want "$counts" 1/1 "a failing test: failed"
+want '&filetype' rust "the cursor stays in the code"
+tm send-keys 11G F9 10G ' td'
+wait=120 want "$frame" 11 "Space t d debugs the test: it stops at the breakpoint"
+tm send-keys ' dq'
+want "$nosession" true "and stops"
+want '&filetype' rust "in the code"
+tm send-keys ' ts'
+want 'luaeval("#vim.tbl_filter(function(w) return vim.bo[vim.api.nvim_win_get_buf(w)].filetype == [[neotest-summary]] end, vim.api.nvim_list_wins())")' \
+  1 "Space t s opens the summary"
+tm send-keys ' ts'
+want 'luaeval("#vim.tbl_filter(function(w) return vim.bo[vim.api.nvim_win_get_buf(w)].filetype == [[neotest-summary]] end, vim.api.nvim_list_wins())")' \
+  0 "and closes it"
+want '&filetype' rust "in the code"
+want 'luaeval("#require([[dap]]).configurations.rust")' 2 "F5 still has its two entries, nothing added"
+# Rust keys
+tm send-keys ' rc'
+want 'expand("%:t")' Cargo.toml "Space r c opens Cargo.toml"
+# crates.nvim offline: its language server attaches, the versions can't load, no messages
+tm send-keys ':e ../deps/Cargo.toml' Enter
+want 'expand("%:p:h:t")' deps "a manifest with a dependency"
+want 'luaeval("#vim.lsp.get_clients({ bufnr = 0, name = [[crates.nvim]], method = [[textDocument/completion]] })")' 1 \
+  "crates.nvim completes in Cargo.toml (an in-process language server)"
+marks='(function() local ms = vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace([[crates.nvim]]), 0, -1, { details = true }); local n = 0; for _, m in ipairs(ms) do local t = vim.iter(m[4].virt_text or {}):map(function(c) return c[1] end):join(); n = n + (t:find([[Loading]]) and not t:find([[rror]]) and 1 or 0) end; return n .. [[/]] .. #ms end)()'
+# a failed fetch never ends the "Loading" (crates.nvim waits for both requests)
+want "luaeval(\"$marks\")" 1/1 "offline the dependency shows Loading, no error"
+want 'luaeval("vim.iter(vim.api.nvim_get_proc_children(vim.fn.getpid())):any(function(p) local f = io.open([[/proc/]] .. p .. [[/comm]]); local c = f and f:read([[l]]); if f then f:close() end; return c == [[curl]] end)")' \
+  false "its fetches have failed"
+settle
+want 'luaeval("#vim.tbl_filter(function(n) return n[2] >= vim.log.levels.WARN end, _G.notes)")' 0 "no warning or error messages"
+want "luaeval(\"$marks\")" 1/1 "and no error in Cargo.toml later"
+want 'luaeval("#vim.diagnostic.get(0)")' 0 "nor diagnostics"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 echo ok

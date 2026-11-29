@@ -178,7 +178,8 @@
             {
               # git: gitsigns stops at a "Press ENTER" prompt without it;
               # cargo, rustc, lldb (and cc, runCommandCC): the debugger test's Rust project;
-              # treefmt, stylua, nixfmt, rustfmt, typos-lsp, markdownlint-cli2: what a project's dev shell brings
+              # treefmt, stylua, nixfmt, rustfmt, typos-lsp, markdownlint-cli2: what a project's dev shell brings;
+              # curl: crates.nvim's, offline in the sandbox
               nativeBuildInputs = [
                 pkgs.tmux
                 pkgs.git
@@ -191,7 +192,10 @@
                 pkgs.rustfmt
                 pkgs.typos-lsp
                 pkgs.markdownlint-cli2
+                pkgs.curl
               ];
+              # rust-analyzer finds the standard library here (as in a Rust dev shell)
+              RUST_SRC_PATH = pkgs.rustPlatform.rustLibSrc;
             }
             ''
               export HOME=$TMPDIR/home
@@ -200,7 +204,8 @@
               ln -s ${hm.xdg.dataFile."nvim/site/pack/hm".source} $XDG_DATA_HOME/nvim/site/pack/hm
               cd $TMPDIR
               timeout 300 bash ${./home/flodet/_shared/components/neovim/test.sh} \
-                ${hm.programs.neovim.finalPackage}/bin/nvim ${hm.xdg.configFile."nvim/init.lua".source}
+                ${hm.programs.neovim.finalPackage}/bin/nvim ${hm.xdg.configFile."nvim/init.lua".source} \
+                ${pkgs.rust-analyzer}/bin
               touch $out
             '';
         # VM test: what a repository jail can see and do (docs/jail.md).

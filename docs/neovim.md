@@ -8,10 +8,15 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
 
 - **LSP:** Neovim's built-in client with the server definitions of
   `nvim-lspconfig`. A server from the list in `init.lua` is enabled as soon as
-  its binary is on `PATH`: `nixd`, `lua_ls`, `bashls`, `rust_analyzer`,
+  its binary is on `PATH`: `nixd`, `lua_ls`, `bashls`,
   `roslyn_ls` (C#), `ts_ls`, `basedpyright`, `ruff`, `clangd`, `gopls`,
   `jsonls`, `yamlls`, `taplo`, `marksman`, `typos_lsp` (spelling, with the
-  project's `_typos.toml`).
+  project's `_typos.toml`). `rust-analyzer` is started by rustaceanvim
+  (below), not by nvim-lspconfig's `rust_analyzer`.
+- **Code lenses** (Neovim 0.12's `vim.lsp.codelens`, every server that has
+  them): a line above functions and tests, e.g. rust-analyzer's `▶ Run`,
+  `Debug`, implementations and references; `Space c l` runs the one of the
+  line (asks when there are several).
 - **Always available** (on nvim's own `PATH`, after the project's):
   `nixd` + `nixfmt`, `lua-language-server`, `bash-language-server` +
   `shellcheck`, and `ripgrep`, `fd`, `fzf`, `wl-clipboard` for the pickers and
@@ -68,6 +73,28 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   after it on the REPL tab, which has the program's output; `Space d v` hides
   it. No terminal for the program, so it can't read input (lldb stops on each
   `SIGWINCH` of one).
+- **Rust** (`rustaceanvim`): rust-analyzer with the client commands its
+  lenses need. `Run` opens a terminal split (`Esc` closes it), `Debug` builds
+  and starts the target under `lldb-dap` like `F5`; a test lens runs through
+  neotest. `Space r` (in Rust files): runnables, testables, debuggables (pick
+  a target), expand a macro, explain an error (`rustc --explain`), an error
+  as cargo prints it, open `Cargo.toml`, the parent module; `:RustLsp` has
+  more. rustaceanvim adds no entries to `F5`'s list (its
+  `autoload_configurations` would `cargo build` every target for that) and
+  uses `lldb-dap`, never codelldb or mason, without a terminal for the
+  program (as `F5`).
+- **Cargo.toml** (`crates.nvim`): the newest version of each dependency at
+  the end of its line, fetched from crates.io; completion of names, versions
+  and features (its in-process language server, so blink.cmp's LSP source
+  lists them), `K` for the crate's details, code actions, `Space r u` /
+  `Space r U` update the crate within its version range or to the newest
+  version, `Space r v` lists its versions. Offline every dependency stays
+  at `Loading`, without errors.
+- **Tests** (`neotest`): run the nearest test, the file's or all, debug the
+  nearest (nvim-dap), a summary of all tests with their results, a test's
+  output, the output panel, stop. Results show as signs and failures as
+  diagnostics. One adapter per language in `init.lua`; Rust's comes from
+  rustaceanvim (rust-analyzer finds the tests, cargo runs them).
 - **Formatting** (`conform.nvim`): in a project with `treefmt.toml` (or
   `.treefmt.toml`) and `treefmt` on `PATH`, a saved file has the bytes
   `nix fmt` gives it, and format on save is on (`vim.g.format_on_save =
@@ -135,7 +162,7 @@ Keys (leader is Space; `which-key` shows the rest):
 | `K`, `grn`, `gra` | Neovim defaults: hover, rename, code action |
 | `<leader>ca` (normal, visual) | code actions |
 | `[d` / `]d`, `<leader>e`, `<leader>xx` | previous/next diagnostic, line diagnostics, all diagnostics in the quickfix list |
-| `<leader>cf`, `<leader>ch` | format, toggle inlay hints |
+| `<leader>cf`, `<leader>ch`, `<leader>cl` | format, toggle inlay hints, run the code lens of the line |
 | `Tab` / `S-Tab`, `Enter`, `<C-space>`, `<C-n>`/`<C-p>`, `<C-e>` | completion: take the first or picked item / next snippet field, previous; take a picked item; open; move; close |
 | `]h` / `[h`, `<leader>hs` / `hr` / `hp` / `hb` / `hd` | next/previous git change; stage, reset (also on a visual selection), preview, blame the line, diff against the index |
 | `<leader>u` | undo tree |
@@ -143,6 +170,11 @@ Keys (leader is Space; `which-key` shows the rest):
 | `F9` / `<leader>db`, `<leader>dB` | breakpoint, breakpoint with a condition |
 | `F10` / `<leader>dn`, `F11` / `<leader>di`, `S-F11` / `<leader>do` | step over, into, out |
 | `<leader>dr`, `<leader>dl`, `<leader>dw`, `<leader>dv` | run to the cursor, run the last again, watch the word, panel |
+| `<leader>tr` / `tf` / `ta`, `<leader>td`, `<leader>tq` | tests: run the nearest, the file's, all; debug the nearest; stop |
+| `<leader>ts` / `to` / `tp` | tests: summary, output of the nearest, output panel |
+| `<leader>rr` / `rt` / `rd` (Rust) | runnables, testables (neotest), debuggables |
+| `<leader>rm` / `re` / `rx` / `rc` / `rp` (Rust) | expand macro, explain error, the error as cargo prints it, open `Cargo.toml`, parent module |
+| `<leader>ru` / `rU` / `rv` (`Cargo.toml`) | update the crate, upgrade it, its versions |
 
 Plugins added for G-15 and why they count as maintained (in the locked
 nixpkgs, not archived, a commit since 2026-05-29; the date is that of the
@@ -156,6 +188,10 @@ locked version):
 | `nvim-treesitter-context` | 1.0.0-unstable-2026-10-09 | 2026-10-09 |
 | `conform.nvim` | 9.1.0-unstable-2026-08-11 (commit `016802d`) | 2026-08-11 |
 | `nvim-lint` | 05-unstable-2026-10-29 (commit `52107ce`, Codeberg) | 2026-10-29 |
+| `rustaceanvim` | 9.2.2 (tag `v9.2.2`; upstream's last commit 2026-11-27) | 2026-10-26 |
+| `crates.nvim` | 0.7.1-unstable-2026-09-12 (commit `7039bc1`, upstream's last) | 2026-09-12 |
+| `neotest` | 5.20.0 (commit `1c529a1`; upstream's last commit 2026-08-16) | 2026-07-24 |
+| `nvim-nio` (neotest's library) | 1.10.1 (commit `21f5324`; upstream's last commit 2026-07-15) | 2025-01-20 |
 
 Not used, though common: `trouble.nvim` (last commit 2025-10), `snacks.nvim`,
 `overseer.nvim` (2026-05), `toggleterm.nvim` (2025-03), `diffview.nvim`
@@ -185,7 +221,7 @@ Every project brings its own tools through its flake and direnv
    associated with a file". Example:
 
    ```lua
-   vim.lsp.config('rust_analyzer', {
+   vim.lsp.config('rust-analyzer', {   -- rustaceanvim's name; 'rust_analyzer' works too
      settings = { ['rust-analyzer'] = { check = { command = 'clippy' } } },
    })
    vim.lsp.enable('csharp_ls')    -- a server outside the default list
@@ -200,9 +236,24 @@ Every project brings its own tools through its flake and direnv
    the LaTeX template's `BufWritePre` autocmd that runs `tex-fmt`, together
    with its `vim.g.format_on_save = true`).
 
+   rust-analyzer's settings: `vim.lsp.config('rust-analyzer', ...)`, or
+   nvim-lspconfig's name `rust_analyzer` as the templates' `.nvim.lua` have
+   it: rustaceanvim reads only the first, the base merges the second's
+   settings in (with nvim-lspconfig's own: every lens on), the first wins.
+   Without a `check` setting rustaceanvim runs `cargo clippy --no-deps` when
+   `cargo-clippy` is on `PATH`. `vim.g.rustaceanvim` in `.nvim.lua` doesn't
+   take effect: the base reads it at startup (neotest's adapter loads it).
+
    More debug configurations: `.vscode/launch.json` (nvim-dap reads it), or
    `require('dap').configurations.rust` / `.cs` in `.nvim.lua`. For `F5` the
    dev shell adds `lldb` (Rust) or `netcoredbg` (C#).
+
+   A Rust project's dev shell: `rust-analyzer`, `cargo`, `rustc`, `lldb`
+   (debugging), `clippy` (rust-analyzer's check) and
+   `RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}"` (the standard
+   library's sources for rust-analyzer), as the rust template has it.
+   `cargo-nextest` is optional: on `PATH`, rustaceanvim and neotest run the
+   tests with it instead of `cargo test`.
 
    Larger configs can live in `.nvim/lsp/<name>.lua` with
    `vim.opt.runtimepath:append('.nvim')` in `.nvim.lua` (`:help 'exrc'`).

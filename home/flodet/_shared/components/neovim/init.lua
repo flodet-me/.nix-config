@@ -312,7 +312,7 @@ local servers = {
   nixd = 'nixd',
   lua_ls = 'lua-language-server',
   bashls = 'bash-language-server',
-  rust_analyzer = 'rust-analyzer',
+  -- rust-analyzer: rustaceanvim starts it (Rust, at the end)
   roslyn_ls = 'roslyn-language-server',
   ts_ls = 'typescript-language-server',
   basedpyright = 'basedpyright-langserver',
@@ -371,8 +371,29 @@ vim.api.nvim_create_autocmd('LspAttach', {
     map('n', '<leader>ch', function()
       vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = ev.buf }), { bufnr = ev.buf })
     end, opts('Toggle inlay hints'))
+    if client:supports_method('textDocument/codeLens') then
+      map('n', '<leader>cl', vim.lsp.codelens.run, opts('Run the code lens of the line'))
+    end
+    if client.name == 'rust-analyzer' then -- rustaceanvim's :RustLsp
+      require('which-key').add({ { '<leader>r', group = 'Rust', buffer = ev.buf } })
+      local function rust(key, cmd, desc)
+        map('n', '<leader>r' .. key, function()
+          vim.cmd.RustLsp(cmd)
+        end, opts(desc))
+      end
+      rust('r', 'runnables', 'Run (cargo run, examples, benches)')
+      rust('t', 'testables', 'Tests (in a terminal)')
+      rust('d', 'debuggables', 'Debug (the targets rust-analyzer lists)')
+      rust('m', 'expandMacro', 'Expand the macro')
+      rust('e', 'explainError', 'Explain the error (rustc --explain)')
+      rust('x', 'renderDiagnostic', 'The error as cargo prints it')
+      rust('c', 'openCargo', 'Open Cargo.toml')
+      rust('p', 'parentModule', 'Parent module')
+    end
   end,
 })
+-- Code lenses (above functions: run, debug, references) where a server has them
+vim.lsp.codelens.enable(true)
 
 -- Formatting (conform.nvim). In a project with treefmt.toml (and treefmt on
 -- PATH) a file is formatted as `nix fmt` formats it, on save unless .nvim.lua
@@ -770,3 +791,80 @@ debug_keys({ '<leader>dr' }, dap.run_to_cursor, 'Debug: run to the cursor')
 debug_keys({ '<leader>dl' }, dap.run_last, 'Debug: run the last again')
 debug_keys({ '<leader>dv' }, '<cmd>DapViewToggle<cr>', 'Debug: show / hide the panel')
 debug_keys({ '<leader>dw' }, '<cmd>DapViewWatch<cr>', 'Debug: watch the word')
+
+-- Rust: rustaceanvim starts rust-analyzer (in place of nvim-lspconfig's
+-- rust_analyzer) with the client commands its code lenses (Run, Debug) and
+-- Space r need. A project's .nvim.lua configures it with
+-- vim.lsp.config('rust-analyzer', ...) or nvim-lspconfig's name rust_analyzer,
+-- whose settings are merged in when it starts; rustaceanvim picks clippy for
+-- `check` when cargo-clippy is on PATH. Debugging stays with lldb-dap and the
+-- F5 configurations above: none are added from rust-analyzer's targets.
+vim.g.rustaceanvim = {
+  tools = { test_executor = 'neotest' }, -- test lenses and :RustLsp testables
+  server = {
+    settings = function(root, settings)
+      local bridged = vim.lsp.config.rust_analyzer
+      settings = vim.tbl_deep_extend('force', bridged and bridged.settings or {}, settings)
+      return require('rustaceanvim.config.server').load_rust_analyzer_settings(root, { default_settings = settings })
+    end,
+  },
+  dap = {
+    adapter = dap.adapters.lldb, -- not codelldb, not from mason
+    -- no console = 'integratedTerminal' (lldb would stop on its SIGWINCH)
+    configuration = { name = 'Rust (rust-analyzer)', type = 'lldb', request = 'launch' },
+    autoload_configurations = false, -- it would cargo build each target for F5's list
+  },
+}
+
+-- Cargo.toml (crates.nvim): versions inline, fetched from crates.io (offline
+-- they stay at "Loading"); completion and K through its in-process language
+-- server, which blink.cmp's LSP source reads.
+local crates = require('crates')
+crates.setup({
+  lsp = {
+    enabled = true,
+    completion = true,
+    hover = true,
+    actions = true,
+    on_attach = function(_, buf)
+      require('which-key').add({ { '<leader>r', group = 'Rust', buffer = buf } })
+      map('n', '<leader>ru', crates.update_crate, { buffer = buf, desc = 'Update the crate (newest in its range)' })
+      map('n', '<leader>rU', crates.upgrade_crate, { buffer = buf, desc = 'Upgrade the crate (newest version)' })
+      map('n', '<leader>rv', crates.show_versions_popup, { buffer = buf, desc = 'Versions of the crate' })
+    end,
+  },
+})
+
+-- Tests (neotest), one adapter per language: Rust's comes from rustaceanvim
+-- (rust-analyzer finds the tests). After vim.g.rustaceanvim and nvim-dap:
+-- loading the adapter reads both.
+local neotest = require('neotest')
+neotest.setup({ adapters = { require('rustaceanvim.neotest') } })
+require('which-key').add({ { '<leader>t', group = 'Tests' } })
+local function tests(key, fn, desc)
+  map('n', '<leader>t' .. key, fn, { desc = desc })
+end
+tests('r', function()
+  neotest.run.run()
+end, 'Run the nearest test')
+tests('f', function()
+  neotest.run.run(vim.fn.expand('%:p'))
+end, 'Run the tests of the file')
+tests('a', function()
+  neotest.run.run({ suite = true })
+end, 'Run all tests')
+tests('d', function()
+  neotest.run.run({ strategy = 'dap' })
+end, 'Debug the nearest test')
+tests('q', function()
+  neotest.run.stop()
+end, 'Stop the tests')
+tests('s', function()
+  neotest.summary.toggle()
+end, 'Summary: all tests')
+tests('o', function()
+  neotest.output.open({ enter = true })
+end, 'Output of the nearest test')
+tests('p', function()
+  neotest.output_panel.toggle()
+end, 'Output panel')
