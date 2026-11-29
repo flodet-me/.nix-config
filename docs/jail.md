@@ -477,9 +477,7 @@ the jail decides only where its data is.
   run without network or home). To change it:
   `git --git-dir ~/.local/share/jails/<name>/mirror.git remote set-url origin <url>`.
 - Git LFS: not yet. `jail push` pushes the commits, not their LFS objects
-  (no LFS pre-push hook runs, by design), so the remote gets pointers whose
-  content is missing there. Until then push LFS objects yourself outside
-  the jail, from a checkout you trust.
+  (no LFS pre-push hook runs, by design).
 
 ## Managing jails
 
