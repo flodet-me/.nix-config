@@ -251,9 +251,12 @@ tm send-keys ':e f.nix' Enter
 want '&filetype' nix "a Nix file"
 tm send-keys ':w' Enter
 same fmt/f.nix fmt-ref/f.nix "saving a Nix file gives treefmt's bytes"
+# record notifications (conform reports a failed formatter with one)
+ex 'luaeval("(function() local n = vim.notify; _G.notes = {}; vim.notify = function(m, ...) table.insert(_G.notes, m); return n(m, ...) end; return 0 end)()")' \
+  >/dev/null || { echo "FAIL: recording notifications" >&2; exit 1; }
 tm send-keys ':e notes.txt' Enter ':w | let g:saved = 1' Enter
 want 'get(g:, "saved")' 1 "a file no formatter matches saves"
-want 'execute("messages") =~? "fail\\|error"' 0 "without an error (on-unmatched = fatal)"
+want 'luaeval("#_G.notes")' 0 "without an error (on-unmatched = fatal)"
 cmp -s fmt/notes.txt fmt-ref/notes.txt || { echo "FAIL: the unmatched file changed" >&2; exit 1; }
 tm send-keys ':let g:format_on_save = v:false' Enter ':e off.lua' Enter ':w | let g:saved = 2' Enter
 want 'get(g:, "saved")' 2 "saved with format on save off"
