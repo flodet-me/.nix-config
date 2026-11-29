@@ -405,8 +405,8 @@ Notes:
   (updated vsdbg in the VM to the C# extension's 18.12), `rider setup`, the VS
   Code task "start on the VM desktop and wait" (built, copied, started
   waiting), `deploy -Service -Wait`, VS Code F5 with a breakpoint hit (console
-  app), a packaged WinUI 3 app built as MSIX with symbols: `deploy -Install
-  -Run` (replacing Visual Studio's loose-file registration and a same-version
+  app), a packaged WinUI 3 app built as MSIX with symbols:
+  `deploy -Install -Run` (replacing Visual Studio's loose-file registration and a same-version
   install), VS Code attached, breakpoint hit; `vs setup` + F5-like build with
   and without the winvm profile, `-Remove` byte-identical. Rider 2026.2 was
   tested from a Linux host (same SSH path as from here). Not tested: Rider on a

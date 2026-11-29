@@ -63,8 +63,8 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   (`winborder`).
 - **Debugging:** `nvim-dap` with `nvim-dap-view` (the panel: scopes,
   watches, breakpoints, threads, exceptions, REPL; values inline in the code).
-  `F5` in a Rust or C# file builds the project (`cargo build` or `cargo test
-  --no-run`, `dotnet build`), picks the program it built (asks when there are
+  `F5` in a Rust or C# file builds the project (`cargo build` or
+  `cargo test --no-run`, `dotnet build`), picks the program it built (asks when there are
   several) and starts it under `lldb-dap` or `netcoredbg`. A failed build or a
   missing tool is reported, nothing starts. The debugger comes from the
   project's dev shell like its language server: `lldb` (Rust) or `netcoredbg`
@@ -97,8 +97,8 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   rustaceanvim (rust-analyzer finds the tests, cargo runs them).
 - **Formatting** (`conform.nvim`): in a project with `treefmt.toml` (or
   `.treefmt.toml`) and `treefmt` on `PATH`, a saved file has the bytes
-  `nix fmt` gives it, and format on save is on (`vim.g.format_on_save =
-  false` in `.nvim.lua` turns it off). Without treefmt the language server
+  `nix fmt` gives it, and format on save is on
+  (`vim.g.format_on_save = false` in `.nvim.lua` turns it off). Without treefmt the language server
   formats, on save only with `vim.g.format_on_save = true`. `Space c f`
   formats the file or the selection either way. A file treefmt excludes or
   no formatter matches stays as it is, as with `nix fmt`: no language server,
@@ -133,8 +133,8 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   the git root, so it uses that config; `--no-globs` keeps it from linting the
   files the config's `globs` list as well.
 - `.editorconfig` is honored by Neovim itself.
-- Grammars come from Nix: `:TSInstall` is not used, and `:checkhealth
-  nvim-treesitter` errors about `tree-sitter-cli` and a non-writable install
+- Grammars come from Nix: `:TSInstall` is not used, and
+  `:checkhealth nvim-treesitter` errors about `tree-sitter-cli` and a non-writable install
   directory are expected.
 
 **Cheat sheets** (`home/flodet/_shared/components/neovim/`): Neovim started

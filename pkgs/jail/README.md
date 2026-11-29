@@ -68,16 +68,16 @@ jail help                      # every command, by task (also jail --help)
 - `config`, `list`, `status`, `stop`, `reset`, `push` and `help` are always
   commands, so that they mean the same in every folder: open a directory
   named `list` as `jail ./list`.
-- bash and zsh complete the commands, folders and jail names, and for `jail
-  push` the repositories with a jail, then the branches of its mirror.
+- bash and zsh complete the commands, folders and jail names, and for
+  `jail push` the repositories with a jail, then the branches of its mirror.
 
 ## Inside
 
 - Start `claude`, `codex` and `nvim` from the jail's shell. `$JAIL` is set;
   codex runs with its jail profile (no sandbox or prompts of its own: the
   jail is the boundary).
-- direnv loads the repository's `.envrc` (`use flake`) without `direnv
-  allow`: the jail writes a whitelist for the repository into its own
+- direnv loads the repository's `.envrc` (`use flake`) without
+  `direnv allow`: the jail writes a whitelist for the repository into its own
   `~/.config/direnv/direnv.toml` on every start. On the host `direnv allow`
   still applies (and you should not allow a jailed repository there).
 - Commits are unsigned inside (there is no gpg-agent). Push with
@@ -172,8 +172,8 @@ repository's `.jail` (or `FILE`) as a start does and prints:
 - an error naming the line (exit status 1);
 - `would add: ports ... | ro ... | rw ...`;
 - what is in effect: inside, in this jail and the file it came from
-  (`applied from:`); on the host, the copy you approved (and `approved
-  from: FILE` when it came from one);
+  (`applied from:`); on the host, the copy you approved (and
+  `approved from: FILE` when it came from one);
 - whether `.jail` differs from that, and how to get it applied.
 
 It never approves or writes anything. Inside a jail it cannot see the host's

@@ -74,8 +74,8 @@ outside it.
    - Rootless Docker instead of the `docker` group (`act` then talks to
      `$XDG_RUNTIME_DIR/docker.sock`, `DOCKER_HOST` is set at login). Images
      and volumes of the old system daemon sit unused in
-     `/persist/var/lib/docker`; free them with `sudo rm -rf
-     /persist/var/lib/docker` when wanted (your call). The rootless daemon
+     `/persist/var/lib/docker`; free them with
+     `sudo rm -rf /persist/var/lib/docker` when wanted (your call). The rootless daemon
      keeps its data in `~/.cache/docker` (`cacheSubvolume`, outside the
      `/home` snapshots).
    - Agents never get the libvirt system socket: `flodet` is not in the
@@ -123,8 +123,8 @@ outside it.
      without one, a URL you confirm on a terminal). `.git/config` and `HEAD`
      are read as data, never through a link.
      `git-upload-pack` honours no code-running repository config
-     (`uploadpack.packObjectsHook` only from protected config, `git help
-     config`), and runs in a sandbox with only `.git` bound anyway.
+     (`uploadpack.packObjectsHook` only from protected config,
+     `git help config`), and runs in a sandbox with only `.git` bound anyway.
    - GUI IDEs (Rider, VS Code) on a jailed repository: only inside the jail
      with the Wayland socket bound (Rider natively on Wayland; never the X11
      socket, which lets any client read all input). Otherwise use nvim.
@@ -170,8 +170,8 @@ everywhere in it (every module, `hosts/<host>/`, `shell.nix`, `.envrc`,
 `installer/`). Nothing it writes goes live until you switch, so the switch is
 the human gate, and `update` shows you exactly what you are about to apply:
 
-- Every host records the commit it was built from: `nixos-version
-  --configuration-revision` (`self.rev`, else `self.dirtyRev`, else
+- Every host records the commit it was built from:
+  `nixos-version --configuration-revision` (`self.rev`, else `self.dirtyRev`, else
   `self.narHash`). That makes every commit, also docs-only, a new toplevel on
   every host, servers included. Workstations also keep
   `/run/current-system/flake-source`, a link to the flake source in the
@@ -179,8 +179,8 @@ the human gate, and `update` shows you exactly what you are about to apply:
   closure would carry the whole repository, other hosts' encrypted secrets
   included.
 - `switch-review [HOST]` (`scripts/switch-review/`) first copies the tree
-  nix would evaluate into the store itself: `nix flake prefetch --json
-  $NH_FLAKE` (`.storePath`; tracked files, dirty changes included, untracked
+  nix would evaluate into the store itself:
+  `nix flake prefetch --json $NH_FLAKE` (`.storePath`; tracked files, dirty changes included, untracked
   files not; `nix flake metadata` names the path of a dirty tree without
   copying it). It builds exactly that store path,
   `path:<store path>?rev=..&revCount=..&lastModified=..` (`--no-update-lock-file`),
@@ -263,8 +263,8 @@ the human gate, and `update` shows you exactly what you are about to apply:
 - **Default: build on Linux, test in winvm.** .NET publishes `-r win-x64`;
   WinForms/WPF build with `EnableWindowsTargeting=true` and run only in the
   VM; Rust targets `x86_64-pc-windows-gnu` with a MinGW cross toolchain from
-  the dev shell. The agent runs the result with `winvm run --dir build/
-  bin/app.exe` and reads exit code, output and the WinDbg analysis. This covers
+  the dev shell. The agent runs the result with
+  `winvm run --dir build/ bin/app.exe` and reads exit code, output and the WinDbg analysis. This covers
   most .NET and Rust work, keeps the agent on Linux under the jail, and a
   reset VM is a second away.
 - **Only when a toolchain exists only on Windows** (MSVC C++, Visual
