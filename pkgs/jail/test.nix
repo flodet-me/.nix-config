@@ -658,19 +658,39 @@
         leak1 = alice("sha256sum < ~/lfs-secret1 | cut -c1-64").strip()
         leak2 = alice("sha256sum < ~/lfs-secret2 | cut -c1-64").strip()
         alice(f"cp ~/lfs-secret2 ~/lfs-hostdir/{leak2}")
-        bad, gone = new_file("bad.bin"), new_file("gone.bin")
+        bad, short, gone = new_file("bad.bin"), new_file("short.bin"), new_file("gone.bin")
+        sparse = "a" * 64  # a 1 TiB hole: copied dense it would fill the disk
         branches = " ".join(f"&& git checkout -q -b {b} main && git add {b}.bin && {gc} commit -qm {b} && git checkout -q main"
-                            for b in ["leak1", "leak2", "bad", "gone"])
+                            for b in ["leak1", "leak2", "bad", "short", "gone"])
         jail(f"""set -e; cd /home/alice/repol {branches}
           p=.git/{obj(leak1)} && rm -f $p && ln -s /home/alice/lfs-secret1 $p
           d=.git/{obj(leak2)} && d=''${{d%/*}} && rm -rf $d && ln -s /home/alice/lfs-hostdir $d
-          p=.git/{obj(bad)} && rm -f $p && echo other > $p
-          rm .git/{obj(gone)}""", repo="~/repol")
-        for b, oid in [("leak1", leak1), ("leak2", leak2), ("bad", bad), ("gone", gone)]:
+          p=.git/{obj(bad)} && rm -f $p && head -c 3000 /dev/urandom > $p
+          p=.git/{obj(short)} && rm -f $p && head -c 100 /dev/urandom > $p
+          rm .git/{obj(gone)}
+          git checkout -q -b sparse main && mkdir -p .git/lfs/objects/aa/aa && truncate -s 1T .git/{obj(sparse)}
+          b=$(printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:{sparse}\\nsize 1099511627776\\n' | git hash-object -w --stdin)
+          git update-index --add --cacheinfo 100644,$b,sparse.bin && {gc} commit -qm sparse && git checkout -q main""", repo="~/repol")
+        why = {"leak1": "is not a regular file", "leak2": "is not a plain directory", "bad": "does not have that content",
+               "short": "has 100 bytes, its pointer says 3000", "sparse": "is sparse (1099511627776 bytes"}
+        for b, oid in [("leak1", leak1), ("leak2", leak2), ("bad", bad), ("short", short), ("sparse", sparse), ("gone", gone)]:
             out = push_fails(f"{b}: refused", f"~/repol {b}")
             expect(f"{b}: no ref, no object", f"! git --git-dir {remote} rev-parse -q --verify {b} && test ! -e {remote}/{obj(oid)}")
             if b == "gone" and not (gone in out and "gone.bin" in out):
                 failed.append("gone: the error names the object and its path")
+            if b in why and (f"refusing LFS object {oid}: " not in out or why[b] not in out):
+                failed.append(f"{b}: refused for that reason")
+        expect("sparse: the mirror stays small", "test \"$(du -sk ~/.local/share/jails/repol-*/mirror.git/lfs | cut -f1)\" -lt 10240")
+
+        # git-lfs takes a pointer with CRLF line ends too
+        crlf = new_file("crlf.bin")
+        jail(f"cd /home/alice/repol && git checkout -q -b crlf main && git add crlf.bin"
+             " && b=$(git cat-file blob :crlf.bin | sed 's/$/\\r/' | git hash-object -w --stdin)"
+             f" && git update-index --cacheinfo 100644,$b,crlf.bin && {gc} commit -qm crlf && git checkout -q main", repo="~/repol")
+        expect("a CRLF pointer: pushed with its object", f"jail push ~/repol crlf </dev/null && test -f {remote}/{obj(crlf)}")
+
+        # the mirror's HEAD is no branch: HEAD as a refspec gets a hint, not git's "does not match any"
+        expect("HEAD: name the branch", "if out=$(jail push ~/repol HEAD </dev/null 2>&1); then exit 1; fi; echo \"$out\"; echo \"$out\" | grep -q 'name the branch'")
 
         # a local remote the jail can write (inside the repository): its LFS config and links reach nothing outside
         alice("""
@@ -678,16 +698,25 @@
           git init -q --bare ~/lfsjr/remote.git && git remote add origin /home/alice/lfsjr/remote.git
           mkdir ~/lfs-stolen
         """)
-        alice("head -c 3000 /dev/urandom > ~/lfsjr/a.bin && head -c 3000 /dev/urandom > ~/lfsjr/b.bin")
-        jail(f"cd /home/alice/lfsjr && git lfs track '*.bin' >/dev/null && git add .gitattributes a.bin && {gc} commit -qm a"
-             " && ln -s /home/alice/lfs-stolen remote.git/lfs", repo="~/lfsjr")
-        # it fails (the link leads nowhere in the sandbox); the URL is stored
-        alice("printf 'yes\\n' | timeout 60 script -qec 'jail push /home/alice/lfsjr' /dev/null || true")
+        a, b, c = (alice(f"head -c 3000 /dev/urandom > ~/lfsjr/{n}.bin && sha256sum < ~/lfsjr/{n}.bin | cut -c1-64").strip() for n in "abc")
+        jail(f"cd /home/alice/lfsjr && git lfs track '*.bin' >/dev/null && git add .gitattributes a.bin && {gc} commit -qm a", repo="~/lfsjr")
+        expect("local remote: push", "rc=0; printf 'yes\\n' | timeout 60 script -qec 'jail push /home/alice/lfsjr' /dev/null || rc=$?; test $rc = 0")
+        expect("local remote: the remote has the object", f"test -f ~/lfsjr/remote.git/{obj(a)}")
+        jail(f"cd /home/alice/lfsjr && rm -rf remote.git/lfs && ln -s /home/alice/lfs-stolen remote.git/lfs"
+             f" && git add b.bin && {gc} commit -qm b", repo="~/lfsjr")
+        # the link leads nowhere in the sandbox: git-lfs cannot make the directory
+        out = push_fails("a link in the remote: refused", "~/lfsjr")
+        if "lfsjr/remote.git/lfs: file exists" not in out:
+            failed.append("a link in the remote: refused for that reason")
         expect("a link in the remote reaches nothing outside", "test -z \"$(find ~/lfs-stolen -mindepth 1)\"")
         jail(f"cd /home/alice/lfsjr && rm remote.git/lfs && git -C remote.git config lfs.storage /home/alice/lfs-stolen"
-             f" && git add b.bin && {gc} commit -qm b", repo="~/lfsjr")
-        alice("jail push ~/lfsjr </dev/null || true")
+             f" && git add c.bin && {gc} commit -qm c", repo="~/lfsjr")
+        # git-lfs uploads into that path in the sandbox's own root, discarded
+        out = expect("the remote's lfs.storage: pushed", "jail push ~/lfsjr </dev/null 2>&1")
+        if "(1/1)" not in out:
+            failed.append("the remote's lfs.storage: an upload ran")
         expect("the remote's lfs.storage reaches nothing outside", "test -z \"$(find ~/lfs-stolen -mindepth 1)\"")
+        expect("the remote's lfs.storage: not in the remote either", f"test ! -e ~/lfsjr/remote.git/{obj(c)}")
         assert not failed, failed
 
     with subtest("per-repository .jail: applied only as approved on a terminal"):
