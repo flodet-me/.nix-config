@@ -98,8 +98,10 @@ tm send-keys Enter
 want 'getline(3) . "|" . getline(4)' 'alp|' "Enter without a selected item is a new line"
 tm send-keys alp
 want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the menu opens"
+sleep 0.5 # a Ctrl-n right after the menu opened sometimes lost its selection (the list still updating)
 tm send-keys C-n
 want 'getline(4)' alpha_beta "Ctrl-n picks the item"
+want 'luaeval("require([[blink.cmp]]).get_selected_item() ~= nil")' true "and it stays selected"
 tm send-keys Enter
 want 'getline(4) . "|" . line("$")' 'alpha_beta|4' "Enter takes an item picked with Ctrl-n, no new line"
 tm send-keys Escape
@@ -191,7 +193,9 @@ want '&filetype' grug-far "Space s r on a selection opens grug-far"
 want 'getline(1)' add "searching for the selection"
 tm send-keys Escape ':close' Enter
 want '&filetype' lua "it closes"
-tm send-keys ':e long.lua' Enter 50G
+tm send-keys ':e long.lua' Enter
+want 'expand("%")' long.lua "a long function"
+tm send-keys 50G
 want "$floats" 2 "the enclosing function stays on top" # its text and its line number
 screen 'local function long()' "it shows the function"
 tm send-keys ':e m.lua' Enter
