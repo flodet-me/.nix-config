@@ -30,9 +30,10 @@ o.winborder = 'rounded' -- floats: hover, signature, diagnostics, pickers
 o.exrc = true
 
 -- Diagnostics: an icon in the gutter, underlined, the first line of the
--- message at the end of other lines and the whole message below the cursor
--- line. virtual_text skips the cursor line (current_line = false), so the
--- cursor line doesn't show it twice.
+-- message at the end of other lines (warnings and errors; info and hints only
+-- in the gutter) and the whole message below the cursor line (all of them).
+-- virtual_text skips the cursor line (current_line = false), so the cursor
+-- line doesn't show it twice.
 local severity = vim.diagnostic.severity
 vim.diagnostic.config({
   severity_sort = true,
@@ -130,7 +131,7 @@ local dropbar_enable = require('dropbar.configs').opts.bar.enable
 require('dropbar').setup({
   bar = {
     enable = function(buf, win, info)
-      return vim.bo[buf].buftype == '' and dropbar_enable(buf, win, info)
+      return vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == '' and dropbar_enable(buf, win, info)
     end,
   },
 })
@@ -286,12 +287,15 @@ require('blink.cmp').setup({
     ghost_text = { enabled = true, show_without_selection = true },
     documentation = { auto_show = true },
   },
-  -- the menu opens by itself for : commands, not for / searches
+  -- the menu opens by itself for : commands (and in the command-line window,
+  -- blink's default), not for / searches. Left/Right move the cursor, not the
+  -- selection: the menu is open while typing.
   cmdline = {
+    keymap = { preset = 'cmdline', ['<Left>'] = false, ['<Right>'] = false },
     completion = {
       menu = {
-        auto_show = function()
-          return vim.fn.getcmdtype() == ':'
+        auto_show = function(ctx)
+          return vim.fn.getcmdtype() == ':' or ctx.mode == 'cmdwin'
         end,
       },
     },
@@ -302,8 +306,8 @@ vim.lsp.config('*', { capabilities = require('blink.cmp').get_lsp_capabilities()
 
 -- Language servers. Definitions come from nvim-lspconfig; a server is enabled
 -- once its binary is on PATH, so adding it to a dev shell is all a project
--- needs. Neovim's defaults: K hover, grn rename, gra code action,
--- grr references, gri implementation, gO symbols, [d ]d diagnostics.
+-- needs. Neovim's defaults: K hover, grn rename, gra code action, [d ]d
+-- diagnostics; grr, gri, gO and gd open fzf-lua's lists (LspAttach below).
 local servers = {
   nixd = 'nixd',
   lua_ls = 'lua-language-server',
@@ -388,18 +392,30 @@ vim.api.nvim_create_autocmd('LspAttach', {
 -- code actions for it (Space c a lists them). One request per pause
 -- ('updatetime'), only to servers that offer code actions.
 local hint_ns = vim.api.nvim_create_namespace('code-action-hint')
+local cancel_hint -- cancels the request in flight
+local function clear_hint(buf)
+  if cancel_hint then
+    cancel_hint()
+    cancel_hint = nil
+  end
+  if vim.api.nvim_buf_is_valid(buf) then
+    vim.api.nvim_buf_clear_namespace(buf, hint_ns, 0, -1)
+  end
+end
 vim.api.nvim_create_autocmd({ 'CursorMoved', 'InsertEnter', 'BufLeave' }, {
   callback = function(ev)
-    vim.api.nvim_buf_clear_namespace(ev.buf, hint_ns, 0, -1)
+    clear_hint(ev.buf)
   end,
 })
 vim.api.nvim_create_autocmd('CursorHold', {
   callback = function(ev)
     local buf, win = ev.buf, vim.api.nvim_get_current_win()
+    clear_hint(buf) -- a pause without a move asks again
     if #vim.lsp.get_clients({ bufnr = buf, method = 'textDocument/codeAction' }) == 0 then
       return
     end
-    local lnum, tick = vim.api.nvim_win_get_cursor(win)[1] - 1, vim.b[buf].changedtick
+    local cursor, tick = vim.api.nvim_win_get_cursor(win), vim.b[buf].changedtick
+    local lnum = cursor[1] - 1
     -- the line's diagnostics from language servers: quick fixes depend on them
     local diagnostics = {}
     for _, d in ipairs(vim.diagnostic.get(buf, { lnum = lnum })) do
@@ -407,29 +423,41 @@ vim.api.nvim_create_autocmd('CursorHold', {
         table.insert(diagnostics, d.user_data.lsp)
       end
     end
-    vim.lsp.buf_request_all(buf, 'textDocument/codeAction', function(client)
+    local cancel
+    cancel = vim.lsp.buf_request_all(buf, 'textDocument/codeAction', function(client)
       local params = vim.lsp.util.make_range_params(win, client.offset_encoding)
       return vim.tbl_extend('force', params, {
         context = { diagnostics = diagnostics, triggerKind = vim.lsp.protocol.CodeActionTriggerKind.Automatic },
       })
     end, function(results)
+      if cancel_hint ~= cancel then
+        return -- cancelled (its answer still comes) or a newer request replaced it
+      end
+      cancel_hint = nil
+      local now = vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_cursor(win)
       -- the cursor moved or the text changed meanwhile: the answer is stale
       if
-        not vim.api.nvim_win_is_valid(win)
+        not now
         or vim.api.nvim_win_get_buf(win) ~= buf
-        or vim.api.nvim_win_get_cursor(win)[1] - 1 ~= lnum
+        or now[1] ~= cursor[1]
+        or now[2] ~= cursor[2]
         or vim.b[buf].changedtick ~= tick
       then
         return
       end
-      vim.api.nvim_buf_clear_namespace(buf, hint_ns, 0, -1) -- a pause without a move asks again
-      for _, r in pairs(results) do
-        if r.result and #r.result > 0 then
-          vim.api.nvim_buf_set_extmark(buf, hint_ns, lnum, 0, { virt_text = { { '󰌵', 'DiagnosticWarn' } } })
-          return
+      local found = false
+      for client_id, r in pairs(results) do
+        if r.err then
+          vim.lsp.log.warn('code action hint: client', client_id, r.err)
+        elseif type(r.result) == 'table' and #r.result > 0 then
+          found = true
         end
       end
+      if found then
+        vim.api.nvim_buf_set_extmark(buf, hint_ns, lnum, 0, { virt_text = { { '󰌵', 'DiagnosticWarn' } } })
+      end
     end)
+    cancel_hint = cancel
   end,
 })
 

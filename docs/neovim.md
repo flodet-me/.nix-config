@@ -24,10 +24,12 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   takes it (or the item picked with `C-n`/`C-p`/arrows) and jumps to a
   snippet's next field; `Enter` takes only a picked item, else it is a new
   line. Snippets from `friendly-snippets`; signature help; the menu opens by
-  itself on the `:` command line (not for `/` searches).
+  itself on the `:` command line (not for `/` searches), where `Tab` /
+  `S-Tab` pick and `Left` / `Right` still move the cursor.
 - **Diagnostics:** an icon in the gutter, underlined, the first line of the
-  message at the end of other lines and the whole message (with its source)
-  below the cursor line; the cursor line doesn't show it twice. `Space x x`
+  message at the end of other lines (warnings and errors only; info and
+  hints are in the gutter) and the whole message (with its source, every
+  severity) below the cursor line; the cursor line doesn't show it twice. `Space x x`
   puts every diagnostic of the open buffers into the quickfix list (the
   error list; `Enter` jumps, `:cnext`/`:cprev`), `Space f d` is the same as a
   picker.
@@ -111,7 +113,7 @@ locked version):
 | Plugin | Locked version | Commit date |
 | --- | --- | --- |
 | `friendly-snippets` | 0-unstable-2026-11-08 | 2026-11-08 |
-| `grug-far.nvim` | 1.6.78 (luarocks, commit `11595bf`) | not in the lock; unverified |
+| `grug-far.nvim` | 1.6.78 (luarocks, commit `11595bf`) | 2026-08-13 |
 | `dropbar.nvim` | 14.2.1-unstable-2026-11-15 | 2026-11-15 |
 | `nvim-treesitter-context` | 1.0.0-unstable-2026-10-09 | 2026-10-09 |
 
@@ -161,6 +163,8 @@ home-manager option completion and turns on format on save.
 - A server that already started with a global binary keeps running after
   direnv switches `PATH`; `:lsp restart` (or reopening Neovim in the project)
   picks up the project's version.
+- Neovim 0.12.6 may draw `lua_ls`'s inlay hints only after the first edit
+  of the buffer (upstream; they are enabled from the start).
 - nixpkgs' `netcoredbg` 3.1.3 debugs .NET 10 but crashes (SIGSEGV) on .NET
   11: no C# debugging for .NET 11 projects until a newer version lands.
 - `.nvim.lua` and `.envrc` are code that runs in your editor and shell, outside

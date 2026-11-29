@@ -96,11 +96,18 @@ tm send-keys Escape o alp
 want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the menu opens again"
 tm send-keys Enter
 want 'getline(3) . "|" . getline(4)' 'alp|' "Enter without a selected item is a new line"
+tm send-keys alp
+want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the menu opens"
+tm send-keys C-n
+want 'getline(4)' alpha_beta "Ctrl-n picks the item"
+tm send-keys Enter
+want 'getline(4) . "|" . line("$")' 'alpha_beta|4' "Enter takes an item picked with Ctrl-n, no new line"
 tm send-keys Escape
 want 'mode()' n "back in Normal mode"
-want 'luaeval("#vim.api.nvim_get_runtime_file([[snippets/lua/lua.json]], true)")' 1 "friendly-snippets are there"
-tm send-keys : Chea
+tm send-keys : 'e wo'
 want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the command line completes too"
+tm send-keys Left
+want 'getcmdpos() . "|" . getcmdline()' '4|e wo' "Left moves the cursor, it doesn't pick an item"
 tm send-keys Escape Escape
 want 'mode()' n "the command line closes"
 
@@ -112,9 +119,15 @@ tm send-keys ' hs'
 want 'trim(system("git diff --cached --name-only"))' words.txt "Space h s stages it"
 
 # diagnostics: inline at the end of other lines, in the quickfix list with Space x x
-ex 'luaeval("vim.diagnostic.set(vim.api.nvim_create_namespace([[test]]), 0, {{ lnum = 0, col = 0, message = [[boom happened]], severity = 1 }})")' >/dev/null 2>&1
+ex 'luaeval("vim.diagnostic.set(vim.api.nvim_create_namespace([[test]]), 0, {{ lnum = 0, col = 0, message = [[boom happened]], severity = 1 }})")' \
+  >/dev/null 2>&1 || { echo "FAIL: vim.diagnostic.set" >&2; exit 1; }
+# extmarks with virtual lines below (the cursor line's diagnostics)
+vlines='luaeval("#vim.tbl_filter(function(m) return m[4].virt_lines ~= nil end, vim.api.nvim_buf_get_extmarks(0, -1, 0, -1, { details = true }))")'
+tm send-keys 1G
+want "$vlines" 1 "the whole message below the cursor line"
 tm send-keys 2G
 screen 'boom happened' "a diagnostic shows inline"
+want "$vlines" 0 "not below other lines"
 tm send-keys ' xx'
 want '&buftype' quickfix "Space x x opens the error list"
 want 'getqflist()[0].text' 'boom happened' "with the diagnostic"
@@ -129,11 +142,31 @@ want '&filetype' grug-far "Space s r opens grug-far"
 tm send-keys Escape ':close' Enter
 want '&filetype' text "it closes"
 
+# a picker
+tm send-keys ' fk'
+want '&filetype' fzf "Space f k opens fzf-lua"
+tm send-keys Escape
+want '&filetype' text "Esc closes it"
+
 # undo tree (built in)
 tm send-keys ' u'
 want '&filetype' nvim-undotree "Space u opens the undo tree"
 tm send-keys ':close' Enter
 want '&filetype' text "it closes"
+
+# a snippet from friendly-snippets (Markdown: no language server here); Tab
+# takes it, then jumps to its next field
+tm send-keys ':e n.md' Enter
+want '&filetype' markdown "a Markdown file"
+tm send-keys i img
+want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the snippet is offered"
+tm send-keys Tab
+want 'getline(1)' '![alt text](path) ' "Tab expands it"
+want 'col(".") < 12' 1 "at its first field"
+tm send-keys Tab
+want 'col(".") > 12' 1 "Tab jumps to the next field"
+tm send-keys Escape
+want 'mode()' n "back in Normal mode"
 
 # lua_ls: inlay hints, code actions, breadcrumbs; the cheat sheet page has none
 want 'executable("lua-language-server")' 1 "lua_ls is on nvim's PATH"
