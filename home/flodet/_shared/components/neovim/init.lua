@@ -142,6 +142,26 @@ require('treesitter-context').setup({
   end,
 })
 
+-- Git: neogit (status, stage, commit, branches, log, rebase, stash; ? in its
+-- status lists the keys) with codediff.nvim as its diff view (d), also for
+-- file history and merge conflicts (s on a conflicted file). The commit
+-- message is a buffer here: write and close it to commit. Local only.
+-- codediff's diff library comes from Nix; its file watcher (a binary it would
+-- download) stays off: open views refresh by polling git every 500 ms.
+-- shortcut: polling instead of the watcher, until nixpkgs packages codediff-watcher
+vim.env.CODEDIFF_WATCHER_NO_AUTO_INSTALL = '1'
+local neogit = require('neogit')
+neogit.setup({ diff_viewer = 'codediff', integrations = { diffview = false } })
+require('which-key').add({ { '<leader>g', group = 'Git' } })
+map('n', '<leader>gg', neogit.open, { desc = 'Git status (neogit)' })
+for key, popup in pairs({ c = 'commit', l = 'log', b = 'branch' }) do
+  map('n', '<leader>g' .. key, function()
+    neogit.open({ popup })
+  end, { desc = 'Git ' .. popup })
+end
+map('n', '<leader>gd', '<cmd>CodeDiff<cr>', { desc = 'Git diff: the changes (work tree, index)' })
+map('n', '<leader>gh', '<cmd>CodeDiff history %<cr>', { desc = 'Git history of the file' })
+
 -- Built in: the undo tree (:Undotree) and :DiffTool left right (directories
 -- too, also `nvim -d dir1 dir2`)
 vim.cmd.packadd('nvim.undotree')

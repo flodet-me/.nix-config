@@ -81,6 +81,128 @@ want "$floats" 0 "no sticky header on the start sheet"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 sock=${sock%.s}
 
+# Git: neogit (status, stage, commit, popups), codediff.nvim (its diff view,
+# a file's history, a merge conflict); offline, nothing downloaded
+mkdir g
+git -C g init -q -b main
+# as the user's gitconfig (home/flodet/_shared/components/git), unsigned
+for kv in user.name=t user.email=t@t commit.gpgSign=false commit.verbose=true merge.conflictStyle=zdiff3; do
+  git -C g config "${kv%%=*}" "${kv#*=}"
+done
+printf 'one\ntwo\nthree\n' >g/a.txt
+git -C g add a.txt
+git -C g commit -qm init
+printf 'one\nTWO\nthree\n' >g/a.txt
+echo new >g/new.txt
+record='lua _G.notes = {}; local n = vim.notify; vim.notify = function(m, l, ...) table.insert(_G.notes, { m, l or 0 }); return n(m, l, ...) end'
+tm new-session -d -s git -c "$PWD/g" -x 120 -y 40 "$nvim" --listen "$sock.g" --cmd "$record" -u "$init" a.txt
+sock=$sock.g
+want 'getline(2)' TWO "the modified file is open"
+# whether the current buffer has the text $1 (neogit draws asynchronously)
+has() {
+  echo "luaeval(\"table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), [[|]]):find([[$1]], 1, true) ~= nil\")"
+}
+# the codediff view in the current tab: explorer, history, or none
+panel='luaeval("require([[codediff.ui.lifecycle]]).get_panel_name(vim.api.nvim_get_current_tabpage()) or [[none]]")'
+tm send-keys ' gg'
+want '&filetype' NeogitStatus "Space g g opens neogit's status"
+want "$(has new.txt)" true "it lists the untracked file"
+want "$(has 'modified   a.txt')" true "and the modified one"
+tm send-keys /new.txt Enter
+want 'getline(".")' new.txt "the cursor on the untracked file"
+tm send-keys s
+want 'trim(system("git diff --cached --name-only"))' new.txt "s stages it"
+tm send-keys c
+want 'bufname()' NeogitCommitPopup "c opens the commit popup"
+tm send-keys c
+want '&filetype' gitcommit "c there opens the message in a buffer"
+want 'mode()' i "in Insert mode"
+tm send-keys 'add new' Escape ':wq' Enter
+want 'trim(system("git log -1 --format=%s"))' 'add new' "writing and closing it commits"
+want 'trim(system("git status --porcelain"))' 'M a.txt' "the new file only"
+want '&filetype' NeogitStatus "back in the status"
+want "$(has 'add new')" true "which shows the commit"
+# neogit's diff (d d on a file) opens in codediff.nvim, not vim's diff mode
+tm send-keys '/modified   a.txt' Enter
+want 'getline(".")' 'modified   a.txt' "the cursor on the modified file"
+tm send-keys d
+want 'bufname()' NeogitDiffPopup "d opens the diff popup"
+tm send-keys d
+want "$panel" explorer "d there opens codediff with the changed files"
+# the tab's windows: the file list, the file at HEAD (codediff://), the file, codediff's marks
+tabwins='luaeval("vim.iter(vim.api.nvim_tabpage_list_wins(0)):map(function(w) local b = vim.api.nvim_win_get_buf(w); return (vim.bo[b].filetype == [[codediff-explorer]] and [[list]] or vim.fn.fnamemodify(vim.api.nvim_buf_get_name(b), [[:t]])) .. (vim.api.nvim_buf_get_name(b):find([[^codediff://]]) and [[@rev]] or [[]]) .. (#vim.api.nvim_buf_get_extmarks(b, vim.api.nvim_create_namespace([[codediff-highlight]]), 0, -1, {}) > 0 and [[+]] or [[]]) end):join([[ ]])")'
+want "$tabwins" 'list a.txt@rev+ a.txt+' "the file at HEAD and now, side by side, the change marked"
+tm send-keys q
+want "$panel" none "q closes it"
+want '&filetype' NeogitStatus "back in the status"
+tm send-keys q
+want 'expand("%:t")' a.txt "q closes neogit"
+for k in c:Commit l:Log b:Branch; do
+  tm send-keys " g${k%%:*}"
+  want 'bufname()' "Neogit${k#*:}Popup" "Space g ${k%%:*} opens neogit's ${k#*:} popup"
+  tm send-keys q
+  want 'expand("%:t")' a.txt "q closes it"
+done
+hs='maparg("<Space>hs", "n", 0, 1)->get("desc", "")'
+want "$hs" 'Stage the change' "gitsigns' Space h s in the file"
+tm send-keys ' gd'
+want "$panel" explorer "Space g d opens the changes in codediff"
+want "$tabwins" 'list a.txt@rev+ a.txt+' "the first file side by side" # before q: it loads asynchronously
+tm send-keys q
+want "$panel" none "q closes them"
+want "$hs" 'Stage the change' "gitsigns' Space h s is back"
+tm send-keys ' gh'
+want "$panel" history "Space g h opens the file's history"
+screen 'File History: a.txt' "with its commits"
+# a.txt's one commit (init) added it: one pane, the file at that commit
+want 'luaeval("vim.iter(vim.api.nvim_tabpage_list_wins(0)):any(function(w) local b = vim.api.nvim_win_get_buf(w); return vim.api.nvim_buf_get_name(b):find([[^codediff://]]) ~= nil and vim.api.nvim_buf_get_lines(b, 1, 2, false)[1] == [[two]] end)")' \
+  true "the file as its commit added it"
+tm send-keys q
+want "$panel" none "q closes it"
+want 'expand("%:t")' a.txt "back in the file"
+# a merge conflict: s in neogit opens codediff's 3-way view; take ours, :w the
+# result, q, and neogit stages the file
+git -C g commit -qam ours
+git -C g switch -qc other HEAD~1
+printf 'one\ndeux\nthree\n' >g/a.txt
+git -C g commit -qam theirs
+git -C g switch -q main
+! git -C g merge -q other >/dev/null 2>&1 || {
+  echo "FAIL: the merge has no conflict" >&2
+  exit 1
+}
+grep -q '^|||||||' g/a.txt || {
+  echo "FAIL: the conflict has no base section (zdiff3)" >&2
+  exit 1
+}
+tm send-keys ' gg'
+want '&filetype' NeogitStatus "neogit's status"
+want "$(has 'unmerged   a.txt')" true "lists the conflict"
+tm send-keys /unmerged Enter
+want 'getline(".")' 'unmerged   a.txt' "the cursor on it"
+tm send-keys s
+want 'luaeval("#(require([[codediff.ui.lifecycle]]).get_conflict_blocks(vim.api.nvim_get_current_tabpage()) or {})")' 1 \
+  "s opens codediff's conflict view with the conflict"
+want 'luaeval("vim.api.nvim_buf_get_name(0):find([[:2/a.txt]], 1, true) ~= nil")' true "the cursor in ours (:2)"
+result='get(getbufline(bufnr(getcwd() . "/a.txt"), 2), 0, "")'
+want "$result" two "the result starts from the base"
+tm send-keys 2G ' co'
+want "$result" TWO "Space c o takes ours"
+tm send-keys C-w j
+want 'expand("%:t")' a.txt "Ctrl-w j: the result"
+tm send-keys ':w' Enter
+want 'join(readfile("a.txt"), ",")' one,TWO,three "it is saved without conflict markers"
+tm send-keys q
+want '&filetype' NeogitStatus "q goes back to neogit"
+want 'trim(system("git diff --name-only --diff-filter=U"))' '' "which staged the resolved file"
+want "$(has 'unmerged')" false "the status has no conflict"
+want 'luaeval("vim.iter(_G.notes):filter(function(n) return n[2] >= vim.log.levels.WARN end):map(function(n) return n[1] end):join([[ / ]])")' \
+  '' "no warning or error messages"
+# the watcher's download fails in the read-only store (an error message, the view hangs)
+want 'luaeval("vim.env.CODEDIFF_WATCHER_NO_AUTO_INSTALL")' 1 "codediff's watcher download is off"
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+sock=${sock%.g}
+
 # editing in a git repository: completion, diagnostics, git hunks, search and replace
 mkdir repo
 printf 'alpha_beta gamma\n' >repo/words.txt
