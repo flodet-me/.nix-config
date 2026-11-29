@@ -110,9 +110,11 @@ rec {
   # file as `nix fmt` does (docs/neovim.md).
   fmt-pipe = pkgs.writeShellApplication {
     name = "fmt-pipe";
+    # sed: the filter treefmt.toml gives it
     runtimeInputs = [
       pkgs.diffutils
       pkgs.coreutils
+      pkgs.gnused
     ];
     text = builtins.readFile ./fmt-pipe/fmt-pipe.sh;
     derivationArgs = {

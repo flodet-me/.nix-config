@@ -23,6 +23,12 @@ touch -d @0 clean
 "$pipe" "${ws[@]}" -- clean
 [[ $(stat -c %Y clean) == 0 ]] || fail "clean: rewritten"
 
+# An empty file stays empty (no final newline added) and is not written
+: >empty
+touch -d @0 empty
+"$pipe" "${ws[@]}" -- empty
+[[ ! -s empty && $(stat -c %Y empty) == 0 ]] || fail "empty: got $(cat -A empty), mtime $(stat -c %Y empty)"
+
 # A failing filter fails and leaves the file
 printf 'x \n' >kept
 rc=0
