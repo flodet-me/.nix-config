@@ -96,9 +96,14 @@ tm send-keys Escape o alp
 want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the menu opens again"
 tm send-keys Enter
 want 'getline(3) . "|" . getline(4)' 'alp|' "Enter without a selected item is a new line"
-tm send-keys alp
+# Whether blink keeps line 3's context over Enter depends on timing (a person
+# typing fast or slowly sees it too): kept, it reuses the words read with line
+# 3's alp as the word being typed, left out; a new context reads alp as a word,
+# an exact match listed first. alph matches alpha_beta either way.
+tm send-keys alph
 want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the menu opens"
-sleep 0.5 # a Ctrl-n right after the menu opened sometimes lost its selection (the list still updating)
+want 'luaeval("vim.iter(require([[blink.cmp.completion.list]]).items):map(function(i) return i.label end):join([[,]])")' \
+  alpha_beta "it lists alpha_beta alone"
 tm send-keys C-n
 want 'getline(4)' alpha_beta "Ctrl-n picks the item"
 want 'luaeval("require([[blink.cmp]]).get_selected_item() ~= nil")' true "and it stays selected"
