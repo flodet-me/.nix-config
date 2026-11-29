@@ -59,7 +59,14 @@
       programs.ssh.extraConfig = "Include ${pkgs.writeText "jail-test-ssh.conf" "Host jailtest\n  Port 2345\n"}";
       programs.gnupg.agent.enable = true; # its socket is the control for "no gpg-agent"
       environment.systemPackages = [
-        (pkgs.callPackage ./. { }) # as on the workstations
+        # as on the workstations, with a FreeRDP that records its arguments and
+        # prints what answers on the port it was given (jail rdp)
+        (pkgs.callPackage ./. {
+          freerdp = pkgs.writeShellScriptBin "xfreerdp" ''
+            printf '%s\n' "$@" > /tmp/xfreerdp.args
+            exec ${pkgs.socat}/bin/socat -u "TCP:''${1#/v:}" -
+          '';
+        })
         pkgs.git
         pkgs.tmux
         pkgs.direnv
@@ -913,8 +920,8 @@
         assert row(out, f5)[1] == "?", out
         assert row(out, g)[1] == "/home/alice/goner (gone)", out
 
-    with subtest("list, status, stop, reset, push, help and config are commands, a folder of that name is ./NAME"):
-        for w in ["list", "status", "stop", "reset", "push", "help", "config"]:
+    with subtest("list, status, stop, reset, push, rdp, help and config are commands, a folder of that name is ./NAME"):
+        for w in ["list", "status", "stop", "reset", "push", "rdp", "help", "config"]:
             alice(f"mkdir -p ~/{w} && git init -q ~/{w}")
             jail(f'test "$PWD" = /home/alice/{w}', repo=f"./{w}")
         assert "Overview" in alice("cd ~ && jail help") and "NAME" in alice("cd ~ && jail list")
@@ -922,7 +929,8 @@
     with subtest("jail help groups the commands"):
         out = alice("jail help")
         for s in ["Work in a jail", "Overview", "Manage", "jail push [DIR]", "jail list", "jail status [DIR]",
-                  "jail stop [DIR|NAME]", "jail reset [DIR|NAME]", "jail config [--file FILE] [DIR]"]:
+                  "jail stop [DIR|NAME]", "jail reset [DIR|NAME]", "jail config [--file FILE] [DIR]",
+                  "jail rdp [DIR|NAME] [VM] [--clipboard] [-- FREERDP-ARGS...]"]:
             assert s in out, (s, out)
         assert alice("jail --help") == out
 
@@ -1033,7 +1041,7 @@
         assert "no shared jail runs" in alice("jail stop --all")
 
     with subtest("the host commands refuse inside a jail"):
-        for cmd in ["jail list", "jail status", "jail stop", "jail reset --home", "jail push", "jail-push ~/repo"]:
+        for cmd in ["jail list", "jail status", "jail stop", "jail reset --home", "jail push", "jail rdp", "jail-push ~/repo"]:
             jail(f"rc=0; {cmd} > ~/repo/inside.out 2>&1 || rc=$?; test $rc != 0")
             assert "on the host only" in alice("cat ~/repo/inside.out"), cmd
         alice("jail list >/dev/null && jail status ~/repo >/dev/null")  # the control
@@ -1283,6 +1291,109 @@
         machine.wait_until_succeeds("su - alice -c 'socat -u TCP:127.0.0.1:33891 -' | grep -q rdp", timeout=30)
         machine.succeed("pkill -u alice -f 'TCP-LISTEN:33891'")
         machine.wait_until_succeeds("! pgrep -u alice '^(xdg-dbus-proxy|passt|pasta)'", timeout=30)
+
+    with subtest("jail rdp: FreeRDP to the jail's VM through its forward, nothing shared unless asked"):
+        n = jname("repow")
+        c = f"/home/alice/.cache/jails/{n}/winvm"
+        vms = f"{c}/state/vms"
+        args = "/tmp/xfreerdp.args"
+        base = ["/v:127.0.0.1:33891", "/u:dev", "/p:dev", "/cert:ignore", "/dynamic-resolution"]
+
+        def standin(word):
+            # the VM's RDP port inside (winvm's 127.0.0.1:33891, slot 1)
+            return f"socat TCP-LISTEN:33891,bind=127.0.0.1,fork SYSTEM:'echo {word}'"
+
+        def rdp(a, ok=True):
+            # jail rdp A with its messages, and the fake FreeRDP's arguments (None: it did not run)
+            out = alice(f"rm -f {args}; rc=0; timeout 60 jail rdp {a} </dev/null 2>&1 || rc=$?; echo rc=$rc; "
+                        + ("test $rc = 0" if ok else "test $rc != 0 && test $rc != 124"))
+            rc, got = machine.execute(f"cat {args}")
+            return out, (got.splitlines() if rc == 0 else None)
+
+        def no_pasta():
+            machine.wait_until_succeeds("! pgrep -u alice '^(xdg-dbus-proxy|passt|pasta)'", timeout=30)
+
+        # the jail's winvm config names other credentials and ports: never read
+        alice(f"mkdir -p {vms}/t1 && echo 1 > {vms}/t1/slot"
+              f" && printf 'WIN_USER=evil\\nWIN_PASSWORD=evil\\nRDP_PORT=40000\\n' > {c}/config.local.env")
+        # an approved ro line, whose folder goes below: not jail rdp's business
+        alice("mkdir ~/rdpro && printf 'winvm\\nport 33891\\nro ~/rdpro\\n' > ~/repow/.jail")
+        start("true", answer="yes", repo=w)
+        out, got = rdp(n, ok=False)
+        assert "nothing listens on 127.0.0.1:33891" in out and got is None, out
+
+        # the shared jail: its pasta in the unit's cgroup
+        terminal("termw", repo="/home/alice/repow")
+        sockw = f"/run/user/1000/jails/{n}/tmux.sock"
+        machine.wait_until_succeeds(f"su - alice -c 'tmux -S {sockw} list-clients' | grep -q .", timeout=60)
+        alice(f"tmux -S {sockw} send-keys -t main {shlex.quote(standin('rdp-shared') + ' &')} Enter")
+        machine.wait_until_succeeds("su - alice -c 'socat -u TCP:127.0.0.1:33891 -' | grep -q rdp-shared", timeout=30)
+        out, got = rdp(n)
+        assert got == base + ["-clipboard"] and "rdp-shared" in out, (out, got)
+        alice(f"systemctl --user stop jail-{n} termw")
+        no_pasta()
+
+        # a one-off: its pasta in the scope's cgroup; by DIR and by NAME
+        alice(f"(jail {w} -- sh -c {shlex.quote(standin('rdp-oneoff'))} </dev/null & wait) >/dev/null 2>&1 &")
+        machine.wait_until_succeeds("su - alice -c 'socat -u TCP:127.0.0.1:33891 -' | grep -q rdp-oneoff", timeout=30)
+        alice("rmdir ~/rdpro")
+        out, got = rdp("~/repow t1 --clipboard -- /size:800x600")
+        assert got == base + ["+clipboard", "/size:800x600"] and "rdp-oneoff" in out, (out, got)
+        alice("mkdir ~/rdpro")
+        out, got = rdp(f"{n} t1")
+        assert got == base + ["-clipboard"] and "rdp-oneoff" in out, (out, got)
+        alice("cd ~/repow && rm -f /tmp/xfreerdp.args && jail rdp . t1 && grep -qx /v:127.0.0.1:33891 /tmp/xfreerdp.args")
+
+        # a slot whose port is not approved; default has slot 0 without a slot file, as in winvm
+        alice(f"mkdir {vms}/t2 {vms}/default && echo 5 > {vms}/t2/slot")
+        for vm, p in [("t2", 33895), ("default", 33890)]:
+            out, got = rdp(f"{n} {vm}", ok=False)
+            assert f'add the line "port {p}" to /home/alice/repow/.jail' in out and "restart the jail" in out and got is None, (vm, out)
+
+        # names, slots and links the jail chose
+        alice(f"mkdir {vms}/t3 {vms}/t4 {vms}/t5 {vms}/t7 && echo 08 > {vms}/t3/slot && echo 1x > {vms}/t4/slot"
+              f" && echo 1 > ~/slot1 && ln -s /home/alice/slot1 {vms}/t5/slot && ln -s t1 {vms}/t6")
+        for vm, why in [("t3", "is not a number from 0 to 99"), ("t4", "is not a number from 0 to 99"),
+                        ("t5", "not a regular file"), ("t6", "not a plain folder"), ("t7", "no slot file"),
+                        ("T1", "VM names"), ("../vms/t1", "VM names"), ("$'a\\nb'", "a^Jb")]:
+            out, got = rdp(f"{n} {vm}", ok=False)
+            assert why in out and got is None, (vm, out)
+        # a link on the way to the VMs
+        alice(f"mv {c}/state {c}/state.real && ln -s state.real {c}/state")
+        out, got = rdp(f"{n} t1", ok=False)
+        assert "not a plain folder" in out and got is None, out
+        alice(f"rm {c}/state && mv {c}/state.real {c}/state")
+        assert rdp(f"{n} t1")[1] == base + ["-clipboard"]
+
+        # without VM: the list of the valid ones, or none
+        out, got = rdp(n, ok=False)
+        words = out.split()
+        assert got is None and {"t1", "t2", "default"} <= set(words) and not {"t3", "t4", "t5", "t6", "t7"} & set(words), out
+        out, got = rdp("~/repo", ok=False)
+        assert "has no VMs" in out and got is None, out
+        alice(f"mkdir -p /home/alice/.cache/jails/{jname('repo')}/winvm/state/vms")
+        out, got = rdp("~/repo", ok=False)
+        assert "has no VMs" in out and got is None, out
+
+        # completion: jails, then the names of the jail's VMs (no links)
+        assert "rdp" in complete(["jail", "rd"]) and n in complete(["jail", "rdp", ""])
+        assert "--clipboard" in complete(["jail", "rdp", "--"])
+        assert set(complete(["jail", "rdp", n, ""])) == {"t1", "t2", "t3", "t4", "t5", "t7", "default"}
+        assert set(complete(["jail", "rdp", "/home/alice/repow", "t"])) == {"t1", "t2", "t3", "t4", "t5", "t7"}
+        assert complete(["jail", "rdp", n, "t1", ""]) == []
+
+        # a listener on the host that is not the jail's pasta, while a one-off of it runs without the port
+        alice("pkill -u alice -f 'TCP-LISTEN:33891'")
+        no_pasta()
+        alice("(socat TCP-LISTEN:33891,bind=127.0.0.1,fork SYSTEM:'echo host' </dev/null & wait) >/dev/null 2>&1 &")
+        machine.wait_until_succeeds("su - alice -c 'socat -u TCP:127.0.0.1:33891 -' | grep -q host", timeout=30)
+        alice(f"(jail {w} -- sleep 301 </dev/null & wait) >/dev/null 2>&1 &")
+        machine.wait_until_succeeds("pgrep -u alice -f '^sleep 301$'", timeout=30)
+        out, got = rdp(f"{n} t1", ok=False)
+        assert f"127.0.0.1:33891 is not the forward of jail {n}" in out and got is None, out
+        alice("pkill -u alice -f 'TCP-LISTEN:33891'; pkill -u alice -f '^sleep 301$'")
+        no_pasta()
+        alice(f"rm -rf {vms} {c}/config.local.env ~/slot1")
 
     with subtest("winvm: the host's WINVM_HOME as winvm finds it: $WINVM_HOME, the config file, the default"):
         alice("mkdir -p ~/winvm-env/state/images/envmark ~/.local/share/winvm/state/images/defmark")

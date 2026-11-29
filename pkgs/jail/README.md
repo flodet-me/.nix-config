@@ -237,12 +237,23 @@ winvm -n app start --headless --wait && winvm -n app ssh hostname
 - Its SSH and RDP ports are on the jail's `127.0.0.1` (base + the VM's slot,
   fixed when the VM is made: `winvm list`; RDP 33890 for `default`, 33891
   for the first named VM). For RDP from the host, forward it: `port 33891`
-  in `.jail`, then on the host `nix shell nixpkgs#freerdp -c xfreerdp
-  /v:127.0.0.1:33891 /u:dev /p:dev /cert:ignore` (what `winvm rdp` runs).
+  in `.jail`, then on the host `jail rdp [DIR|NAME] [VM]` (below).
   A host VM in the same slot holds that port and the shared jail does not
   start: set
   `RDP_PORT` in the jail's `~/.cache/winvm/config.local.env` (and the port
-  line) to another base. The host's `config.local.env` is not in the jail.
+  line) to another base, and run FreeRDP by hand (`jail rdp` takes winvm's
+  base 33890). The host's `config.local.env` is not in the jail.
+- `jail rdp [DIR|NAME] [VM] [--clipboard] [-- FREERDP-ARGS...]` (host only)
+  starts FreeRDP (`xfreerdp`, as `winvm rdp` does) on `127.0.0.1:` 33890 +
+  the VM's slot, as winvm's user `dev`. Without VM: the jail's only VM, else
+  it lists them. It refuses a port that is not a `port` line of the approved
+  `.jail` (it says which line to add) or that is not that jail's forward (a
+  host VM there, the jail not running). One argument is DIR or NAME: in the
+  repository, `jail rdp . VM`.
+- Only screen, keyboard and mouse: the VM is the jail's, so no host folder
+  and no clipboard (FreeRDP 3 shares it by default; `jail rdp` turns it
+  off). `--clipboard` shares it: the VM then reads what you copy on the host.
+  What you add after `--` is yours (`/size:1600x900`, also `/drive:...`).
 - No sound (no PipeWire in the jail) and no `winvm rdp`/`view` window inside
   (no display).
 - The VMs go with `jail reset --all`; `--home` keeps them.

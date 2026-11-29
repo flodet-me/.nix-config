@@ -398,6 +398,32 @@ the jail decides only where its data is.
   the host's `127.0.0.1`. A host VM in the same slot holds that port on the
   host: the shared jail does not start, a one-off skips the forward.
   `RDP_PORT`/`SSH_PORT` in the jail's `config.local.env` move the base.
+- **`jail rdp [DIR|NAME] [VM] [--clipboard] [-- ARGS]`** (host only,
+  refused with `$JAIL` set; NAME as for `stop`): the jail's winvm folder
+  (`~/.cache/jails/<name>/winvm/state/vms`) is the jail's, so it is data.
+  Each folder on the way is opened as an fd whose `/proc/self/fd` path must
+  be the one asked for (no link), the slot is read through it with
+  `read_data` (no link, regular file, 64 KiB), names must match winvm's
+  `^[a-z0-9][a-z0-9-]{0,30}$`, slots `0`-`99` (`default` without a file:
+  0, as winvm); nothing there is sourced. Without VM: the one valid VM,
+  else the list (exit 1). Port: `RDP_PORT` + slot, `RDP_PORT`, user and
+  password taken from `pkgs/winvm/config.env` at build time (never the
+  jail's `config.local.env`). The port must be (1) a `port` line of
+  `jail.approved` (`parse`, with `bind_path` stubbed: its ro/rw lines are
+  not checked here), else the message names the line to add and the file;
+  and (2) listened on only by that jail's pasta: `ss -Htlne --cgroup`, each
+  listener on the port your uid's, made in `…/user@UID.service/…/jail-NAME.service`
+  or `jail-NAME-<digits>.scope`, and one on `127.0.0.1`. pasta is not
+  dumpable, so `ss -p` cannot name it; the socket's cgroup is where it was
+  made, and in those cgroups only pasta is in the host's network. Then
+  `exec xfreerdp /v:127.0.0.1:PORT /u:dev /p:dev /cert:ignore
+  /dynamic-resolution -clipboard ARGS` (`+clipboard` with `--clipboard`):
+  FreeRDP 3 turns the clipboard on by default; drives, home drive,
+  printers, smartcards, serial and parallel ports, microphone, sound, USB,
+  ssh-agent and WebAuthn are off unless asked (3.33.1's `settings.c`,
+  `cmdline.c`). xfreerdp, not sdl-freerdp: the client `winvm rdp` runs,
+  the most complete one, through Xwayland on GNOME. A check passes and
+  the port changes owner before FreeRDP connects: not covered.
 
 ## jail push
 
@@ -625,7 +651,19 @@ start --headless` runs the VM without audio, its SSH and RDP forwards on
 the jail's `127.0.0.1`, and `stop --force` ends it; `destroy` removes it;
 the host home is unchanged (`find -printf` of names, sizes, times, modes
 before and after); a stand-in RDP listener on the jail's `127.0.0.1:33891`
-is reached from the host through `port 33891`; the host home comes from
+is reached from the host through `port 33891`; `jail rdp` (a FreeRDP that
+records its arguments and prints what answers on its `/v:`) reaches the
+stand-in in the shared jail and in a one-off, by NAME, DIR and `.`, with
+`/u:dev /p:dev` although the jail's `config.local.env` names others, with
+`-clipboard` and no `/drive` (`+clipboard` with `--clipboard`, ARGS last),
+with an approved `ro` path gone; it refuses, without starting FreeRDP: no
+listener; a slot not approved (`default` without a slot file: 33890) naming
+the line and the `.jail`; a host listener on the port while a one-off of
+the jail runs without it; slots `08` and `1x`, a linked slot file, a
+linked VM folder, a VM without a slot, a bad name, an escaped one, a link
+at `state`; without VM it lists the valid ones and none of the others, and
+a jail without VMs says so; the completion offers `rdp`, jails, then the
+VM folders (no links); the host home comes from
 `WINVM_HOME`, else the config file, else `~/.local/share/winvm`; a host
 home without images binds nothing (the jail's `state/images` is empty and
 writable) and `winvm build` still stops (`not in a jail`); one in the
