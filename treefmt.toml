@@ -1,6 +1,9 @@
 # `nix fmt` formats every tracked text file (AGENTS.md); the flake check
 # `formatting` runs `treefmt --ci` on the source. A file no formatter matches
 # fails: give a new file type a formatter, or a reason in `excludes`.
+# Only this file counts: every formatter runs with flags that ignore config
+# files above the tree and in HOME / XDG_CONFIG_HOME (checks.formatting runs it
+# among such files: scripts/fmt/foreign-configs.sh).
 tree-root-file = "treefmt.toml"
 on-unmatched = "fatal"
 
@@ -18,26 +21,35 @@ command = "nixfmt"
 includes = ["*.nix"]
 
 # Code blocks stay as written (the factory skill's Markdown templates are in them).
+# --no-config: prettier searches every parent directory and HOME.
 [formatter.prettier]
 command = "prettier"
-options = ["--write", "--embedded-language-formatting=off"]
+options = ["--write", "--no-config", "--embedded-language-formatting=off"]
 includes = ["*.md", "*.json", "*.yaml", "*.yml"]
 
+# --no-auto-config: no .taplo.toml / taplo.toml from the working directory.
 [formatter.taplo]
 command = "taplo"
-options = ["format"]
+options = ["format", "--no-auto-config"]
 includes = ["*.toml"]
 
-# Flags, not .editorconfig: it sets no indent, which shfmt reads as tabs.
+# Flags, not .editorconfig: it sets no indent, which shfmt reads as tabs (with
+# any formatting flag shfmt reads no .editorconfig).
 [formatter.shfmt]
 command = "shfmt"
 options = ["--write", "--indent", "2", "--case-indent"]
 includes = ["*.sh", "*.bash", "{,**/}.envrc", "pkgs/winvm/winvm"]
 
 # bash everywhere: .envrc and most scripts have no shebang (their builds add it).
+# --norc: no .shellcheckrc above the file or in HOME.
 [formatter.shellcheck]
 command = "shellcheck"
-options = ["--shell=bash", "--external-sources", "--source-path=SCRIPTDIR"]
+options = [
+  "--norc",
+  "--shell=bash",
+  "--external-sources",
+  "--source-path=SCRIPTDIR",
+]
 includes = ["*.sh", "*.bash", "{,**/}.envrc", "pkgs/winvm/winvm"]
 excludes = [
   # fragments: the build prepends common.sh, fills in @placeholders@ and
@@ -53,11 +65,13 @@ excludes = [
 ]
 priority = 1
 
-# Flags, not .editorconfig: the style of init.lua.
+# Flags: the style of init.lua. The empty config file stops stylua's search
+# for a stylua.toml (and .editorconfig).
 [formatter.stylua]
 command = "stylua"
 options = [
-  "--no-editorconfig",
+  "--config-path",
+  "/dev/null",
   "--indent-type",
   "Spaces",
   "--indent-width",
@@ -69,9 +83,10 @@ options = [
 ]
 includes = ["*.lua"]
 
+# --isolated: ruff falls back to XDG_CONFIG_HOME/ruff/ruff.toml.
 [formatter.ruff]
 command = "ruff"
-options = ["format", "--no-cache"]
+options = ["format", "--isolated", "--no-cache"]
 includes = ["*.py"]
 
 # Files without a language formatter: LF, no trailing whitespace, a final
