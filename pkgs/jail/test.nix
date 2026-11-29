@@ -67,6 +67,16 @@
             exec ${pkgs.socat}/bin/socat -u "TCP:''${1#/v:}" -
           '';
         })
+        # a stand-in RDP listener on 33891, in the cgroup $1 below the caller's if given (jail rdp)
+        (pkgs.writeShellScriptBin "rdp-listen" ''
+          set -e
+          if [ -n "''${1:-}" ]; then
+            d=/sys/fs/cgroup$(${pkgs.coreutils}/bin/cut -d: -f3 /proc/self/cgroup)/$1
+            ${pkgs.coreutils}/bin/mkdir "$d"
+            echo $$ > "$d/cgroup.procs"
+          fi
+          exec ${pkgs.socat}/bin/socat TCP-LISTEN:33891,bind=127.0.0.1,fork SYSTEM:'echo host'
+        '')
         pkgs.git
         pkgs.tmux
         pkgs.direnv
@@ -1391,7 +1401,16 @@
         machine.wait_until_succeeds("pgrep -u alice -f '^sleep 301$'", timeout=30)
         out, got = rdp(f"{n} t1", ok=False)
         assert f"127.0.0.1:33891 is not the forward of jail {n}" in out and got is None, out
-        alice("pkill -u alice -f '[T]CP-LISTEN:33891'; pkill -u alice -f '^slee[p] 301$'")
+        alice("pkill -u alice -f '[T]CP-LISTEN:33891'")
+        # ... nor under your user manager: a host program (a winvm VM started from a
+        # terminal), another jail's unit, the jail's unit name nested in another unit
+        for unit, sub in [("rdp-host", ""), ("jail-other-0000aaaa", ""), ("rdp-deleg", f"jail-{n}.service")]:
+            alice(f"systemd-run --user --quiet -p Delegate=yes --unit={unit} /run/current-system/sw/bin/rdp-listen {sub}")
+            machine.wait_until_succeeds("su - alice -c 'socat -u TCP:127.0.0.1:33891 -' | grep -q host", timeout=30)
+            out, got = rdp(f"{n} t1", ok=False)
+            assert f"127.0.0.1:33891 is not the forward of jail {n}" in out and got is None, (unit, out)
+            alice(f"systemctl --user stop {unit}")
+        alice("pkill -u alice -f '^slee[p] 301$'")
         no_pasta()
         alice(f"rm -rf {vms} {c}/config.local.env ~/slot1")
 

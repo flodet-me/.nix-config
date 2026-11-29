@@ -412,10 +412,12 @@ the jail decides only where its data is.
   `jail.approved` (`parse`, with `bind_path` stubbed: its ro/rw lines are
   not checked here), else the message names the line to add and the file;
   and (2) listened on only by that jail's pasta: `ss -Htlne --cgroup`, each
-  listener on the port your uid's, made in `…/user@UID.service/…/jail-NAME.service`
-  or `jail-NAME-<digits>.scope`, and one on `127.0.0.1`. pasta is not
+  listener on the port your uid's, made in exactly
+  `/user.slice/user-UID.slice/user@UID.service/app.slice/jail-NAME.service`
+  or `…/app.slice/jail-NAME-<digits>.scope`, and one on `127.0.0.1`. pasta is not
   dumpable, so `ss -p` cannot name it; the socket's cgroup is where it was
-  made, and in those cgroups only pasta is in the host's network. Then
+  made, and in those cgroups only pasta listens in the host's network (a
+  host program of yours could still move itself there: your own trust level). Then
   `exec xfreerdp /v:127.0.0.1:PORT /u:dev /p:dev /cert:ignore
   /dynamic-resolution -clipboard ARGS` (`+clipboard` with `--clipboard`):
   FreeRDP 3 turns the clipboard on by default; drives, home drive,

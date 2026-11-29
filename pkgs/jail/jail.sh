@@ -441,7 +441,7 @@ if [ "$cmd" = rdp ]; then
   fi
   # 2. host 127.0.0.1:PORT is that jail's forward: every listener on the
   # port is a socket of yours made in the jail's unit or one of its one-off
-  # scopes, where only its pasta is in the host's network. (pasta is not
+  # scopes, where only its pasta listens in the host's network. (pasta is not
   # dumpable, so ss -p cannot name it; a socket's cgroup is where it was made.)
   ls=$(ss -Htlne --cgroup "sport = :$port") || die "cannot check port $port (ss)"
   [ -n "$ls" ] || die "nothing listens on 127.0.0.1:$port: start jail $name and the VM in it (winvm -n $vm start)"
@@ -451,9 +451,11 @@ if [ "$cmd" = rdp ]; then
     for w in "${f[@]}"; do
       case $w in uid:*) su=${w#uid:} ;; cgroup:*) [ -n "$cg" ] || cg=${w#cgroup:} ;; esac
     done
-    unit=${cg##*/}
+    # where systemd-run --user puts the jail's unit and scopes, nothing below another unit
+    app=/user.slice/user-$uid.slice/user@$uid.service/app.slice/
+    unit=${cg#"$app"}
     sfx=${unit#"jail-$name-"}
-    if [ "$su" = "$uid" ] && [[ $cg == */user@"$uid".service/* ]] &&
+    if [ "$su" = "$uid" ] && [ "$unit" != "$cg" ] &&
       { [ "$unit" = "jail-$name.service" ] || { [ "$sfx" != "$unit" ] && [[ $sfx =~ ^[0-9]+\.scope$ ]]; }; }; then
       [ "${f[3]:-}" != "127.0.0.1:$port" ] || ours=1
     else
