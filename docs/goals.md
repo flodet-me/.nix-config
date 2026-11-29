@@ -102,5 +102,5 @@ transfer serves as the offline test remote.
 | Item | What                                                                    | Status | Commit  |
 | ---- | ----------------------------------------------------------------------- | ------ | ------- |
 | K1   | LFS wherever git runs on workstations: system git config, jail; VM test | done   | 42ac0c2 |
-| K2   | `jail push` carries LFS objects (ADR); VM test                          | open   |         |
+| K2   | `jail push` carries LFS objects (ADR); VM test                          | done   | e01042d |
 | K3   | docs: LFS on these machines, Nix flakes (`self.lfs`), treefmt excludes  | open   |         |
