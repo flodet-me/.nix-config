@@ -57,6 +57,7 @@ Keys run in Normal mode; Esc always gets you there.
   Space x x    all errors in a list (Enter jumps there)
   Space c f    format the file
   Space c h    hints in the code on / off
+  Space c l    run the lens above the line (Run, Debug)
   Tab          take the completion (Enter: a new line)
 
 # Git
@@ -76,6 +77,27 @@ Keys run in Normal mode; Esc always gets you there.
   Shift-F5     stop
   Space d v    show / hide the panel (S W B T E R: tabs)
   Space d      all of these, if the F-keys don't work
+
+# Tests (Rust: needs rust-analyzer)
+  Space t r    run the test under the cursor
+  Space t f    run the tests of the file
+  Space t a    run all tests
+  Space t d    debug the test (stops at F9's breakpoints)
+  Space t s    all tests and their results
+  Space t o    the output of the test
+  Space t p    the output of every run
+  Space t q    stop the tests
+
+# Rust (needs rust-analyzer in the dev shell)
+  Space r r    run: the program, an example
+  Space r d    debug: the program, a test
+  Space r m    expand the macro
+  Space r e    explain the error
+  Space r x    the error as cargo prints it
+  Space r c    open Cargo.toml
+  Space r p    the parent module
+  Space r u    in Cargo.toml: update the crate
+  Space r U    in Cargo.toml: newest version
 
 # Windows
   :vsplit      a second window side by side
