@@ -485,7 +485,9 @@ the jail decides only where its data is.
   pre-push, so objects go up before any ref moves. To a local path that runs
   sandboxed (the remote read-write, the mirror read-only), as
   `git-receive-pack`. An object missing in the jail fails the push, naming
-  path and oid, unless the remote has it. A `.lfsconfig` the jail committed
+  path and oid, unless an LFS server already has it (a local path: always).
+  Without LFS pointers in the pushed commits git-lfs does not run (no extra
+  SSH connection). A `.lfsconfig` the jail committed
   is ignored (git-lfs reads it from HEAD in a bare repository; the mirror's
   HEAD names no branch): endpoints and `lfs.allowincompletepush` come only
   from your git config and the mirror's. `--no-verify` skips the hook and
@@ -495,7 +497,7 @@ the jail decides only where its data is.
 
 - State per jail: `~/.local/share/jails/<name>/` holds `home/`,
   `claude-plugin-data/`, `jail.approved`, `jail.source` (where it came
-  from), `shared.sha256` (what the shared jail started with), `mirror.git/` (push URL),
+  from), `shared.sha256` (what the shared jail started with), `mirror.git/` (push URL, pushed LFS objects),
   `resolv.conf`, `var-tmp/` (with `containers`) and `repo` (the repository's path, written by every start;
   jails last started before that have none and show `?` in `jail list`); the
   cache is `~/.cache/jails/<name>/`. The jail never sees this folder, so
@@ -576,14 +578,16 @@ stopped shared jail; `nix build` through the daemon; `/dev/kvm` inside iff
 outside; a link planted at a mount point does not stop the next start;
 `jail push` pushes over ssh without running planted hooks, `core.fsmonitor`,
 `core.sshCommand` (the global one runs) or `uploadpack.packObjectsHook`,
-uses the URL `jail` recorded at its first start, asks on a terminal for an
+starts no git-lfs over ssh for a push without LFS objects, uses the URL
+`jail` recorded at its first start, asks on a terminal for an
 unrecorded one and refuses without a terminal, keeps its stored URL (checked through the alias `jail-push`), refuses
 `ext::` (allowed in the test's git config), `fd::`, `file://`, option-like and
 non-repository URLs and URLs with control characters, a missing `DIR`, a
 symlinked `.git`, a `.git/config` or `HEAD` that is a link to another
 repository's or a FIFO, and an `include.path` to another repository's config, and runs a local remote's hooks
 sandboxed; `jail push` to a local bare remote carries the LFS objects of the
-pushed commits (a fresh clone has the content), ignores a committed
+pushed commits (a fresh clone has the content, the remote a copy, not a
+hard link into the mirror), ignores a committed
 `.lfsconfig` that names another endpoint and allows incomplete pushes, and
 refuses, moving no ref and uploading nothing, an object the jail replaced by a
 link to a host file, one in a directory replaced by a link to a host

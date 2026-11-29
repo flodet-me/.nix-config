@@ -46,15 +46,20 @@ Option 3. `jail-push` runs `git -c core.hooksPath=<store path> push`; the only
 hook there, `pre-push` (`jail-push-lfs`), is a store file, not one the jail
 wrote. Git hands it the exact ref updates; it
 
-1. lists what git-lfs would upload (`git lfs pre-push --dry-run`, lock checks
-   off: no server asked), and stops if nothing (no LFS connection for a repo
-   without LFS);
+1. lists the LFS pointers in the pushed commits with plain git (blobs under
+   1024 bytes reachable from the new shas, not from the remote shas the mirror
+   has: git-lfs's own range), and stops if there are none, so a push without
+   LFS makes no extra connection (`git lfs pre-push --dry-run` was tried
+   first: over SSH it runs `git-upload-pack` and `git-lfs-transfer` even for a
+   repository without LFS, each a possible key touch);
 2. copies each object not yet in the mirror from the jail: the directory
    opened once and checked to be that path (no link on the way, as
    `open_gitdir`), the object a regular file in it read without following a
    link or waiting on a FIFO, its sha256 equal to the oid, else the push stops;
    an object absent in the jail is skipped (pruned or never fetched), and
-   git-lfs then fails on it unless the remote has it, naming path and oid;
+   git-lfs then fails on it, naming path and oid, unless the remote has it
+   (for an LFS server, which git-lfs asks; a local path's `file://` transfer
+   does not ask: there it fails, checked in a scratch run);
 3. runs `git lfs pre-push`: on the host with your git config and SSH for
    `ssh://`, `https://` and scp-like URLs; for a local path in
    `jail-git-sandbox` (bwrap, the remote bound read-write, the mirror
@@ -65,17 +70,28 @@ A failing hook stops the push before any ref moves (objects before refs, as
 git-lfs does). `jail-push` points the mirror's HEAD at `refs/jail-push/none`
 on every push, so no branch's `.lfsconfig` (or attributes) applies; git-lfs
 reads only the mirror's config, written by the host and git-lfs, and yours.
+Overriding the keys instead (`-c lfs.url=…`) would need every key git-lfs
+honours from `.lfsconfig` (`lfs.url`, `lfs.pushurl`, `remote.<name>.lfsurl`,
+`lfs.allowincompletepush`, …) and the endpoint git-lfs derives, kept in step
+with git-lfs; refusing a `.lfsconfig` would refuse ordinary repositories. With
+no HEAD there is no `.lfsconfig` to read, whatever its keys.
+
+The pointer's `size` is not compared: the sha256 fixes the content, and a
+pointer whose size is wrong is the jail's own inconsistent data.
 
 ## Consequences
 
 - The mirror keeps a copy of every pushed LFS object (`mirror.git/lfs`),
   checked once; `jail reset --all` removes it with the mirror.
 - The copy is streamed and hashed, not capped: a jail can make a push copy a
-  large file it wrote (its own disk use, doubled), not more.
+  large file it wrote (its own disk use, doubled), and a FIFO swapped in
+  between the regular-file test and the read can stream until the disk is
+  full or the push is stopped.
 - A local remote the jail can write gets objects only inside it; links or
   `lfs.storage` there reach nothing outside the sandbox.
 - `jail push … --no-verify` skips the hook, so also the LFS objects.
-- Tested in the jail VM test for a local remote only; SSH and HTTPS remotes
-  use git-lfs's normal pre-push on the host, not tested here.
+- Tested in the jail VM test for a local remote only, plus that a push over
+  SSH without LFS objects starts no git-lfs; the LFS upload over SSH and HTTPS
+  is git-lfs's normal pre-push on the host, not tested here.
 
 Decided by: agent
