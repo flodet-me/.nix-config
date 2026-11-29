@@ -87,7 +87,7 @@ Keys run in Normal mode; Esc always gets you there.
   Space d v    show / hide the panel (S W B T E R: tabs)
   Space d      all of these, if the F-keys don't work
 
-# Tests (Rust: needs rust-analyzer)
+# Tests (Rust: rust-analyzer; C#: a solution, Space n t)
   Space t r    run the test under the cursor
   Space t f    run the tests of the file
   Space t a    run all tests
@@ -108,6 +108,13 @@ Keys run in Normal mode; Esc always gets you there.
   Space r p    the parent module
   Space r u    in Cargo.toml: update the crate
   Space r U    in Cargo.toml: newest version
+
+# C# (needs dotnet in the dev shell)
+  Space n t    the test runner: r run, R all, d debug
+  Space n r    run a project
+  Space n a    add a NuGet package
+  Space n s    the user secrets
+  Space n n    every :Dotnet command
 
 # Build and terminal
   Space m b    build; the errors in a list (Enter jumps)

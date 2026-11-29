@@ -280,6 +280,8 @@ want '&buftype' '' "back in the file"
 # grug-far: search and replace in the project
 tm send-keys ' sr'
 want '&filetype' grug-far "Space s r opens grug-far"
+# it enters Insert mode after setting its filetype: an Esc before that is lost
+want 'mode()' i "in its search field"
 tm send-keys Escape ':close' Enter
 want '&filetype' text "it closes"
 
@@ -870,6 +872,9 @@ want "$cs_servers" roslyn_ls "roslyn_ls is the one C# language server, not easy-
 want 'luaeval("vim.iter(require([[neotest.config]]).adapters):map(function(a) return a.name end):join([[,]])")' \
   rustaceanvim,easy-dotnet "neotest runs C# tests through easy-dotnet"
 want 'maparg("<Space>nt", "n", 0, 1)->get("desc", "")' 'Test runner' "Space n t in a C# file"
+want 'luaeval("vim.iter(require([[dap]]).configurations.cs):map(function(c) return c.name end):join([[,]])")' \
+  'Build and debug' "F5 starts its build and debug, no entry of easy-dotnet's to pick"
+want 'luaeval("require([[dap]]).adapters[ [[easy-dotnet]] ] ~= nil")' true "the runner's debug adapter is there"
 tm send-keys ':Dotnet _server update' Enter
 settle
 sleep 2 # the install would follow the failed version check
@@ -885,6 +890,7 @@ want 'luaeval("_G.notes[#_G.notes][1]:find([[from Nix]], 1, true) ~= nil")' true
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 sock=${sock%.c}
 # without any dotnet: silent; the server starts offline on its own runtime
+# (and then reports that it finds no SDK to load the solution with)
 tm new-session -d -s cs2 -c "$PWD/cs" -x 120 -y 40 "$nvim" --listen "$sock.d" --cmd "$record" -u "$init" T/UnitTest.cs
 sock=$sock.d
 want 'executable("dotnet")' 0 "no dotnet"
@@ -894,8 +900,6 @@ want "$loud" '' "no warning or error messages"
 want 'execute("messages")->stridx("Coroutine failed")' -1 "no error from easy-dotnet"
 tm send-keys ':Dotnet _server start' Enter
 wait=60 want 'luaeval("require([[easy-dotnet.rpc.server]]).ready")' true "its server starts"
-settle
-want "$loud" '' "without warnings"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 sock=${sock%.d}
 echo ok

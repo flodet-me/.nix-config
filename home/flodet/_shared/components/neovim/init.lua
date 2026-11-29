@@ -880,6 +880,11 @@ require('easy-dotnet').setup({
     },
   },
 })
+-- its F5 entry (a launch profile through its server) would make F5 ask every
+-- time; its debug adapter, which the runner's d uses, stays
+dap.configurations.cs = vim.tbl_filter(function(c)
+  return c.name ~= 'easy-dotnet'
+end, dap.configurations.cs)
 local function dotnet_keys(ev)
   require('which-key').add({ { '<leader>n', group = '.NET', buffer = ev.buf } })
   for key, cmd in pairs({
