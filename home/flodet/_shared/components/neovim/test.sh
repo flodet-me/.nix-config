@@ -81,6 +81,7 @@ sock=${sock%.s}
 mkdir repo
 printf 'alpha_beta gamma\n' >repo/words.txt
 printf 'local function add(a, b)\n  return a + b\nend\nprint(add(1, 2), undefined_global)\n' >repo/m.lua
+{ echo 'local function long()'; for i in $(seq 60); do echo "  local x$i = $i"; done; echo end; } >repo/long.lua
 git -C repo init -q
 git -C repo add .
 git -C repo -c user.name=t -c user.email=t@t commit -qm init
@@ -150,6 +151,18 @@ tm send-keys ' ca'
 screen 'Disable diagnostics' "Space c a lists the code actions"
 tm send-keys Escape
 want 'mode()' n "the list closes"
+tm send-keys 4G 0fa gd
+want 'line(".")' 1 "gd jumps to the definition (fzf-lua, one result)"
+tm send-keys 4G 0fa viw ' sr'
+want '&filetype' grug-far "Space s r on a selection opens grug-far"
+want 'getline(1)' add "searching for the selection"
+tm send-keys Escape ':close' Enter
+want '&filetype' lua "it closes"
+tm send-keys ':e long.lua' Enter 50G
+want "$floats" 2 "the enclosing function stays on top" # its text and its line number
+screen 'local function long()' "it shows the function"
+tm send-keys ':e m.lua' Enter
+want 'expand("%")' m.lua "back in the Lua file"
 tm send-keys ' ?'
 want '&filetype' cheatsheet "the cheat sheet page"
 want '&winbar' '' "has no breadcrumbs"
