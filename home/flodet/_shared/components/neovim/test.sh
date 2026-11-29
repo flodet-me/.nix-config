@@ -697,4 +697,97 @@ want 'luaeval("#vim.tbl_filter(function(n) return n[2] >= vim.log.levels.WARN en
 want "luaeval(\"$marks\")" 1/1 "and no error in Cargo.toml later"
 want 'luaeval("#vim.diagnostic.get(0)")' 0 "nor diagnostics"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
+sock=${sock%.3}
+
+# Tasks: Space m b builds into the quickfix list, Space m c runs the check in a
+# terminal, Space m t / Ctrl-/ toggles a terminal. A cargo workspace (its
+# members' paths in cargo's output are relative to the workspace), Neovim in a
+# member's src, without rust-analyzer.
+mkdir -p ws/app/src
+printf '[workspace]\nmembers = ["app"]\nresolver = "2"\n' >ws/Cargo.toml
+printf '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n' >ws/app/Cargo.toml
+printf '%s\n' 'fn main() {' '    let answer = 6 * 7;' '    println!("{}", answer * nope);' '}' >ws/app/src/main.rs
+git -C ws init -q
+tm new-session -d -s tasks -c "$PWD/ws/app/src" -x 120 -y 40 "$nvim" --listen "$sock.k" --cmd "$record" -u "$init" main.rs
+sock=$sock.k
+want 'getline(3)' '    println!("{}", answer * nope);' "a program with a compile error"
+# the first two words of the last notification
+note='luaeval("(((_G.notes[#_G.notes] or {})[1] or [[]]):match([[^%a+ ?%a*]]) or [[]])")'
+# the quickfix list's entries with a file, as file:line
+qf='luaeval("vim.iter(vim.fn.getqflist()):filter(function(e) return e.valid == 1 and e.bufnr > 0 end):map(function(e) return vim.api.nvim_buf_get_name(e.bufnr) .. [[:]] .. e.lnum end):join([[ ]])")'
+qfwin='luaeval("vim.fn.getqflist({ winid = 0 }).winid ~= 0")'
+tm send-keys ' mb'
+wait=120 want "$note" 'Build failed' "Space m b builds: it fails"
+want "$qf" "$PWD/ws/app/src/main.rs:3" "the quickfix list has the error at its file and line"
+want "$qfwin" true "the quickfix list opens"
+want '&filetype' rust "the cursor stays in the code"
+sed -i 's/answer \* nope/answer * 2/' ws/app/src/main.rs
+tm send-keys ' mb'
+wait=120 want "$note" 'Build succeeded' "fixed, the build succeeds"
+want "$qf" '' "the quickfix list has no error"
+want "$qfwin" false "and is closed"
+# the project's command (vim.b over vim.g) and errorformat
+tm send-keys ":let g:build_cmd = 'exit 0' | let b:build_cmd = 'echo app/Cargo.toml:3:1: boom; exit 1' | let b:build_efm = '%f:%l:%c: %m'" Enter
+tm send-keys ' mb'
+want "$note" 'Build failed' "vim.b.build_cmd wins"
+want "$qf" "$PWD/ws/app/Cargo.toml:3" "parsed with vim.b.build_efm, relative to the root"
+tm send-keys ':unlet b:build_cmd' Enter ' mb'
+want "$note" 'Build succeeded' "then vim.g.build_cmd"
+# until process $1 is gone (a zombie counts)
+dead() {
+  local until=$((SECONDS + 10))
+  while [ -e "/proc/$1" ] && ! grep -q ') Z ' "/proc/$1/stat" 2>/dev/null; do
+    [ "$SECONDS" -lt "$until" ] || {
+      echo "FAIL: $2: process $1 still runs" >&2
+      exit 1
+    }
+    sleep 0.1
+  done
+}
+pids="filereadable('$PWD/ws/sleep.pid') ? len(readfile('$PWD/ws/sleep.pid')) : 0"
+tm send-keys ":let g:build_cmd = 'sleep 30 & echo \$! >>sleep.pid; wait'" Enter ' mb'
+want "$pids" 1 "a long build runs"
+want "$note" 'Building' "and says so"
+tm send-keys ' mb'
+want "$pids" 2 "building again starts a new one"
+dead "$(sed -n 1p ws/sleep.pid)" "building again stops the running build"
+tm send-keys ' ms'
+dead "$(sed -n 2p ws/sleep.pid)" "Space m s stops the build"
+want "$note" 'Build stopped' "and says so"
+want 'luaeval("#vim.tbl_filter(function(n) return n[1]:find([[Build failed]], 1, true) ~= nil end, _G.notes)")' 2 \
+  "a stopped build reports no failure"
+# the check: in a terminal split, the cursor stays in the code
+tm send-keys ":let g:check_cmd = 'echo check \$((6*7))'" Enter ' mc'
+want "$(term_has 'check 42')" true "Space m c runs vim.g.check_cmd in a terminal"
+want "$note" 'Check passed' "and reports the result"
+want '&filetype' rust "the cursor stays in the code"
+tm send-keys ":let g:check_cmd = 'echo again \$((6*7))'" Enter ' mc'
+want "$(term_has 'again 42')" true "Space m c again"
+terms='luaeval("#vim.tbl_filter(function(w) return vim.bo[vim.api.nvim_win_get_buf(w)].buftype == [[terminal]] end, vim.api.nvim_list_wins())")'
+want "$terms" 1 "in the same split"
+# the terminal: toggles, keeps its shell, starts in the project (the git root)
+tm send-keys ' mt'
+want '&buftype' terminal "Space m t opens the terminal"
+want 'mode()' t "in Terminal mode"
+want 'luaeval("vim.uv.fs_readlink([[/proc/]] .. vim.fn.jobpid(vim.bo.channel) .. [[/cwd]])")' "$PWD/ws" \
+  "its shell runs in the project"
+ex 'execute("let g:tb = bufnr()")' >/dev/null
+tm send-keys "echo \$((6*7))x" Enter
+want "$(term_has 42x)" true "it runs a command"
+tm send-keys C-_
+want "&buftype" '' "Ctrl-/ in Terminal mode closes it"
+want 'len(win_findbuf(g:tb))' 0 "its window is gone"
+tm send-keys ' mt'
+want 'bufnr() == g:tb' 1 "Space m t opens the same terminal"
+want "$(term_has 42x)" true "with its output"
+want 'mode()' t "in Terminal mode"
+tm send-keys Escape Escape # quick: Neovim gets Alt-Esc, mapped too
+want 'mode() . &buftype' nterminal "Esc Esc: Normal mode in the terminal"
+tm send-keys C-_
+want 'len(win_findbuf(g:tb))' 0 "Ctrl-/ in Normal mode closes it"
+# quitting stops a running build
+tm send-keys ' mb'
+want "$pids" 3 "a long build runs"
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+dead "$(sed -n 3p ws/sleep.pid)" "quitting Neovim stops the build"
 echo ok

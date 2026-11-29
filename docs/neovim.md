@@ -128,6 +128,34 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   output, the output panel, stop. Results show as signs and failures as
   diagnostics. One adapter per language in `init.lua`; Rust's comes from
   rustaceanvim (rust-analyzer finds the tests, cargo runs them).
+- **Build, check, terminal** (own Lua on Neovim's built-ins, no plugin:
+  `overseer.nvim` and `toggleterm.nvim` are unmaintained by G-15's rule).
+  `Space m b` builds the project in the background (`vim.system`) and puts
+  the output, parsed with an errorformat, into the quickfix list: it opens
+  (the cursor stays in the code) when the build fails and closes when it
+  succeeds; a notification says that it started and how it ended, with the
+  duration. `Space m b` during a build stops it and starts again, `Space m s`
+  stops it (the whole process group: `sh`, cargo, rustc); quitting Neovim
+  stops it too. `Space m c` runs the project's check in a terminal split at
+  the bottom (tests and linters print long, coloured output in their own
+  formats, which an errorformat would mangle), the cursor stays in the code,
+  a notification gives the result; running it again replaces the split.
+  The command comes from `.nvim.lua` (below), else from the first marker
+  found above the file: `Cargo.toml` (`cargo build` / `cargo test` in the
+  outermost `Cargo.toml`'s directory, the workspace, with the errorformat
+  of `:compiler cargo`), `*.sln` / `*.slnx` / `*.csproj`
+  (`dotnet build -nologo -tl:off -consoleloggerparameters:NoSummary` with
+  `:compiler dotnet` / `dotnet test`), `flake.nix` (`nix build` /
+  `nix flake check`),
+  `Makefile` (`make` / `make check`); without a compiler the global
+  `errorformat`. Paths in the output count from the directory the command
+  ran in. `Space m t` or `Ctrl-/` (also inside it) shows or hides one
+  terminal for all tabs (a bottom split, 30 % of the height, in Terminal
+  mode); its shell keeps running while it is hidden and starts in the
+  project (the nearest `.git` or `flake.nix`) with Neovim's environment,
+  so direnv's dev shell is in it. `Esc Esc` there goes to Normal mode
+  (`i` types again); in other terminals (fzf-lua, rustaceanvim's Run) `Esc`
+  stays theirs. After its shell exited the next toggle starts a new one.
 - **Formatting** (`conform.nvim`): in a project with `treefmt.toml` (or
   `.treefmt.toml`) and `treefmt` on `PATH`, a saved file has the bytes
   `nix fmt` gives it, and format on save is on
@@ -177,7 +205,8 @@ without a file shows `start.txt` instead of its intro, the first steps
 52 columns, so it fits an 80×24 terminal. It is drawn into the empty buffer
 (virtual lines; the buffer stays empty) until you type or open a file.
 `Space ?` or `:Cheatsheet` opens `cheatsheet.txt`, the longer page (modes,
-files, moving, search, editing, code, git, debugging, tests, Rust, windows); `q` goes back. Their format: `# ` a
+files, moving, search, editing, code, git, debugging, tests, Rust, build and
+terminal, windows); `q` goes back. Their format: `# ` a
 heading, two spaces and a key in 13 columns then its meaning, other lines
 plain. The flake check `neovim` drives both in tmux. Longer lessons:
 `:Tutor`, `:help`.
@@ -212,6 +241,8 @@ Keys (leader is Space; `which-key` shows the rest):
 | `<leader>rr` / `rt` / `rd` (Rust)                                  | runnables, testables (neotest), debuggables                                                                          |
 | `<leader>rm` / `re` / `rx` / `rc` / `rp` (Rust)                    | expand macro, explain error, the error as cargo prints it, open `Cargo.toml`, parent module                          |
 | `<leader>ru` / `rU` / `rv` (`Cargo.toml`)                          | update the crate, upgrade it, its versions                                                                           |
+| `<leader>mb` / `mc` / `ms`                                         | build into the quickfix list, check in a terminal, stop the build and the check                                      |
+| `<leader>mt`, `<C-/>` (also in the terminal), `<Esc><Esc>` there   | show / hide the terminal, Normal mode in it                                                                          |
 
 Plugins added for G-15 and why they count as maintained (in the locked
 nixpkgs, not archived, a commit since 2026-05-29; the date is that of the
@@ -265,6 +296,9 @@ Every project brings its own tools through its flake and direnv
    })
    vim.lsp.enable('csharp_ls')    -- a server outside the default list
    vim.g.format_on_save = true    -- LSP format on save; with treefmt.toml on by default, false turns it off
+   vim.g.build_cmd = 'cargo build --workspace --all-targets'  -- Space m b (a shell command, in the project root)
+   vim.g.build_efm = '%f:%l:%c: %m'   -- its errorformat (:help errorformat), else the detected compiler's
+   vim.g.check_cmd = 'nix flake check' -- Space m c, in a terminal
    require('lint').linters_by_ft.yaml = { 'yamllint' }   -- more linters (nvim-lint's names)
    ```
 
@@ -297,8 +331,14 @@ Every project brings its own tools through its flake and direnv
    Larger configs can live in `.nvim/lsp/<name>.lua` with
    `vim.opt.runtimepath:append('.nvim')` in `.nvim.lua` (`:help 'exrc'`).
 
+   The commands run with `sh -c` in the directory of the marker found
+   (`Cargo.toml`, ...), else the working directory; `vim.b.build_cmd` and
+   the other `vim.b.*` win over `vim.g.*`, e.g. for one file type in a
+   `FileType` autocmd. A build's file paths count from that directory.
+
 This repository's own `.nvim.lua` points `nixd` at the flake for NixOS and
-home-manager option completion and turns on format on save.
+home-manager option completion, turns on format on save and makes
+`Space m c` run `nix run .#check`.
 
 ## Limits
 

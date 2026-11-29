@@ -16,3 +16,4 @@ vim.lsp.config('nixd', {
   },
 })
 vim.g.format_on_save = true
+vim.g.check_cmd = 'nix run .#check' -- Space m c
