@@ -165,6 +165,7 @@
     #!/bin/sh
     : > /tmp/ssh-global
     for a; do last=$a; done
+    echo "$last" >> /tmp/ssh-log
     exec sh -c "$last"
     EOF
       chmod +x ~/fakessh
@@ -539,6 +540,8 @@
         push_confirmed("~/repo")
         alice('test "$(git --git-dir ~/remote.git rev-parse main)" = "$(cat ~/repo/.git/refs/heads/main)"')
         alice("test -e /tmp/ssh-global && ! ls /tmp/marker-* 2>/dev/null")  # the global sshCommand ran, the planted one not
+        # a push without LFS objects starts no git-lfs over ssh (each connection may need a key touch)
+        alice("grep -q git-receive-pack /tmp/ssh-log && ! grep lfs /tmp/ssh-log")
 
         # the URL is stored on first use: a later change in the repository is ignored
         jail("git -C ~/repo -c user.name=a -c user.email=a@example.com commit -qm two --allow-empty && git -C ~/repo config remote.origin.url /home/alice/other.git")
@@ -636,6 +639,7 @@
         # ~/repol ran jailed code before it had a remote: confirmed on a terminal
         expect("push", "rc=0; printf 'yes\\n' | timeout 60 script -qec 'jail push /home/alice/repol' /dev/null || rc=$?; test $rc = 0")
         expect("remote has the object", f"test \"$(sha256sum < {remote}/{obj(big)} | cut -c1-64)\" = {big}")
+        expect("a copy, no hard link into the mirror", f"test \"$(stat -c %h {remote}/{obj(big)})\" = 1")
         expect("a fresh clone has the content",
                f"rm -rf ~/lfs-clone && git clone -q file://{remote} ~/lfs-clone && test \"$(sha256sum < ~/lfs-clone/big.bin | cut -c1-64)\" = {big}")
 
