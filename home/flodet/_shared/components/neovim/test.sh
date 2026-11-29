@@ -111,7 +111,7 @@ tm send-keys ' hs'
 want 'trim(system("git diff --cached --name-only"))' words.txt "Space h s stages it"
 
 # diagnostics: inline at the end of other lines, in the quickfix list with Space x x
-ex 'luaeval("vim.diagnostic.set(vim.api.nvim_create_namespace([[test]]), 0, {{ lnum = 0, col = 0, message = [[boom happened]], severity = 1 }})")' >/dev/null
+ex 'luaeval("vim.diagnostic.set(vim.api.nvim_create_namespace([[test]]), 0, {{ lnum = 0, col = 0, message = [[boom happened]], severity = 1 }})")' >/dev/null 2>&1
 tm send-keys 2G
 screen 'boom happened' "a diagnostic shows inline"
 tm send-keys ' xx'
