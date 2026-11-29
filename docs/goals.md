@@ -76,7 +76,7 @@ after G-15 I3 merges (a repo-wide reformat would conflict with the open Neovim b
 | ---- | ------------------------------------------------------------------------------- | ------ | ------- |
 | J1   | treefmt for every text file, check + flake check, reformat commit, blame-ignore | done   | cdbc6b1 |
 
-## G-17 Generic Git LFS support (status: open)
+## G-17 Generic Git LFS support (status: done)
 
 Goal: "add generic support for gitlfs"
 
@@ -103,4 +103,4 @@ transfer serves as the offline test remote.
 | ---- | ----------------------------------------------------------------------- | ------ | ------- |
 | K1   | LFS wherever git runs on workstations: system git config, jail; VM test | done   | 42ac0c2 |
 | K2   | `jail push` carries LFS objects (ADR); VM test                          | done   | e01042d |
-| K3   | docs: LFS on these machines, Nix flakes (`self.lfs`), treefmt excludes  | open   |         |
+| K3   | docs: LFS on these machines, Nix flakes (`self.lfs`), treefmt excludes  | done   | d33bc20 |
