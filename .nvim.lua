@@ -16,3 +16,8 @@ vim.lsp.config('nixd', {
   },
 })
 vim.g.format_on_save = true
+-- Space m b: evaluate every output (no default package for `nix build`); the
+-- quickfix list has nix's output, its `at file:line:col:` lines jump
+vim.g.build_cmd = 'nix flake check --no-build'
+vim.g.build_efm = '%*[ ]at %f:%l:%c:,%+G%.%#'
+vim.g.check_cmd = 'nix run .#check' -- Space m c

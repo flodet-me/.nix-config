@@ -109,6 +109,14 @@ Keys run in Normal mode; Esc always gets you there.
   Space r u    in Cargo.toml: update the crate
   Space r U    in Cargo.toml: newest version
 
+# Build and terminal
+  Space m b    build; the errors in a list (Enter jumps)
+  Space m c    check the project (tests) in a terminal
+  Space m s    stop the build or the check
+  Space m t    show / hide the terminal
+  Ctrl-/       the same, also inside the terminal
+  Ctrl-\ Ctrl-n  in the terminal: Normal mode (i: type)
+
 # Windows
   :vsplit      a second window side by side
   Ctrl-w w     go to the next window
