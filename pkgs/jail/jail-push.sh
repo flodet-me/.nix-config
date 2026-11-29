@@ -26,6 +26,9 @@ fi
 
 g fetch --quiet --no-tags --prune --upload-pack="@gitSandbox@/bin/jail-git-sandbox git-upload-pack" \
   "$gitdir" '+refs/heads/*:refs/heads/*' || die "fetching $root into $mirror failed"
+# HEAD on no branch: git-lfs reads .lfsconfig (endpoints, lfs.allowincompletepush)
+# from HEAD in a bare repository, and the jail writes every branch
+g symbolic-ref HEAD refs/jail-push/none || die "cannot set $mirror/HEAD"
 
 if [ $# -eq 0 ]; then
   at=$root hd=$gitdir
@@ -42,6 +45,11 @@ if [ $# -eq 0 ]; then
   g check-ref-format --branch "$branch" >/dev/null || die "bad branch name in $hd/HEAD: $branch"
   set -- "refs/heads/$branch"
 fi
+for a; do
+  # the mirror's HEAD is no branch (above)
+  case $a in HEAD | +HEAD | HEAD:* | +HEAD:*) die "the mirror has no HEAD: name the branch, e.g. jail push $root main" ;; esac
+done
 rp=()
 case $url in /*) rp=(--receive-pack="@gitSandbox@/bin/jail-git-sandbox git-receive-pack") ;; esac
-g push "${rp[@]}" origin "$@" || die "push to $url failed"
+# LFS objects of the pushed commits first, by the store's pre-push hook (jail-push-lfs)
+JAIL_PUSH_GITDIR=$gitdir g -c core.hooksPath=@pushHooks@ push "${rp[@]}" origin "$@" || die "push to $url failed"

@@ -109,6 +109,8 @@ branch).
 never runs git in the repository. The URL is `origin` as recorded at the
 first `jail` start; without one, the first `jail push` shows the
 repository's URL (jailed code may have written it) and asks for `yes`.
+Git LFS objects of the pushed commits go along, checked against their oids
+outside; a `.lfsconfig` in the repository is ignored.
 
 ## Ports and folders: .jail
 

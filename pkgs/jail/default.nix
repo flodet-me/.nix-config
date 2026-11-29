@@ -8,6 +8,7 @@
   symlinkJoin,
   writeShellApplication,
   runtimeShell,
+  bash,
   bubblewrap,
   coreutils,
   diffutils,
@@ -15,7 +16,9 @@
   docker-compose,
   findutils,
   freerdp,
+  gawk,
   git,
+  git-lfs,
   gnugrep,
   iproute2,
   jq,
@@ -273,16 +276,36 @@ let
   # git-upload-pack / git-receive-pack for jail-push, with only that one
   # repository bound: its config and hooks may run but see nothing else. The
   # directory is opened once and bound by fd, so a symlink swapped in later
-  # cannot redirect the bind.
-  gitSandbox = script "jail-git-sandbox" [
-    bubblewrap
-    coreutils
-  ] { inherit git; };
+  # cannot redirect the bind. Also git-lfs's upload to a local remote.
+  gitSandbox =
+    script "jail-git-sandbox"
+      [
+        bubblewrap
+        coreutils
+      ]
+      {
+        inherit git bash;
+        gitLfs = git-lfs;
+      };
+
+  # jail-push's pre-push hook (ADR 0008): the pushed commits' LFS objects
+  pushHooks = runCommand "jail-push-hooks" { } ''
+    mkdir $out
+    ln -s ${
+      script "jail-push-lfs" [
+        coreutils
+        gawk
+        git
+        git-lfs
+        gnugrep
+      ] { inherit gitSandbox; }
+    }/bin/jail-push-lfs $out/pre-push
+  '';
 
   jail-push = script "jail-push" [
     coreutils
     git
-  ] { inherit gitSandbox; };
+  ] { inherit gitSandbox pushHooks; };
 in
 symlinkJoin {
   name = "jail";
