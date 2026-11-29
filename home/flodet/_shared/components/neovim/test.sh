@@ -761,8 +761,9 @@ tm send-keys ":let g:check_cmd = 'echo check \$((6*7))'" Enter ' mc'
 want "$(term_has 'check 42')" true "Space m c runs vim.g.check_cmd in a terminal"
 want "$note" 'Check passed' "and reports the result"
 want '&filetype' rust "the cursor stays in the code"
-tm send-keys ":let g:check_cmd = 'echo again \$((6*7))'" Enter ' mc'
+tm send-keys ":let g:check_cmd = 'seq 100; echo again \$((6*7))'" Enter ' mc'
 want "$(term_has 'again 42')" true "Space m c again"
+screen 'again 42' "the split shows the end of the output"
 terms='luaeval("#vim.tbl_filter(function(w) return vim.bo[vim.api.nvim_win_get_buf(w)].buftype == [[terminal]] end, vim.api.nvim_list_wins())")'
 want "$terms" 1 "in the same split"
 # the terminal: toggles, keeps its shell, starts in the project (the git root)

@@ -1024,6 +1024,7 @@ local function run_check()
       end
     end,
   })
+  vim.cmd.normal({ 'G', bang = true }) -- the cursor on the last line: the split follows the output
   vim.api.nvim_set_current_win(win)
 end
 
