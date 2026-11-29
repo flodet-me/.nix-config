@@ -8,6 +8,7 @@ msixbundle) instead of the whole archive.
 Each file is saved as CACHE_DIR/NAME.EXT. Existing files are kept unless
 --refresh. Prints one status line per tool; exits 1 if any download failed.
 """
+
 import os
 import shutil
 import struct
@@ -61,11 +62,11 @@ def download_member(url, member, dest):
     eocd = tail.rfind(b"PK\x05\x06")
     if eocd < 0:
         raise IOError("not a zip archive")
-    cd_size, cd_off = struct.unpack("<II", tail[eocd + 12:eocd + 20])
+    cd_size, cd_off = struct.unpack("<II", tail[eocd + 12 : eocd + 20])
     entries, zip64 = None, False
     if cd_off == 0xFFFFFFFF:  # zip64: locate the zip64 end of central directory
         loc = tail.rfind(b"PK\x06\x07")
-        (z64_off,) = struct.unpack("<Q", tail[loc + 8:loc + 16])
+        (z64_off,) = struct.unpack("<Q", tail[loc + 8 : loc + 16])
         rec = read_range(url, z64_off, z64_off + 55)
         cd_size, cd_off = struct.unpack("<QQ", rec[40:56])
         zip64 = True
@@ -73,29 +74,41 @@ def download_member(url, member, dest):
     pos = 0
     while pos < len(cd):
         (method, csize, usize, nlen, xlen, clen, loff) = (
-            struct.unpack("<H", cd[pos + 10:pos + 12])[0],
-            *struct.unpack("<II", cd[pos + 20:pos + 28]),
-            *struct.unpack("<HHH", cd[pos + 28:pos + 34]),
-            struct.unpack("<I", cd[pos + 42:pos + 46])[0])
-        name = cd[pos + 46:pos + 46 + nlen].decode("utf-8", "replace")
-        extra = cd[pos + 46 + nlen:pos + 46 + nlen + xlen]
+            struct.unpack("<H", cd[pos + 10 : pos + 12])[0],
+            *struct.unpack("<II", cd[pos + 20 : pos + 28]),
+            *struct.unpack("<HHH", cd[pos + 28 : pos + 34]),
+            struct.unpack("<I", cd[pos + 42 : pos + 46])[0],
+        )
+        name = cd[pos + 46 : pos + 46 + nlen].decode("utf-8", "replace")
+        extra = cd[pos + 46 + nlen : pos + 46 + nlen + xlen]
         if name == member:
-            if 0xFFFFFFFF in (csize, usize, loff):  # values live in the zip64 extra field
+            if 0xFFFFFFFF in (
+                csize,
+                usize,
+                loff,
+            ):  # values live in the zip64 extra field
                 vals = iter([])
                 i = 0
                 while i < len(extra):
-                    tag, ln = struct.unpack("<HH", extra[i:i + 4])
+                    tag, ln = struct.unpack("<HH", extra[i : i + 4])
                     if tag == 1:
-                        vals = iter(struct.unpack("<%dQ" % (ln // 8), extra[i + 4:i + 4 + ln]))
+                        vals = iter(
+                            struct.unpack("<%dQ" % (ln // 8), extra[i + 4 : i + 4 + ln])
+                        )
                     i += 4 + ln
-                if usize == 0xFFFFFFFF: usize = next(vals)
-                if csize == 0xFFFFFFFF: csize = next(vals)
-                if loff == 0xFFFFFFFF: loff = next(vals)
+                if usize == 0xFFFFFFFF:
+                    usize = next(vals)
+                if csize == 0xFFFFFFFF:
+                    csize = next(vals)
+                if loff == 0xFFFFFFFF:
+                    loff = next(vals)
             break
         pos += 46 + nlen + xlen + clen
     else:
         raise IOError("%s not found in archive" % member)
-    hdr = read_range(url, loff, loff + 29)  # local header: its name/extra lengths may differ
+    hdr = read_range(
+        url, loff, loff + 29
+    )  # local header: its name/extra lengths may differ
     nlen, xlen = struct.unpack("<HH", hdr[26:30])
     data_off = loff + 30 + nlen + xlen
     with request(url, data_off, data_off + csize - 1) as r, open(dest, "wb") as out:

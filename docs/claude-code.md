@@ -219,20 +219,20 @@ marketplaces from sources you trust.
 
 Several plugins can do the same thing. Use this one, ignore the others:
 
-| Job | Use | Not |
-| --- | --- | --- |
-| Deliver a goal end to end, unattended | `/factory <goal>` (see [Factory](#factory)) | — |
-| Sharpen a rough idea with me | superpowers `brainstorming` (only when you ask) | — |
-| Record a decision | ADR by hand, format in `personal.md` | — |
-| Understand an unfamiliar or large repo | `/graphify .`, then ask | — |
-| Plan and implement by hand | superpowers `writing-plans` → `subagent-driven-development` (or `executing-plans`, cheaper) | built-in plan mode for small things |
-| Tests first, bug hunts | superpowers `test-driven-development`, `systematic-debugging` | — |
-| Library/API docs | built-in web search/fetch ("check the current docs of X") | — |
-| UI | `/impeccable:impeccable` (craft, polish, audit, critique; enable per project), check it with Playwright MCP | — |
-| Review before commit | `/ponytail-review` | superpowers `requesting-code-review` |
-| Deep review of a branch | built-in `/code-review`, `/security-review` | — |
-| Whole repo health | `/ponytail-audit` | — |
-| Talk/demo deck | `/frontend-slides:frontend-slides` | — |
+| Job                                    | Use                                                                                                         | Not                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Deliver a goal end to end, unattended  | `/factory <goal>` (see [Factory](#factory))                                                                 | —                                    |
+| Sharpen a rough idea with me           | superpowers `brainstorming` (only when you ask)                                                             | —                                    |
+| Record a decision                      | ADR by hand, format in `personal.md`                                                                        | —                                    |
+| Understand an unfamiliar or large repo | `/graphify .`, then ask                                                                                     | —                                    |
+| Plan and implement by hand             | superpowers `writing-plans` → `subagent-driven-development` (or `executing-plans`, cheaper)                 | built-in plan mode for small things  |
+| Tests first, bug hunts                 | superpowers `test-driven-development`, `systematic-debugging`                                               | —                                    |
+| Library/API docs                       | built-in web search/fetch ("check the current docs of X")                                                   | —                                    |
+| UI                                     | `/impeccable:impeccable` (craft, polish, audit, critique; enable per project), check it with Playwright MCP | —                                    |
+| Review before commit                   | `/ponytail-review`                                                                                          | superpowers `requesting-code-review` |
+| Deep review of a branch                | built-in `/code-review`, `/security-review`                                                                 | —                                    |
+| Whole repo health                      | `/ponytail-audit`                                                                                           | —                                    |
+| Talk/demo deck                         | `/frontend-slides:frontend-slides`                                                                          | —                                    |
 
 A goal: `/factory <goal>`. A small fix: just ask, then `/ponytail-review`.
 
@@ -416,15 +416,15 @@ installed dependency → only then new code), while never cutting validation,
 error handling, security or accessibility. Leaves a small test for risky
 logic and ends replies with what was skipped.
 
-| Command | Use |
-| --- | --- |
-| `/ponytail [lite\|full\|ultra\|off]` | Set the intensity (default `full`) or turn it off |
-| `/ponytail band [on\|off]` | Show/hide the cost/tokens/tests band above the prompt |
-| `/ponytail band import` | Import past sessions into the local board |
-| `/ponytail-review [target]` | Review a change (`uncommitted`, `staged`, `branch`, PR link) incl. code it touches |
-| `/ponytail-audit` | Ranked whole-repo audit: bugs, security, load, untested risky code, bloat |
-| `/ponytail-debt` | Collect `shortcut:` comments into a debt ledger |
-| `/ponytail-gain`, `/ponytail-help` | Benchmark numbers, quick reference |
+| Command                              | Use                                                                                |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `/ponytail [lite\|full\|ultra\|off]` | Set the intensity (default `full`) or turn it off                                  |
+| `/ponytail band [on\|off]`           | Show/hide the cost/tokens/tests band above the prompt                              |
+| `/ponytail band import`              | Import past sessions into the local board                                          |
+| `/ponytail-review [target]`          | Review a change (`uncommitted`, `staged`, `branch`, PR link) incl. code it touches |
+| `/ponytail-audit`                    | Ranked whole-repo audit: bugs, security, load, untested risky code, bloat          |
+| `/ponytail-debt`                     | Collect `shortcut:` comments into a debt ledger                                    |
+| `/ponytail-gain`, `/ponytail-help`   | Benchmark numbers, quick reference                                                 |
 
 Best use:
 

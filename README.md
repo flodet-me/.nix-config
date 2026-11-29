@@ -30,17 +30,17 @@ sudo nixos-rebuild switch --flake .#<host>  # applies system and home-manager
 
 ## Docs
 
-| Topic | |
-| --- | --- |
-| Installing a machine (USB stick) | [docs/installer.md](docs/installer.md) |
-| Wiped root, what persists | [docs/impermanence.md](docs/impermanence.md) |
-| Secrets (sops) | [docs/secrets.md](docs/secrets.md) |
-| YubiKey | [docs/yubikey.md](docs/yubikey.md) |
-| Cloud servers | [docs/cloud.md](docs/cloud.md) |
-| Security updates, CVEs | [docs/security-updates.md](docs/security-updates.md) |
-| Testing, VMs, closure diffs | [docs/testing.md](docs/testing.md) |
-| Neovim, per-project LSP | [docs/neovim.md](docs/neovim.md) |
-| Claude Code | [docs/claude-code.md](docs/claude-code.md) |
-| Agent isolation (design, ADRs) | [docs/agent-isolation.md](docs/agent-isolation.md) |
-| Repository jail (`jail`, `jail push`) | [docs/jail.md](docs/jail.md) |
-| Privacy, telemetry | [docs/privacy.md](docs/privacy.md) |
+| Topic                                 |                                                      |
+| ------------------------------------- | ---------------------------------------------------- |
+| Installing a machine (USB stick)      | [docs/installer.md](docs/installer.md)               |
+| Wiped root, what persists             | [docs/impermanence.md](docs/impermanence.md)         |
+| Secrets (sops)                        | [docs/secrets.md](docs/secrets.md)                   |
+| YubiKey                               | [docs/yubikey.md](docs/yubikey.md)                   |
+| Cloud servers                         | [docs/cloud.md](docs/cloud.md)                       |
+| Security updates, CVEs                | [docs/security-updates.md](docs/security-updates.md) |
+| Testing, VMs, closure diffs           | [docs/testing.md](docs/testing.md)                   |
+| Neovim, per-project LSP               | [docs/neovim.md](docs/neovim.md)                     |
+| Claude Code                           | [docs/claude-code.md](docs/claude-code.md)           |
+| Agent isolation (design, ADRs)        | [docs/agent-isolation.md](docs/agent-isolation.md)   |
+| Repository jail (`jail`, `jail push`) | [docs/jail.md](docs/jail.md)                         |
+| Privacy, telemetry                    | [docs/privacy.md](docs/privacy.md)                   |

@@ -8,10 +8,9 @@ mirror=$state/mirror.git
 cd /
 g() { git --git-dir="$mirror" "$@"; }
 
-
 open_gitdir "$gitdir" || exit 1
 head=$(read_git_file HEAD | head -n 1) || die "cannot read $gitdir/HEAD"
-url=$( [ -d "$mirror" ] && g config --get remote.origin.url || true)
+url=$([ -d "$mirror" ] && g config --get remote.origin.url || true)
 if [ -z "$url" ]; then
   # Not recorded when the jail first started: jailed code may have set it.
   url=$(origin_url) || die "$root has no readable remote.origin.url"

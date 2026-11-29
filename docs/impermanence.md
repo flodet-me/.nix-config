@@ -4,12 +4,12 @@ All hosts (`desktop`, `laptop`, `moon`, `vps`) wipe their root filesystem on
 every boot. The workstations are LUKS-encrypted, the servers are not. Only
 these survive:
 
-| Path       | What                                                              |
-| ---------- | ----------------------------------------------------------------- |
+| Path       | What                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------- |
 | `/nix`     | The store. Cleaned by `nh clean` (weekly, keeps 5 generations and 30 days), not by reboots. |
-| `/home`    | Kept entirely: projects, dotfiles, caches.                        |
+| `/home`    | Kept entirely: projects, dotfiles, caches.                                                  |
 | `/persist` | System state listed in `environment.persistence."/persist"` (on servers all of `/var/lib`). |
-| `/boot`    | ESP.                                                              |
+| `/boot`    | ESP.                                                                                        |
 
 Everything else (stray files in `/etc` and `/var`, `/tmp`, `/root`, state from
 services that isn't declared) is gone after a reboot.

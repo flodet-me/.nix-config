@@ -29,10 +29,10 @@ Why: [ADR 0003](adr/0003-secrets-sops.md).
 
 Files:
 
-| File                                           | Contents                                                  |
-| ---------------------------------------------- | --------------------------------------------------------- |
+| File                                           | Contents                                                                                                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `hosts/_shared/users/flodet/user-secrets.yaml` | `mullvad-account-key` (used). `home-location` and `weather-api-key` are not declared anywhere since the Hyprland config was removed: delete both keys with `sops` when convenient. |
-| `hosts/<server>/secrets.yaml`                  | that server's secrets (`docs/cloud.md`)                   |
+| `hosts/<server>/secrets.yaml`                  | that server's secrets (`docs/cloud.md`)                                                                                                                                            |
 
 The **login password is not a secret**: it is `123456789` on purpose, set in
 `hosts/_shared/users/flodet/default.nix`. It only guards the screen lock and
@@ -99,5 +99,5 @@ Invalid ID`. The prompt goes to the terminal/display gpg-agent last saw.
 - **Backup recipient.** Losing the YubiKey means no one can edit secrets or add
   hosts. Create an offline key (`age-keygen`), keep the private part on paper or
   in a password manager, add `age <public key>` to `keys/admins`, `sops-sync`.
-- **Private secrets repo** only if the secret *names* should be hidden; values
+- **Private secrets repo** only if the secret _names_ should be hidden; values
   are already safe in a public repo.

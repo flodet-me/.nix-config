@@ -5,12 +5,12 @@ VM prepared differently: German number formats, a non-admin user, 150 %
 scaling, a slow offline PC, or an old version of your app for upgrade tests.
 Set it up once; `reset` then returns to exactly that state.
 
-| | by hand + `seal` | recipe |
-|---|---|---|
-| effort | minutes, click through RDP | write a `setup.ps1` |
-| repeatable / shareable | no | yes, it's in git |
-| survives an image rebuild | **no**, the VM is deleted | yes, `winvm new` recreates it |
-| good for | one-off investigations | anything you'll need again |
+|                           | by hand + `seal`           | recipe                        |
+| ------------------------- | -------------------------- | ----------------------------- |
+| effort                    | minutes, click through RDP | write a `setup.ps1`           |
+| repeatable / shareable    | no                         | yes, it's in git              |
+| survives an image rebuild | **no**, the VM is deleted  | yes, `winvm new` recreates it |
+| good for                  | one-off investigations     | anything you'll need again    |
 
 ## How it fits together
 
@@ -78,14 +78,14 @@ What `winvm new NAME --recipe R` does (the recipe's output appears in your termi
 
 ### Included examples
 
-| recipe | what it gives you |
-|---|---|
-| `german-formats` | German regional settings: `1.234,56`, `31.10.2026`, German keyboard, Berlin time zone, de-DE system locale. Display language unchanged. For number/date parsing, CSV separators, sorting. |
-| `standard-user` | The desktop signs in as `tester`, a standard (non-admin) user. `winvm run` starts programs there, without admin rights (Medium integrity). SSH and the other commands keep using the admin `dev`. |
-| `hidpi` | 150 % display scaling: layout, clipped text, blurry bitmaps. Change `$dpi` for 125 % (120) or 200 % (192). |
-| `low-spec-offline` | 2 GB RAM, 1 CPU, no network. Only settings, no script. |
-| `vs-deploy` | Visual Studio 2026 deploy target: Developer Mode, remote debugger at every sign-in, .NET desktop runtimes. See [windows-host/README.md](../windows-host/README.md#visual-studio-deploy-and-debug). |
-| `uwp-build` | Build box for classic UWP (.NET Native) and native C++ (UWP app CRT and desktop) for x86/x64/ARM64: VS 2026 Build Tools at `C:\BuildTools2026` (UWP workload, C++ UWP and desktop tools, CMake, Windows SDK 26100), Developer Mode. 6 GB RAM, 6 CPUs. |
+| recipe             | what it gives you                                                                                                                                                                                                                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `german-formats`   | German regional settings: `1.234,56`, `31.10.2026`, German keyboard, Berlin time zone, de-DE system locale. Display language unchanged. For number/date parsing, CSV separators, sorting.                                                                                                                                                                       |
+| `standard-user`    | The desktop signs in as `tester`, a standard (non-admin) user. `winvm run` starts programs there, without admin rights (Medium integrity). SSH and the other commands keep using the admin `dev`.                                                                                                                                                               |
+| `hidpi`            | 150 % display scaling: layout, clipped text, blurry bitmaps. Change `$dpi` for 125 % (120) or 200 % (192).                                                                                                                                                                                                                                                      |
+| `low-spec-offline` | 2 GB RAM, 1 CPU, no network. Only settings, no script.                                                                                                                                                                                                                                                                                                          |
+| `vs-deploy`        | Visual Studio 2026 deploy target: Developer Mode, remote debugger at every sign-in, .NET desktop runtimes. See [windows-host/README.md](../windows-host/README.md#visual-studio-deploy-and-debug).                                                                                                                                                              |
+| `uwp-build`        | Build box for classic UWP (.NET Native) and native C++ (UWP app CRT and desktop) for x86/x64/ARM64: VS 2026 Build Tools at `C:\BuildTools2026` (UWP workload, C++ UWP and desktop tools, CMake, Windows SDK 26100), Developer Mode. 6 GB RAM, 6 CPUs.                                                                                                           |
 | `vs2026-community` | Visual Studio 2026 Community IDE (use it over RDP) for classic UWP (.NET Native) and native C++ x86/x64/ARM64: all Windows updates first (the .NET 10 SDK needs them on old Windows 10 builds), UWP tools, C++ UWP and desktop tools, CMake, Git, Windows SDK 26100, Developer Mode. 8 GB RAM, 6 CPUs. Sign in with a Microsoft account after the 30-day trial. |
 
 ### Writing your own

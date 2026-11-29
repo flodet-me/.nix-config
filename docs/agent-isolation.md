@@ -9,14 +9,14 @@ An agent session (Claude Code, Codex, and everything they start: builds,
 tests, `build.rs`, npm/MSBuild scripts, language servers) works on one
 repository and sees only what that needs:
 
-| Allowed | Hidden |
-| --- | --- |
-| the repository (read-write) | `~/Nextcloud`, `~/Documents`, `~/Pictures`, ... |
-| `~/brain` (read; `inbox/` writable) | other repositories |
-| `/nix/store`, the Nix daemon, its own caches | `~/.ssh`, `~/.gnupg`, gpg-agent, YubiKey |
-| the Claude and Codex login; their config read-only (`~/.claude`, `~/.codex`) | GNOME keyring / Secret Service, browser profiles |
-| network (model API, caches, registries) | session D-Bus, `systemd --user`, Nextcloud client |
-| `/dev/kvm`: QEMU VMs incl. Windows (winvm) | `/run/secrets`, Docker and libvirt system sockets |
+| Allowed                                                                      | Hidden                                            |
+| ---------------------------------------------------------------------------- | ------------------------------------------------- |
+| the repository (read-write)                                                  | `~/Nextcloud`, `~/Documents`, `~/Pictures`, ...   |
+| `~/brain` (read; `inbox/` writable)                                          | other repositories                                |
+| `/nix/store`, the Nix daemon, its own caches                                 | `~/.ssh`, `~/.gnupg`, gpg-agent, YubiKey          |
+| the Claude and Codex login; their config read-only (`~/.claude`, `~/.codex`) | GNOME keyring / Secret Service, browser profiles  |
+| network (model API, caches, registries)                                      | session D-Bus, `systemd --user`, Nextcloud client |
+| `/dev/kvm`: QEMU VMs incl. Windows (winvm)                                   | `/run/secrets`, Docker and libvirt system sockets |
 
 ## Why today's setup is not a boundary
 
@@ -47,12 +47,12 @@ repository and sees only what that needs:
 
 ## Options
 
-| | Boundary | VMs (`/dev/kvm`) | Effort, friction |
-| --- | --- | --- | --- |
-| A. Claude Code's built-in sandbox (`sandbox.*`, bwrap + socat) | Bash and its children only; not the Read/Edit/Write tools, hooks, MCP or LSP servers, nor Codex run on its own | `/dev/kvm` must be allowed | settings only |
-| B. **bubblewrap jail, same uid** | mount namespace: only bound paths exist; `no_new_privs` makes `sudo` and other setuid useless; own PID namespace | yes (`/dev/kvm` opens) | one Nix-built wrapper; files keep your ownership |
-| C. Separate Unix user per agent | kernel file permissions | yes (`/dev/kvm` is 0666) | shared group/ACLs on every repo, `safe.directory`, two owners per file |
-| D. MicroVM per project (microvm.nix) | own kernel | nested KVM only, slow for Windows | store sharing via virtiofs, more RAM, per-VM networking |
+|                                                                | Boundary                                                                                                         | VMs (`/dev/kvm`)                  | Effort, friction                                                       |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------- |
+| A. Claude Code's built-in sandbox (`sandbox.*`, bwrap + socat) | Bash and its children only; not the Read/Edit/Write tools, hooks, MCP or LSP servers, nor Codex run on its own   | `/dev/kvm` must be allowed        | settings only                                                          |
+| B. **bubblewrap jail, same uid**                               | mount namespace: only bound paths exist; `no_new_privs` makes `sudo` and other setuid useless; own PID namespace | yes (`/dev/kvm` opens)            | one Nix-built wrapper; files keep your ownership                       |
+| C. Separate Unix user per agent                                | kernel file permissions                                                                                          | yes (`/dev/kvm` is 0666)          | shared group/ACLs on every repo, `safe.directory`, two owners per file |
+| D. MicroVM per project (microvm.nix)                           | own kernel                                                                                                       | nested KVM only, slow for Windows | store sharing via virtiofs, more RAM, per-VM networking                |
 
 ## Design: one jail per repository, you work inside it too
 

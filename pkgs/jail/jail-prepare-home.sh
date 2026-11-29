@@ -2,7 +2,10 @@ h=/tmp/home
 files=$1
 root=$2
 shift 2
-fail() { echo "jail: preparing the jail home failed at: $1" >&2; exit 1; }
+fail() {
+  echo "jail: preparing the jail home failed at: $1" >&2
+  exit 1
+}
 # bwrap cannot mount on or below a symlink: drop links the jail made there;
 # for a folder's mount point (a trailing /), also files on the way
 unlink_mounts() {

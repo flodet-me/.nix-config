@@ -7,6 +7,7 @@
 Opens Notepad in the VM, types into it, reads the text back and saves a
 screenshot. Copy the WinAppDriver class into your own tests.
 """
+
 import sys
 
 from appium import webdriver
@@ -20,32 +21,37 @@ class WinAppDriver(webdriver.Remote):
 
     def execute(self, driver_command, params=None):
         # It only reads the legacy 'desiredCapabilities', without 'appium:' prefixes.
-        if driver_command == 'newSession':
-            caps = params['capabilities']['alwaysMatch']
-            params = {**params, 'desiredCapabilities': {k.split(':', 1)[-1]: v for k, v in caps.items()}}
+        if driver_command == "newSession":
+            caps = params["capabilities"]["alwaysMatch"]
+            params = {
+                **params,
+                "desiredCapabilities": {
+                    k.split(":", 1)[-1]: v for k, v in caps.items()
+                },
+            }
         return super().execute(driver_command, params)
 
     def _unwrap_value(self, value):
         # It returns elements as {'ELEMENT': id}, which Selenium 4 no longer converts.
-        if isinstance(value, dict) and 'ELEMENT' in value:
-            return self.create_web_element(value['ELEMENT'])
+        if isinstance(value, dict) and "ELEMENT" in value:
+            return self.create_web_element(value["ELEMENT"])
         return super()._unwrap_value(value)
 
 
 def main():
-    port = sys.argv[1] if len(sys.argv) > 1 else '47230'
+    port = sys.argv[1] if len(sys.argv) > 1 else "47230"
     opts = WindowsOptions()
-    opts.app = r'C:\Windows\System32\notepad.exe'   # or an AppUserModelId, or 'Root' for the desktop
-    driver = WinAppDriver(f'http://127.0.0.1:{port}', options=opts)
+    opts.app = r"C:\Windows\System32\notepad.exe"  # or an AppUserModelId, or 'Root' for the desktop
+    driver = WinAppDriver(f"http://127.0.0.1:{port}", options=opts)
     try:
-        edit = driver.find_element(AppiumBy.CLASS_NAME, 'Edit')
-        edit.send_keys('hello from the host')
-        print('text in Notepad:', edit.text)
-        driver.get_screenshot_as_file('uitest.png')
-        print('screenshot: uitest.png')
+        edit = driver.find_element(AppiumBy.CLASS_NAME, "Edit")
+        edit.send_keys("hello from the host")
+        print("text in Notepad:", edit.text)
+        driver.get_screenshot_as_file("uitest.png")
+        print("screenshot: uitest.png")
     finally:
         driver.quit()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

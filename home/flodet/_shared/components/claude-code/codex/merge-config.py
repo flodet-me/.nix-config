@@ -46,7 +46,9 @@ for key, value in managed.items():
     else:
         current[key] = value
 
-file_descriptor, temporary_name = tempfile.mkstemp(dir=target.parent, prefix=".codex-config-")
+file_descriptor, temporary_name = tempfile.mkstemp(
+    dir=target.parent, prefix=".codex-config-"
+)
 try:
     with os.fdopen(file_descriptor, "w") as temporary_file:
         temporary_file.write(tomlkit.dumps(current))

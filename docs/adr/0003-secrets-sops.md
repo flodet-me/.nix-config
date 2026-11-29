@@ -19,7 +19,7 @@ other tools is not recorded.
 2. agenix or secrets kept outside the repository (obvious alternatives;
    reason for not choosing them not recorded).
 3. A private secrets repository: noted in docs/secrets.md as only worth it
-   if the secret *names* must be hidden; not done.
+   if the secret _names_ must be hidden; not done.
 
 ## Decision
 

@@ -1,8 +1,5 @@
 {
   "permissions": {
-    "allow": [
-      "Bash(nix eval *)",
-      "Bash(git check-ignore *)"
-    ]
+    "allow": ["Bash(nix eval *)", "Bash(git check-ignore *)"]
   }
 }

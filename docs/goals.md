@@ -10,7 +10,7 @@ git show fc929d4:docs/goals.md              # G-1 to G-6, the last full version
 git log -p --grep 'G-<n>' -- docs/goals.md  # one goal's history
 ```
 
-## G-15 Neovim as the IDE  (status: open)
+## G-15 Neovim as the IDE (status: open)
 
 Goal: "Do them and only use supported and update packages." (the suggestions of 2026-11-29: editor basics,
 formatting through treefmt with inline lint, C# and Rust tooling with tests, Git, tasks and terminal; project
@@ -42,16 +42,16 @@ Assumptions:
   own Lua, diffs are `codediff.nvim` or the built-in `nvim.difftool`.
 - Project specifics (servers, formatters, debugger, test tools, treefmt.toml, .nvim.lua) stay in the project.
 
-| Item | What | Status | Commit |
-|---|---|---|---|
-| I1 | Editor basics: completion (Tab, ghost text, snippets, cmdline), diagnostics inline and in quickfix, code action hint, inlay hints, pickers, grug-far, gitsigns keys, dropbar, treesitter-context, undotree/difftool | done | e5aec7c |
-| I2 | Formatting through treefmt (conform.nvim), typos-lsp and markdownlint inline | done | a541a3f |
-| I3 | Rust: rustaceanvim (code lens, runnables), crates.nvim, neotest | done | 5baa72f |
-| I4 | Git: neogit with a maintained diff view | open | |
-| I5 | Tasks and terminal: build into quickfix, project check, toggle terminal | open | |
-| I6 | C#: easy-dotnet.nvim with the EasyDotnet tool packaged in pkgs/, no self-install | open | |
+| Item | What                                                                                                                                                                                                                | Status | Commit  |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------- |
+| I1   | Editor basics: completion (Tab, ghost text, snippets, cmdline), diagnostics inline and in quickfix, code action hint, inlay hints, pickers, grug-far, gitsigns keys, dropbar, treesitter-context, undotree/difftool | done   | e5aec7c |
+| I2   | Formatting through treefmt (conform.nvim), typos-lsp and markdownlint inline                                                                                                                                        | done   | a541a3f |
+| I3   | Rust: rustaceanvim (code lens, runnables), crates.nvim, neotest                                                                                                                                                     | done   | 5baa72f |
+| I4   | Git: neogit with a maintained diff view                                                                                                                                                                             | open   |         |
+| I5   | Tasks and terminal: build into quickfix, project check, toggle terminal                                                                                                                                             | open   |         |
+| I6   | C#: easy-dotnet.nvim with the EasyDotnet tool packaged in pkgs/, no self-install                                                                                                                                    | open   |         |
 
-## G-16 Deterministic formatting for the whole repo  (status: open)
+## G-16 Deterministic formatting for the whole repo (status: open)
 
 Goal: "also apply a formatting that is deterministic and easily doable to this repo, like we already did in
 templates. Like every formatting should always result in the same reulst for every file in the repo that has text"
@@ -72,6 +72,6 @@ Assumptions: the same formatter set and `fmt-pipe` pattern as ~/Projects/templat
 taplo, shfmt + shellcheck, stylua, ruff for Python, xmlstarlet for XML, GNU sed for text without a language). Runs
 after G-15 I3 merges (a repo-wide reformat would conflict with the open Neovim branch); G-15 I4-I6 branch from it.
 
-| Item | What | Status | Commit |
-|---|---|---|---|
-| J1 | treefmt for every text file, check + flake check, reformat commit, blame-ignore | open | |
+| Item | What                                                                            | Status | Commit |
+| ---- | ------------------------------------------------------------------------------- | ------ | ------ |
+| J1   | treefmt for every text file, check + flake check, reformat commit, blame-ignore | open   |        |

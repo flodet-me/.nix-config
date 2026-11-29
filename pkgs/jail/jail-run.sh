@@ -3,8 +3,14 @@ tcp=(-t none)
 [ -z "$2" ] || tcp=(--host-lo-to-ns-lo -t "127.0.0.1/$2")
 shift 3
 binds=()
-while [ $# -ge 2 ] && [ "$1" != -- ]; do binds+=("$1" "$2"); shift 2; done
-[ "${1:-}" = -- ] || { echo "jail-run: no -- after the binds" >&2; exit 2; }
+while [ $# -ge 2 ] && [ "$1" != -- ]; do
+  binds+=("$1" "$2")
+  shift 2
+done
+[ "${1:-}" = -- ] || {
+  echo "jail-run: no -- after the binds" >&2
+  exit 2
+}
 shift
 # the proxy leaves its socket behind when stopped by a signal
 cleanup() { [ -z "$bus" ] || rm -f "$bus"; }
@@ -15,7 +21,10 @@ if [ -n "$bus" ]; then
   # (pasta closes inherited fds), so the proxy ends with this script.
   exec {ready}< <(exec xdg-dbus-proxy --fd=1 "unix:path=${XDG_RUNTIME_DIR:?}/bus" "$bus" \
     --filter --talk=org.freedesktop.Notifications)
-  read -r -N1 -t 10 -u "$ready" _ || { echo "jail: starting the D-Bus proxy failed" >&2; exit 1; }
+  read -r -N1 -t 10 -u "$ready" _ || {
+    echo "jail: starting the D-Bus proxy failed" >&2
+    exit 1
+  }
 fi
 # Only PORTS forwarded into the namespace (host 127.0.0.1 to its
 # 127.0.0.1), nothing out to the host's ports, the host's loopback not
@@ -103,7 +112,10 @@ for s in TERM INT HUP; do
 done
 rc=0
 wait "$pid" || rc=$?
-while kill -0 "$pid" 2>/dev/null; do rc=0; wait "$pid" || rc=$?; done
+while kill -0 "$pid" 2>/dev/null; do
+  rc=0
+  wait "$pid" || rc=$?
+done
 if [ -n "$sig" ]; then
   cleanup
   trap - EXIT "$sig"

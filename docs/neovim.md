@@ -125,6 +125,7 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
 
   Format on save waits up to 5 s (`dotnet format` alone takes over 1 s), then
   saves the file as it is.
+
 - **Lint inline:** `typos-lsp` (spelling) and `markdownlint-cli2` for
   Markdown (`nvim-lint`, on opening, saving and leaving Insert mode), each
   only when the project's dev shell has it. markdownlint reads the buffer and
@@ -150,48 +151,48 @@ plain. The flake check `neovim` drives both in tmux. Longer lessons:
 
 Keys (leader is Space; `which-key` shows the rest):
 
-| Key | Action |
-| --- | --- |
-| `<leader>ff` / `fo` / `fg` / `fw` / `fb` / `fh` / `fr` | files, recent files, grep, grep the word, buffers, help, resume picker |
-| `<leader>fk` / `fc` / `fd` / `fs` | keys, commands, workspace diagnostics, workspace symbols |
-| `<leader>sr` (normal, visual) | search and replace in the project (grug-far) |
-| `<leader>fe` | file explorer (`mini.files`): `l` open, `h` up, `q` close, edit names and `=` applies, `g?` help |
-| `<leader>?` | the cheat sheet |
-| `gd` / `gD` | definition (fzf-lua), declaration |
-| `grr`, `gri`, `gO` | references, implementations, symbols of the file (fzf-lua lists) |
-| `K`, `grn`, `gra` | Neovim defaults: hover, rename, code action |
-| `<leader>ca` (normal, visual) | code actions |
-| `[d` / `]d`, `<leader>e`, `<leader>xx` | previous/next diagnostic, line diagnostics, all diagnostics in the quickfix list |
-| `<leader>cf`, `<leader>ch`, `<leader>cl` | format, toggle inlay hints, run the code lens of the line |
-| `Tab` / `S-Tab`, `Enter`, `<C-space>`, `<C-n>`/`<C-p>`, `<C-e>` | completion: take the first or picked item / next snippet field, previous; take a picked item; open; move; close |
-| `]h` / `[h`, `<leader>hs` / `hr` / `hp` / `hb` / `hd` | next/previous git change; stage, reset (also on a visual selection), preview, blame the line, diff against the index |
-| `<leader>u` | undo tree |
-| `F5` / `<leader>dc`, `S-F5` / `<leader>dq` | debug: build and start or continue, stop |
-| `F9` / `<leader>db`, `<leader>dB` | breakpoint, breakpoint with a condition |
-| `F10` / `<leader>dn`, `F11` / `<leader>di`, `S-F11` / `<leader>do` | step over, into, out |
-| `<leader>dr`, `<leader>dl`, `<leader>dw`, `<leader>dv` | run to the cursor, run the last again, watch the word, panel |
-| `<leader>tr` / `tf` / `ta`, `<leader>td`, `<leader>tq` | tests: run the nearest, the file's, all; debug the nearest; stop |
-| `<leader>ts` / `to` / `tp` | tests: summary, output of the nearest, output panel |
-| `<leader>rr` / `rt` / `rd` (Rust) | runnables, testables (neotest), debuggables |
-| `<leader>rm` / `re` / `rx` / `rc` / `rp` (Rust) | expand macro, explain error, the error as cargo prints it, open `Cargo.toml`, parent module |
-| `<leader>ru` / `rU` / `rv` (`Cargo.toml`) | update the crate, upgrade it, its versions |
+| Key                                                                | Action                                                                                                               |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `<leader>ff` / `fo` / `fg` / `fw` / `fb` / `fh` / `fr`             | files, recent files, grep, grep the word, buffers, help, resume picker                                               |
+| `<leader>fk` / `fc` / `fd` / `fs`                                  | keys, commands, workspace diagnostics, workspace symbols                                                             |
+| `<leader>sr` (normal, visual)                                      | search and replace in the project (grug-far)                                                                         |
+| `<leader>fe`                                                       | file explorer (`mini.files`): `l` open, `h` up, `q` close, edit names and `=` applies, `g?` help                     |
+| `<leader>?`                                                        | the cheat sheet                                                                                                      |
+| `gd` / `gD`                                                        | definition (fzf-lua), declaration                                                                                    |
+| `grr`, `gri`, `gO`                                                 | references, implementations, symbols of the file (fzf-lua lists)                                                     |
+| `K`, `grn`, `gra`                                                  | Neovim defaults: hover, rename, code action                                                                          |
+| `<leader>ca` (normal, visual)                                      | code actions                                                                                                         |
+| `[d` / `]d`, `<leader>e`, `<leader>xx`                             | previous/next diagnostic, line diagnostics, all diagnostics in the quickfix list                                     |
+| `<leader>cf`, `<leader>ch`, `<leader>cl`                           | format, toggle inlay hints, run the code lens of the line                                                            |
+| `Tab` / `S-Tab`, `Enter`, `<C-space>`, `<C-n>`/`<C-p>`, `<C-e>`    | completion: take the first or picked item / next snippet field, previous; take a picked item; open; move; close      |
+| `]h` / `[h`, `<leader>hs` / `hr` / `hp` / `hb` / `hd`              | next/previous git change; stage, reset (also on a visual selection), preview, blame the line, diff against the index |
+| `<leader>u`                                                        | undo tree                                                                                                            |
+| `F5` / `<leader>dc`, `S-F5` / `<leader>dq`                         | debug: build and start or continue, stop                                                                             |
+| `F9` / `<leader>db`, `<leader>dB`                                  | breakpoint, breakpoint with a condition                                                                              |
+| `F10` / `<leader>dn`, `F11` / `<leader>di`, `S-F11` / `<leader>do` | step over, into, out                                                                                                 |
+| `<leader>dr`, `<leader>dl`, `<leader>dw`, `<leader>dv`             | run to the cursor, run the last again, watch the word, panel                                                         |
+| `<leader>tr` / `tf` / `ta`, `<leader>td`, `<leader>tq`             | tests: run the nearest, the file's, all; debug the nearest; stop                                                     |
+| `<leader>ts` / `to` / `tp`                                         | tests: summary, output of the nearest, output panel                                                                  |
+| `<leader>rr` / `rt` / `rd` (Rust)                                  | runnables, testables (neotest), debuggables                                                                          |
+| `<leader>rm` / `re` / `rx` / `rc` / `rp` (Rust)                    | expand macro, explain error, the error as cargo prints it, open `Cargo.toml`, parent module                          |
+| `<leader>ru` / `rU` / `rv` (`Cargo.toml`)                          | update the crate, upgrade it, its versions                                                                           |
 
 Plugins added for G-15 and why they count as maintained (in the locked
 nixpkgs, not archived, a commit since 2026-05-29; the date is that of the
 locked version):
 
-| Plugin | Locked version | Commit date |
-| --- | --- | --- |
-| `friendly-snippets` | 0-unstable-2026-11-08 | 2026-11-08 |
-| `grug-far.nvim` | 1.6.78 (luarocks, commit `11595bf`) | 2026-08-13 |
-| `dropbar.nvim` | 14.2.1-unstable-2026-11-15 | 2026-11-15 |
-| `nvim-treesitter-context` | 1.0.0-unstable-2026-10-09 | 2026-10-09 |
-| `conform.nvim` | 9.1.0-unstable-2026-08-11 (commit `016802d`) | 2026-08-11 |
-| `nvim-lint` | 05-unstable-2026-10-29 (commit `52107ce`, Codeberg) | 2026-10-29 |
-| `rustaceanvim` | 9.2.2 (tag `v9.2.2`; upstream's last commit 2026-11-27) | 2026-10-26 |
-| `crates.nvim` | 0.7.1-unstable-2026-09-12 (commit `7039bc1`, upstream's last) | 2026-09-12 |
-| `neotest` | 5.20.0 (commit `1c529a1`; upstream's last commit 2026-08-16) | 2026-07-24 |
-| `nvim-nio` (neotest's library) | 1.10.1 (commit `21f5324`; upstream's last commit 2026-07-15) | 2025-01-20 |
+| Plugin                         | Locked version                                                | Commit date |
+| ------------------------------ | ------------------------------------------------------------- | ----------- |
+| `friendly-snippets`            | 0-unstable-2026-11-08                                         | 2026-11-08  |
+| `grug-far.nvim`                | 1.6.78 (luarocks, commit `11595bf`)                           | 2026-08-13  |
+| `dropbar.nvim`                 | 14.2.1-unstable-2026-11-15                                    | 2026-11-15  |
+| `nvim-treesitter-context`      | 1.0.0-unstable-2026-10-09                                     | 2026-10-09  |
+| `conform.nvim`                 | 9.1.0-unstable-2026-08-11 (commit `016802d`)                  | 2026-08-11  |
+| `nvim-lint`                    | 05-unstable-2026-10-29 (commit `52107ce`, Codeberg)           | 2026-10-29  |
+| `rustaceanvim`                 | 9.2.2 (tag `v9.2.2`; upstream's last commit 2026-11-27)       | 2026-10-26  |
+| `crates.nvim`                  | 0.7.1-unstable-2026-09-12 (commit `7039bc1`, upstream's last) | 2026-09-12  |
+| `neotest`                      | 5.20.0 (commit `1c529a1`; upstream's last commit 2026-08-16)  | 2026-07-24  |
+| `nvim-nio` (neotest's library) | 1.10.1 (commit `21f5324`; upstream's last commit 2026-07-15)  | 2025-01-20  |
 
 Not used, though common: `trouble.nvim` (last commit 2025-10), `snacks.nvim`,
 `overseer.nvim` (2026-05), `toggleterm.nvim` (2025-03), `diffview.nvim`

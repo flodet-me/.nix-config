@@ -16,4 +16,9 @@ shell_environment_policy.ignore_default_excludes = false
 
 # Keep the CLI footer useful at a glance, like Claude's status line.
 [tui]
-status_line = ["model-with-reasoning", "context-remaining", "git-branch", "current-dir"]
+status_line = [
+  "model-with-reasoning",
+  "context-remaining",
+  "git-branch",
+  "current-dir",
+]

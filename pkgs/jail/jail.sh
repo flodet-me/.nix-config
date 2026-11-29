@@ -31,7 +31,11 @@ take_file() {
   file=$2
 }
 case ${1-} in config | list | status | stop | reset | push | rdp | help) cmd=$1 && shift ;; esac
-case ${1-} in -h | --help) echo "$usage"; exit 0 ;; esac
+case ${1-} in -h | --help)
+  echo "$usage"
+  exit 0
+  ;;
+esac
 case $cmd in
   list | status | stop | reset | push | rdp) [ -z "${JAIL:-}" ] || die "$cmd is on the host only (this is jail $JAIL)" ;;
 esac
@@ -44,7 +48,8 @@ if [ "$cmd" = push ]; then
       if [ $# -gt 0 ] && [ -d "$1" ] && n=$(resolve "$PWD" 2>/dev/null && jail_name "$root") &&
         git --git-dir="$jails/$n/mirror.git" show-ref --verify -q "refs/heads/$1" 2>/dev/null; then
         die "push: $1 is a folder here and a branch: jail push ./$1 (the folder) or jail push . $1 (the branch)"
-      fi ;;
+      fi
+      ;;
   esac
   if [ $# -gt 0 ] && [ -d "$1" ]; then dir=$1 && shift; fi
   exec @jailPush@/bin/jail-push "$dir" "$@"
@@ -53,10 +58,17 @@ elif [ "$cmd" = rdp ]; then
   pos=() clip="" fargs=()
   while [ $# -gt 0 ]; do
     case $1 in
-      --) shift; fargs=("$@"); break ;;
+      --)
+        shift
+        fargs=("$@")
+        break
+        ;;
       --clipboard) clip=1 ;;
       -*) die "$usage" ;;
-      *) [ ${#pos[@]} -lt 2 ] || die "$usage"; pos+=("$1") ;;
+      *)
+        [ ${#pos[@]} -lt 2 ] || die "$usage"
+        pos+=("$1")
+        ;;
     esac
     shift
   done
@@ -65,10 +77,20 @@ elif [ -n "$cmd" ]; then
   nargs=$#
   while [ $# -gt 0 ]; do
     case $1 in
-      --file) [ "$cmd" = config ] || die "$usage"; take_file "$@"; shift ;;
-      --approved | --home | --all) [ -z "$flag" ] || die "$usage"; flag=$1 ;;
+      --file)
+        [ "$cmd" = config ] || die "$usage"
+        take_file "$@"
+        shift
+        ;;
+      --approved | --home | --all)
+        [ -z "$flag" ] || die "$usage"
+        flag=$1
+        ;;
       -*) die "$usage" ;;
-      *) [ -z "$arg" ] || die "$usage"; arg=$1 ;;
+      *)
+        [ -z "$arg" ] || die "$usage"
+        arg=$1
+        ;;
     esac
     shift
   done
@@ -80,7 +102,10 @@ elif [ -n "$cmd" ]; then
     reset/*) ;;
     *) die "$usage" ;;
   esac
-  [ "$cmd" != help ] || { echo "$usage"; exit 0; }
+  [ "$cmd" != help ] || {
+    echo "$usage"
+    exit 0
+  }
   dir=${arg:-$PWD}
 else
   # [--file FILE] and DIR in either order, up to --
@@ -114,29 +139,62 @@ bind_path() {
   local p=$1 real x
   # shellcheck disable=SC2088 # a literal ~ from the file
   case $p in "~") p=$HOME ;; "~/"*) p=$HOME/${p#"~/"} ;; esac
-  [[ $p == /* ]] || { echo "not an absolute path or ~/..."; return 1; }
+  [[ $p == /* ]] || {
+    echo "not an absolute path or ~/..."
+    return 1
+  }
   while [[ $p == */ && $p != / ]]; do p=${p%/}; done
   # jail config inside a jail does not see the host's paths
   if [ -z "$nohost" ]; then
-    real=$(realpath -e -- "$p" 2>/dev/null) || { echo "does not exist"; return 1; }
-    [ "$real" = "$p" ] || { echo "goes through a symlink or is not canonical (it is $(esc "$real"))"; return 1; }
-    [ -d "$p" ] || [ -f "$p" ] || { echo "is not a directory or regular file"; return 1; }
+    real=$(realpath -e -- "$p" 2>/dev/null) || {
+      echo "does not exist"
+      return 1
+    }
+    [ "$real" = "$p" ] || {
+      echo "goes through a symlink or is not canonical (it is $(esc "$real"))"
+      return 1
+    }
+    [ -d "$p" ] || [ -f "$p" ] || {
+      echo "is not a directory or regular file"
+      return 1
+    }
   else
     # without the host's paths: at least no . or .. (the comparisons below are textual)
-    real=$(realpath -sm -- "$p") && [ "$real" = "$p" ] || { echo "is not canonical (it is $(esc "$real"))"; return 1; }
+    real=$(realpath -sm -- "$p") && [ "$real" = "$p" ] || {
+      echo "is not canonical (it is $(esc "$real"))"
+      return 1
+    }
   fi
   # /.snapshots and /persist hold copies of the home and the host state
   for x in /nix /run /proc /dev /etc /sys /.snapshots /persist; do
-    ! within "$p" "$x" || { echo "is in $x"; return 1; }
+    ! within "$p" "$x" || {
+      echo "is in $x"
+      return 1
+    }
   done
-  [ "$p" != /tmp ] || { echo "is /tmp"; return 1; }
+  [ "$p" != /tmp ] || {
+    echo "is /tmp"
+    return 1
+  }
   for x in "$HOME" "$HOME/.local/share/jails" "$HOME/.cache" "$root"; do
-    ! within "$x" "$p" || { echo "is or contains $x"; return 1; }
+    ! within "$x" "$p" || {
+      echo "is or contains $x"
+      return 1
+    }
   done
-  ! within "$p" "$HOME/.local/share/jails" || { echo "is in the jails' state"; return 1; }
+  ! within "$p" "$HOME/.local/share/jails" || {
+    echo "is in the jails' state"
+    return 1
+  }
   # the jail's ~/.cache is its own (~/.cache/jails/<name>): a bind below it would land in there
-  ! within "$p" "$HOME/.cache" || { echo "is in $HOME/.cache, the jail has its own"; return 1; }
-  ! within "$p" "$root" || { echo "is in the repository"; return 1; }
+  ! within "$p" "$HOME/.cache" || {
+    echo "is in $HOME/.cache, the jail has its own"
+    return 1
+  }
+  ! within "$p" "$root" || {
+    echo "is in the repository"
+    return 1
+  }
   # keys, logins, transcripts; with rw also what your host session runs or loads
   local sensitive=(.ssh .gnupg .claude .codex .claude.json .local/share/keyrings .password-store) ro_only=()
   [ "$2" = ro ] || ro_only=(.config .local/state .local/bin brain)
@@ -166,14 +224,16 @@ parse() {
             [[ " ${ports[*]} " == *" $val "* ]] || ports+=("$val")
           else
             p="a port is a number from 1024 to 65535"
-          fi ;;
+          fi
+          ;;
         ro | rw)
           if p=$(bind_path "$val" "$key"); then
             fdbinds+=("$key" "$p")
             # a link the jail plants in its home at the mount point goes (prepare)
             [[ $p != "$HOME"/* ]] || mounts+=("$p")
             p=
-          fi ;;
+          fi
+          ;;
         # podman and docker inside (docs/jail.md, Containers)
         containers) [ -z "$val" ] && containers=1 || p="containers takes no value" ;;
         # the host's Windows base images and their key, read-only (docs/jail.md, Windows VMs)
@@ -181,7 +241,10 @@ parse() {
         *) p="unknown keyword (port, ro, rw, containers, winvm)" ;;
       esac
     fi
-    [ -z "$p" ] || { echo "jail: ${2:-.jail} line $n: $(esc "$line"): $p" >&2; return 1; }
+    [ -z "$p" ] || {
+      echo "jail: ${2:-.jail} line $n: $(esc "$line"): $p" >&2
+      return 1
+    }
   done <<<"$1"
 }
 # ports, then the ro and rw paths parse added after fdbinds' first $1 entries
@@ -256,7 +319,10 @@ oneoffs() {
     { read -r c <"$p/comm" && [ "$c" = jail-run ] && mapfile -d '' -t a <"$p/cmdline" && read -r c <"$p/cgroup"; } 2>/dev/null || continue
     [[ $c != */jail-*.service ]] || continue
     for ((i = 0; i + 1 < ${#a[@]}; i++)); do
-      [ "${a[i]}" != "rw:$HOME/.cache" ] || { printf '%s\n' "${a[i + 1]#"$HOME/.cache/jails/"}"; break; }
+      [ "${a[i]}" != "rw:$HOME/.cache" ] || {
+        printf '%s\n' "${a[i + 1]#"$HOME/.cache/jails/"}"
+        break
+      }
     done
   done
 }
@@ -274,8 +340,14 @@ size() {
 jail_state() {
   local conf="" new why src s
   src=$(recorded)
-  [ ! -e "$state/jail.approved" ] || conf=$(cat "$state/jail.approved") || { echo "?"; return 0; }
-  if [ -n "$src" ]; then { exec 4<"${src%/*}/"; } 2>/dev/null; else exec 4<"$1"; fi || { echo "?"; return 0; }
+  [ ! -e "$state/jail.approved" ] || conf=$(cat "$state/jail.approved") || {
+    echo "?"
+    return 0
+  }
+  if [ -n "$src" ]; then { exec 4<"${src%/*}/"; } 2>/dev/null; else exec 4<"$1"; fi || {
+    echo "?"
+    return 0
+  }
   if read_jail "${src##*/}"; then
     if [ "$new" = "$conf" ]; then s=approved; else s=pending; fi
   elif [ -n "$why" ]; then
@@ -321,7 +393,10 @@ if [ "$cmd" = stop ]; then
         stopped+=("jail-$name")
       fi
     done
-    [ ${#stopped[@]} -gt 0 ] || { echo "jail stop: no shared jail runs"; exit 0; }
+    [ ${#stopped[@]} -gt 0 ] || {
+      echo "jail stop: no shared jail runs"
+      exit 0
+    }
     echo "jail stop: stopped ${stopped[*]}"
     exit 0
   fi
@@ -353,7 +428,10 @@ if [ "$cmd" = reset ]; then
   esac
   there=()
   for p in "${del[@]}"; do [ ! -e "$p" ] && [ ! -L "$p" ] || there+=("$p"); done
-  [ ${#there[@]} -gt 0 ] || { echo "jail reset: nothing to delete for $name"; exit 0; }
+  [ ${#there[@]} -gt 0 ] || {
+    echo "jail reset: nothing to delete for $name"
+    exit 0
+  }
   echo "jail reset: deletes"
   for p in "${there[@]}"; do echo "  $(esc "$p")"; done
   [ "$flag" != --all ] || echo "jail reset: the next start records the push URL again from the repository, which jailed code may have changed: check the URL it prints"
@@ -395,18 +473,30 @@ if [ "$cmd" = rdp ]; then
   # VM $1's slot (winvm: its port offset), or why not
   slot_of() {
     local d=$vms/$1 f=/proc/self/fd/6/slot s
-    [ -e "$d" ] || [ -L "$d" ] || { echo "no such VM"; return 1; }
+    [ -e "$d" ] || [ -L "$d" ] || {
+      echo "no such VM"
+      return 1
+    }
     { exec 6<"$d/."; } 2>/dev/null && [ "$(readlink /proc/self/fd/6)" = "$d" ] ||
-      { echo "its folder is a link or not a plain folder"; return 1; }
+      {
+        echo "its folder is a link or not a plain folder"
+        return 1
+      }
     if [ -e "$f" ] || [ -L "$f" ]; then
-      s=$(read_data "$f") || { echo "its slot file is not a regular file (a link?)"; return 1; }
+      s=$(read_data "$f") || {
+        echo "its slot file is not a regular file (a link?)"
+        return 1
+      }
     elif [ "$1" = default ]; then
       s=0 # winvm's VM default: slot 0 without a file
     else
       echo "it has no slot file"
       return 1
     fi
-    [[ $s =~ ^(0|[1-9][0-9]?)$ ]] || { echo "its slot $(esc "$s") is not a number from 0 to 99"; return 1; }
+    [[ $s =~ ^(0|[1-9][0-9]?)$ ]] || {
+      echo "its slot $(esc "$s") is not a number from 0 to 99"
+      return 1
+    }
     echo "$s"
   }
   if [ -z "$vm" ]; then
@@ -419,8 +509,12 @@ if [ "$cmd" = rdp ]; then
       0) die "jail $name has no VMs (in the jail: winvm new NAME)" ;;
       1) vm=${list[0]%% *} ;;
       *)
-        { echo "jail rdp: jail $name has ${#list[@]} VMs; name one: jail rdp $name VM"; printf '  %s\n' "${list[@]}"; } >&2
-        exit 1 ;;
+        {
+          echo "jail rdp: jail $name has ${#list[@]} VMs; name one: jail rdp $name VM"
+          printf '  %s\n' "${list[@]}"
+        } >&2
+        exit 1
+        ;;
     esac
   fi
   exec 5<&-
@@ -540,7 +634,8 @@ if [ "$cmd" = config ] || [ "$cmd" = status ]; then
     else
       echo "in effect in this jail: $JAIL_IN_EFFECT"
       [ -z "${JAIL_APPLIED_FROM:-}" ] || echo "applied from: $(esc "$JAIL_APPLIED_FROM")"
-      if [ -z "$cmp" ]; then :
+      if [ -z "$cmp" ]; then
+        :
       elif [ "$(sha "$new")" = "${JAIL_APPLIED_SHA256:-}" ]; then
         echo "$lbl matches what is in effect in this jail"
       else
@@ -562,7 +657,8 @@ if [ "$cmd" = config ] || [ "$cmd" = status ]; then
         echo "approved: $approved no longer applies (the line above); the next start stops until .jail changes and you approve it"
       fi
     fi
-    if [ -z "$cmp" ]; then :
+    if [ -z "$cmp" ]; then
+      :
     elif [ "$new" = "$conf" ]; then
       echo "$lbl matches the approved copy (applied at the next start; a running shared jail keeps what it started with)"
     else
@@ -668,8 +764,10 @@ host_entries() {
   for e in "$HOME/$1"/* "$HOME/$1"/.*; do
     n=${e##*/}
     [ -e "$e" ] && [ "$n" != . ] && [ "$n" != .. ] || continue
-    if [[ $n == @($2) ]]; then args+=(--bind "$e" "$e")
-    elif [[ $n != @($3) ]]; then args+=(--ro-bind "$e" "$e")
+    if [[ $n == @($2) ]]; then
+      args+=(--bind "$e" "$e")
+    elif [[ $n != @($3) ]]; then
+      args+=(--ro-bind "$e" "$e")
     else continue; fi
     mounts+=("$e")
   done
@@ -682,7 +780,7 @@ if [ -d "$HOME/.claude/plugins/data" ]; then
   mkdir -p "$state/claude-plugin-data"
   args+=(--bind "$state/claude-plugin-data" "$HOME/.claude/plugins/data")
 fi
-bind --ro-bind "$HOME/.local/bin" # graphify
+bind --ro-bind "$HOME/.local/bin"            # graphify
 bind --ro-bind "$HOME/.local/share/uv/tools" # its venv
 # the repository, the cache and .jail's paths: opened and checked by jail-binds, bound by fd here
 fdbinds=(rw "$root" "rw:$HOME/.cache" "$cache")
@@ -692,7 +790,10 @@ args+=(--args 5 --chdir "$cwd")
 # 127.0.0.53) with only its search and options lines. Written outside
 # the jail's reach and replaced whole, a running jail keeps its copy.
 if [ -e /etc/resolv.conf ]; then
-  if ! { { grep -E '^(search|domain|options)([[:space:]]|$)' /etc/resolv.conf || true; echo "nameserver 169.254.1.1"; } >"$state/resolv.conf.$$" &&
+  if ! { {
+    grep -E '^(search|domain|options)([[:space:]]|$)' /etc/resolv.conf || true
+    echo "nameserver 169.254.1.1"
+  } >"$state/resolv.conf.$$" &&
     mv "$state/resolv.conf.$$" "$state/resolv.conf"; }; then
     die "cannot write $state/resolv.conf"
   fi
@@ -787,11 +888,14 @@ load_config() {
       echo "jail: port $p: 127.0.0.1:$p is in use on the host (by this repository's shared jail?), not forwarded" >&2
     fi
   done
-  portspec=$(IFS=,; echo "${fwd[*]}")
+  portspec=$(
+    IFS=,
+    echo "${fwd[*]}"
+  )
   # for jail config inside: what this jail got, and from which .jail
   applied_sha=$(sha "$conf")
   env+=(--setenv JAIL_IN_EFFECT "$(ports=("${fwd[@]}") && in_effect "$base")" --setenv JAIL_APPLIED_SHA256 "$applied_sha"
-    --setenv JAIL_APPLIED_FROM "${from:-$root/.jail}")
+  --setenv JAIL_APPLIED_FROM "${from:-$root/.jail}")
 }
 # the approved copy's source, next to it: FILE's path or .jail
 record_source() {
@@ -917,7 +1021,10 @@ if ! alive; then
     @jailRun@/bin/jail-run "$bus" "$portspec" "$containers" "${fdbinds[@]}" -- "${args[@]}" --bind "$sockdir" "$sockdir" "${env[@]}" -- \
     "${init[@]}" @runtimeShell@ -c "$keepalive" sh @tmux@/bin/tmux "$sock" @tmuxConf@ 9>&- ||
     echo "jail: jail-$name did not start, maybe it is starting already" >&2
-  for _ in $(seq 50); do alive && break; sleep 0.2; done
+  for _ in $(seq 50); do
+    alive && break
+    sleep 0.2
+  done
   alive || die "jail-$name is not running: journalctl --user -u jail-$name; jail stop $(esc "$root") before the next start"
 elif [ -n "$file" ]; then
   # it runs: it keeps the config it started with (shared.sha256)
