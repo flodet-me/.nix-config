@@ -20,7 +20,10 @@
   nodes.machine =
     { lib, pkgs, ... }:
     {
-      imports = [ home-manager.nixosModules.home-manager ];
+      imports = [
+        home-manager.nixosModules.home-manager
+        ../../hosts/_shared/components/git.nix # git and its system config, as on the workstations
+      ];
       services.resolved.enable = true; # as on the hosts: resolv.conf names 127.0.0.53
       virtualisation.memorySize = 2048;
       nix.settings = {
@@ -42,6 +45,8 @@
         linger = true; # a user manager for its jails
       };
       # the image the container tests load (offline): busybox, root and nobody, a page
+      # the LFS fixture's own git-lfs, not the one under test (git.nix)
+      environment.etc."jail-test/lfs".source = pkgs.git-lfs;
       environment.etc."jail-test/image.tar.gz".source = pkgs.dockerTools.buildImage {
         name = "localhost/jailtest";
         tag = "latest";
@@ -77,7 +82,6 @@
           fi
           exec ${pkgs.socat}/bin/socat TCP-LISTEN:33891,bind=127.0.0.1,fork SYSTEM:'echo host'
         '')
-        pkgs.git
         pkgs.tmux
         pkgs.direnv
         pkgs.socat
@@ -395,6 +399,43 @@
           if git tag -a -m t host-tag 2>/dev/null; then exit 1; fi
         """)
         jail('git commit -q --allow-empty -m jail && git tag -a -m t t1 && test "$(git log -1 --format=%G?)" = N', repo="~/repos")
+
+    with subtest("Git LFS: content from a file:// remote, pointers in commits; in a jail, as root, in a service"):
+        alice("""
+          git init -q ~/repol && cd ~/repol && git commit -q --allow-empty -m one
+          git init -q --bare ~/repol/remote.git
+          # the fixture: repository-local LFS config and its own git-lfs
+          export PATH=$PATH:/etc/jail-test/lfs/bin
+          git init -q ~/lfs-seed && cd ~/lfs-seed
+          git lfs install --local >/dev/null && git lfs track '*.bin' >/dev/null
+          head -c 4096 /dev/urandom > blob.bin
+          git add .gitattributes blob.bin && git commit -qm lfs
+          git push -q file:///home/alice/repol/remote.git main
+          sha256sum blob.bin | cut -d' ' -f1 > ~/repol/want
+          test -n "$(find ~/repol/remote.git/lfs/objects -type f)"
+        """)
+        check = 'test "$(sha256sum blob.bin | cut -d" " -f1)" = "$(cat /home/alice/repol/want)"'
+        pointer = "git cat-file -p HEAD:{} | head -1 | grep -qx 'version https://git-lfs.github.com/spec/v1'"
+        gc = "git -c user.name=a -c user.email=a@example.com"
+        # no ~/.gitconfig in the jail: the system config smudges and cleans
+        jail(f"cd /tmp && git clone -q file:///home/alice/repol/remote.git c && cd c && {check}"
+             f" && git lfs ls-files | grep -q ' [*] blob.bin$' && {pointer.format('blob.bin')}"
+             f" && head -c 1000 /dev/urandom > new.bin && git add new.bin && {gc} commit -qm new && {pointer.format('new.bin')}",
+             repo="~/repol")
+        machine.succeed(f"""
+          set -e
+          cp -r /home/alice/repol/remote.git /root/lfs-remote.git
+          git clone -q file:///root/lfs-remote.git /root/lfs && cd /root/lfs && {check}
+          # control: without the system config the clone keeps the pointer
+          GIT_CONFIG_NOSYSTEM=1 git clone -q file:///root/lfs-remote.git /root/lfs-nosys
+          head -1 /root/lfs-nosys/blob.bin | grep -qx 'version https://git-lfs.github.com/spec/v1'
+        """)
+        # a system service, git and git-lfs on its PATH as a unit's `path` puts them: clean, and smudge from the local cache
+        machine.succeed("cd /root/lfs && rm blob.bin && head -c 1000 /dev/urandom > svc.bin")
+        g = "git -c user.name=r -c user.email=r@example.com"
+        machine.succeed("systemd-run --wait --pipe --quiet -p WorkingDirectory=/root/lfs -E PATH=/run/current-system/sw/bin"
+                        f" /bin/sh -c '{g} add svc.bin && {g} commit -qm svc && {g} checkout -- blob.bin'")
+        machine.succeed(f"cd /root/lfs && {check} && {pointer.format('svc.bin')}")
 
     with subtest("shebang paths work"):
         jail("/usr/bin/env true && /bin/sh -c true")
