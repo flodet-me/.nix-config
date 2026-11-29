@@ -5,13 +5,13 @@ Personal Nix flake managing NixOS system configs and home-manager user configs a
 ## Commands
 
 ```sh
-# Enter dev shell (provides sops, nixfmt, deadnix, statix, shellcheck, actionlint, nixd, nom, act, claude-code, ...)
+# Enter dev shell (provides sops, fmt and its formatters, deadnix, statix, shellcheck, actionlint, nixd, nom, act, claude-code, ...)
 nix develop            # on a configured system with flakes enabled
 nix-shell              # on a blank NixOS install (bootstraps the same tooling)
 # direnv (.envrc: `use flake`) enters the shell automatically on cd.
 
 # Build & validate (never run `nixos-rebuild switch` on the current host when testing)
-nixfmt $(git ls-files -co --exclude-standard '*.nix')
+nix fmt             # treefmt (treefmt.toml): every text file; a second run changes nothing
 nix run .#check     # Check (minutes): formatting, scripts, sops-encrypted, install-host, `nix flake check --no-build`; `-- --jail` adds the jail VM test
 nix run .#gate      # Gate: `nix flake check` (every check, jail VM test included), install-host, every host's toplevel
 
@@ -63,7 +63,7 @@ See [docs/testing.md](docs/testing.md) for quick checks, closure diffs (`nix sto
 
 ## Conventions
 
-- `.editorconfig` governs style; Nix files use RFC-style `nixfmt`. New files must be tracked or added with `git add -N <file>` so flakes see them.
+- Formatting: `nix fmt` (treefmt, `treefmt.toml`) formats every tracked text file, the flake check `formatting` fails on any change it would make, and a file type without a formatter fails both: give it one there (or an exclude with the reason). Nix is RFC-style `nixfmt`; Markdown, JSON and YAML `prettier`; TOML `taplo`; shell `shfmt` + `shellcheck`; Lua `stylua`; Python `ruff`; the rest whitespace only. New files must be tracked or added with `git add -N <file>` so flakes see them.
 - `stateVersion` is the release of a machine's first install and is never raised afterwards (`desktop`, `laptop`, `moon` are `26.11`; `vps` template is `26.05`).
 - When an unstable package is broken, add a pinned input for it then (`nixpkgs-stable` was removed 2026-11-27 because nothing used it). Why: [ADR 0004](docs/adr/0004-nixos-unstable.md).
 - NixOS unit scripts (`script`, `preStart`, ...) are shellchecked at build time and run with `nounset`/`pipefail` (`systemd.enableStrictShellChecks` in `hosts/_shared/global.nix`); CI builds every flake check, the jail VM test only where KVM exists (docs/testing.md).

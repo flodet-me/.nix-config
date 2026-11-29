@@ -80,7 +80,7 @@ jobs:
           {
             echo "### checks failed"
             echo "Reproduce one: \`nix build .#checks.x86_64-linux.<name>\` (the failing one is named in the log)."
-            echo "formatting: \`nixfmt \$(git ls-files '*.nix')\`. scripts: the shellcheck output is in the log. sops-encrypted: encrypt it with \`sops\` (docs/secrets.md). jail: docs/jail.md."
+            echo "formatting: \`nix fmt\`. scripts: the shellcheck output is in the log. sops-encrypted: encrypt it with \`sops\` (docs/secrets.md). jail: docs/jail.md."
           } >> "$GITHUB_STEP_SUMMARY"
 
   installer:

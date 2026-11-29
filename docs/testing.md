@@ -9,7 +9,7 @@ Do not `nixos-rebuild switch` the machine you are on to test: build instead.
 The Check and the Gate are flake apps (`scripts/check/check.sh`, the one list of both); run them from the repository root, they build the flake in the current directory. Each step is announced, a failure prints `FAILED (exit N) during: <step>` and exits non-zero. Before the first step, `nix run` evaluates the flake and builds the `check` package (its build runs `scripts/check/test.sh` against a stub nix): a failure there is a plain nix error, and a `FAILED ... during:` line in it comes from that stub test, not from your tree.
 
 ```sh
-nixfmt $(git ls-files -co --exclude-standard '*.nix')   # not `nix fmt`: it hung once
+nix fmt                                                 # treefmt over every text file (treefmt.toml); the check `formatting` is `treefmt --ci`
 nix run .#check                                         # formatting, scripts, sops-encrypted, install-host (shellchecks the installer script), `nix flake check --no-build`
 nix run .#check -- --jail                               # ... plus the jail VM test (needs KVM)
 nix run .#gate                                          # `nix flake check` (all checks, jail too), install-host, every host in nixosConfigurations
@@ -80,7 +80,7 @@ Measured locally with a warm cache and 4 cores; a cold cache or a new nixpkgs ma
 
 | Job | Usually takes | Check at | Abort after |
 | --- | --- | --- | --- |
-| `nixfmt`, `shellcheck`, `actionlint` | seconds | 30 s | 2 min |
+| `nix fmt`, `shellcheck`, `actionlint` | seconds | 30 s | 2 min |
 | `nix eval` of one option | 10-20 s | 1 min | 3 min |
 | `nix run .#check` | ~30 s (install-host unchanged) | 3 min | 15 min |
 | `nix run .#gate` | ~1.5 min with hosts and jail cached; plus host builds and the jail test when they changed | 10 min | 40 min |

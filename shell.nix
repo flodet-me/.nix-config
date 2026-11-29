@@ -2,6 +2,9 @@
   pkgs ? import <nixpkgs> { config.allowUnfree = true; }, # claude-code is unfree
   ...
 }:
+let
+  scripts = import ./scripts { inherit pkgs; };
+in
 {
   default = pkgs.mkShell {
     NIX_CONFIG = "extra-experimental-features = nix-command flakes";
@@ -34,7 +37,9 @@
         act # run the GitHub Actions workflow locally (needs Docker)
         nixos-anywhere # first install of cloud servers (docs/cloud.md)
       ]
-      # Workflow scripts from ./scripts (sops-register-host, make-installer-stick, ...)
-      ++ builtins.attrValues (import ./scripts { inherit pkgs; });
+      # Workflow scripts from ./scripts (sops-register-host, make-installer-stick, fmt, ...)
+      ++ builtins.attrValues scripts
+      # what `nix fmt` calls, for Neovim's format on save (docs/neovim.md)
+      ++ scripts.fmt.formatters;
   };
 }

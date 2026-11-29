@@ -122,14 +122,20 @@
         })
       );
       devShells = forEachSystem (pkgs: import ./shell.nix { inherit pkgs; });
-      formatter = forEachSystem (pkgs: pkgs.nixfmt);
+      # treefmt with every formatter (treefmt.toml, scripts/default.nix)
+      formatter = forEachSystem (pkgs: self.packages.${pkgs.stdenv.hostPlatform.system}.fmt);
       checks = forEachSystem (pkgs: {
-        # Fail if any Nix file is not RFC-formatted.
-        formatting = pkgs.runCommand "formatting" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
-          cd ${self}
-          find . -name '*.nix' -exec nixfmt --check {} +
-          touch $out
-        '';
+        # Fail if `nix fmt` would change a file (or a file has no formatter).
+        # A writable copy: treefmt runs the formatters, then compares.
+        formatting =
+          pkgs.runCommand "formatting"
+            { nativeBuildInputs = [ self.packages.${pkgs.stdenv.hostPlatform.system}.fmt ]; }
+            ''
+              cp -r --no-preserve=mode ${self} src
+              cd src
+              HOME=$TMPDIR fmt --ci --walk filesystem
+              touch $out
+            '';
         # Builds all workflow scripts (runs shellcheck via writeShellApplication),
         # the switch-review diff test and winvm's test (pkgs/winvm/test.nix).
         scripts =
