@@ -170,7 +170,21 @@ in any jail, and starts without audio when there is no PipeWire socket.
   `port` (the VM's slot is fixed, so the port is too).
 - A host VM in the same slot holds that port on the host, and the shared
   jail does not start until `RDP_PORT` moves the jail's base.
+- `jail rdp` (goal G-14) runs the host's FreeRDP against a server the jail
+  controls: a FreeRDP parser bug reached from the VM runs as you on the
+  host, outside every jail. It checks that the port is the jail's own
+  forward and approved, so nothing else on the host gets your client, and
+  shares only screen, keyboard and mouse: no drive (`/drive` would give the
+  jail a host folder) and no clipboard (FreeRDP 3 shares it by default;
+  the VM would read what you copy on the host, passwords too) unless
+  `--clipboard`. The login is winvm's default (`dev`), not a secret. Not
+  closed: an RDP server may redirect the client to another address (server
+  redirection; FreeRDP 3.33 has no switch to refuse it), so the jail can
+  make your FreeRDP connect, with that login, to a host the host reaches,
+  its `127.0.0.1` too, while you are connected.
 
 Decided by: user (goal G-12: winvm in a jail, base images and key shared
 read-only, VMs the jail's own); agent (design: the cache as `WINVM_HOME`,
-for every jail; the binds; winvm's checks and the audio fallback).
+for every jail; the binds; winvm's checks and the audio fallback). G-14:
+user (`jail rdp`, nothing shared unless asked); agent (the checks, the
+client, the cgroup as the forward's owner).

@@ -37,20 +37,42 @@ _jail_repos() {
     done
 }
 
-# branches of the mirror of the repository around DIR: the longest recorded
-# path at or above it
-_jail_branches() {
-    local d s r best="" mirror=""
+# the state folder of the jail of the repository around DIR: the longest
+# recorded path at or above it
+_jail_state_at() {
+    local d s r best="" found=""
     d=$(realpath -e -- "${1/#\~/$HOME}" 2>/dev/null) || return 0
     for s in $(_jail_states); do
         [[ -f $s/repo ]] || continue
         r=$(<"$s/repo")
         if [[ $d == "$r" || $d == "$r"/* ]] && ((${#r} > ${#best})); then
-            best=$r mirror=$s/mirror.git
+            best=$r found=$s
         fi
     done
-    [[ -n $mirror && -d $mirror ]] || return 0
-    git --git-dir="$mirror" for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null
+    [[ -z $found ]] || echo "$found"
+}
+
+# branches of the mirror of the repository around DIR
+_jail_branches() {
+    local s
+    s=$(_jail_state_at "$1")
+    [[ -n $s && -d $s/mirror.git ]] || return 0
+    git --git-dir="$s/mirror.git" for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null
+}
+
+# jail rdp: the VMs of a jail (word $1: a NAME unless a folder here has
+# that name, else a DIR), folders in its winvm home with a valid name, no links
+_jail_vms() {
+    local s d
+    if [[ $1 != */* && $1 != . && $1 != .. && -d $HOME/.local/share/jails/$1 && ! -d $1 ]]; then
+        s=$HOME/.local/share/jails/$1
+    else
+        s=$(_jail_state_at "$1")
+    fi
+    [[ -n $s ]] || return 0
+    for d in "$HOME/.cache/jails/${s##*/}/winvm/state/vms"/*; do
+        if [[ -d $d && ! -L $d && ${d##*/} =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]]; then echo "${d##*/}"; fi
+    done
 }
 
 _jail_dirs() {
@@ -82,7 +104,7 @@ _jail() {
         return
     fi
     if ((COMP_CWORD == 1)); then
-        COMPREPLY=($(compgen -W "config list status stop reset push help --help --file" -- "$cur"))
+        COMPREPLY=($(compgen -W "config list status stop reset push rdp help --help --file" -- "$cur"))
         [[ $cur == -* ]] || _jail_dirs
         return
     fi
@@ -102,6 +124,21 @@ _jail() {
                 _jail_dirs
             fi ;;
         push) _jail_push_args 2 ;;
+        rdp)
+            # [DIR|NAME] [VM] and options; FreeRDP's own after --
+            local p=()
+            for ((i = 2; i < COMP_CWORD; i++)); do
+                [[ ${COMP_WORDS[i]} != -- ]] || return 0
+                [[ ${COMP_WORDS[i]} == -* ]] || p+=("${COMP_WORDS[i]}")
+            done
+            if [[ $cur == -* ]]; then
+                COMPREPLY=($(compgen -W "--clipboard --" -- "$cur"))
+            elif ((${#p[@]} == 0)); then
+                _jail_add < <(_jail_names)
+                _jail_dirs
+            elif ((${#p[@]} == 1)); then
+                _jail_add < <(_jail_vms "${p[0]}")
+            fi ;;
         list | help) ;;
         *)
             # jail [--file FILE] [DIR] -- CMD...: --, then a command, then files

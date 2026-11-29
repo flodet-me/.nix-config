@@ -4,6 +4,8 @@ Work in a jail:
   jail [DIR]                     a shell in DIR's repository jail (tmux; every terminal attaches to it)
   jail [DIR] -- CMD...           CMD in a fresh one-off jail, its exit status passed on
   jail push [DIR] [GIT-ARGS...]  push DIR's branch from outside (host only; also: jail-push DIR)
+  jail rdp [DIR|NAME] [VM] [--clipboard] [-- FREERDP-ARGS...]
+                                 FreeRDP to the jail's Windows VM through its .jail port (host only)
 Ports and folders:
   jail config [--file FILE] [DIR]
                                  check DIR's .jail (or FILE); approves nothing
@@ -28,10 +30,10 @@ take_file() {
   [ -z "$file" ] || die "$usage"
   file=$2
 }
-case ${1-} in config | list | status | stop | reset | push | help) cmd=$1 && shift ;; esac
+case ${1-} in config | list | status | stop | reset | push | rdp | help) cmd=$1 && shift ;; esac
 case ${1-} in -h | --help) echo "$usage"; exit 0 ;; esac
 case $cmd in
-  list | status | stop | reset | push) [ -z "${JAIL:-}" ] || die "$cmd is on the host only (this is jail $JAIL)" ;;
+  list | status | stop | reset | push | rdp) [ -z "${JAIL:-}" ] || die "$cmd is on the host only (this is jail $JAIL)" ;;
 esac
 if [ "$cmd" = push ]; then
   # DIR: the first argument if it is a directory; one that looks like a path must be one
@@ -46,6 +48,19 @@ if [ "$cmd" = push ]; then
   esac
   if [ $# -gt 0 ] && [ -d "$1" ]; then dir=$1 && shift; fi
   exec @jailPush@/bin/jail-push "$dir" "$@"
+elif [ "$cmd" = rdp ]; then
+  # [DIR|NAME] [VM] and --clipboard, then -- and FreeRDP's arguments
+  pos=() clip="" fargs=()
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --) shift; fargs=("$@"); break ;;
+      --clipboard) clip=1 ;;
+      -*) die "$usage" ;;
+      *) [ ${#pos[@]} -lt 2 ] || die "$usage"; pos+=("$1") ;;
+    esac
+    shift
+  done
+  arg=${pos[0]:-} vm=${pos[1]:-}
 elif [ -n "$cmd" ]; then
   nargs=$#
   while [ $# -gt 0 ]; do
@@ -360,6 +375,100 @@ if [ "$cmd" = reset ]; then
   "${u[@]}" rm -rf -- "${there[@]}" || die "deleting failed part way; run jail reset again"
   echo "jail reset: deleted"
   exit 0
+fi
+
+# jail rdp: FreeRDP on the host to a Windows VM of the jail, through the
+# jail's forward of its RDP port (docs/jail.md, Windows VMs). The jail
+# writes its winvm folder: VM names, slots and links there are checked,
+# nothing in it is run or sourced. Port base and login: winvm's defaults.
+if [ "$cmd" = rdp ]; then
+  target "$arg"
+  [ -d "$state" ] || die "no jail state at $state"
+  valid_vm() { [[ $1 =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]]; } # winvm's valid_vm_name
+  c=$(cd "$cache" 2>/dev/null && pwd -P) || die "jail $name has no VMs (no $cache)"
+  vms=$c/winvm/state/vms
+  # each folder through no link: the opened fd's path is the one asked for
+  if ! { exec 5<"$vms/."; } 2>/dev/null; then
+    die "jail $name has no VMs (none in $vms)"
+  fi
+  [ "$(readlink /proc/self/fd/5)" = "$vms" ] || die "$vms is not a plain folder (a link on the way); the jail wrote it"
+  # VM $1's slot (winvm: its port offset), or why not
+  slot_of() {
+    local d=$vms/$1 f=/proc/self/fd/6/slot s
+    [ -e "$d" ] || [ -L "$d" ] || { echo "no such VM"; return 1; }
+    { exec 6<"$d/."; } 2>/dev/null && [ "$(readlink /proc/self/fd/6)" = "$d" ] ||
+      { echo "its folder is a link or not a plain folder"; return 1; }
+    if [ -e "$f" ] || [ -L "$f" ]; then
+      s=$(read_data "$f") || { echo "its slot file is not a regular file (a link?)"; return 1; }
+    elif [ "$1" = default ]; then
+      s=0 # winvm's VM default: slot 0 without a file
+    else
+      echo "it has no slot file"
+      return 1
+    fi
+    [[ $s =~ ^(0|[1-9][0-9]?)$ ]] || { echo "its slot $(esc "$s") is not a number from 0 to 99"; return 1; }
+    echo "$s"
+  }
+  if [ -z "$vm" ]; then
+    list=()
+    for e in /proc/self/fd/5/*; do
+      v=${e##*/}
+      valid_vm "$v" && s=$(slot_of "$v") && list+=("$v (port $((@rdpPort@ + s)))")
+    done
+    case ${#list[@]} in
+      0) die "jail $name has no VMs (in the jail: winvm new NAME)" ;;
+      1) vm=${list[0]%% *} ;;
+      *)
+        { echo "jail rdp: jail $name has ${#list[@]} VMs; name one: jail rdp $name VM"; printf '  %s\n' "${list[@]}"; } >&2
+        exit 1 ;;
+    esac
+  fi
+  exec 5<&-
+  valid_vm "$vm" || die "VM names are lowercase letters, digits and -, not $(esc "$vm")"
+  s=$(slot_of "$vm") || die "VM $vm of jail $name: $s"
+  port=$((@rdpPort@ + s))
+  # 1. a port line of the approved .jail, read as a start reads it (its
+  # ro and rw lines are not this command's, so their paths go unchecked)
+  conf=""
+  [ ! -e "$state/jail.approved" ] || conf=$(cat "$state/jail.approved") || die "cannot read $state/jail.approved"
+  # shellcheck disable=SC2329 # parse calls it
+  approved=$(bind_path() { printf '%s\n' "$1"; } && parse "$conf" approved && printf '%s\n' "${ports[@]}") ||
+    die "the approved .jail of $name no longer applies (the line above): start the jail on a terminal"
+  if ! grep -qxF -- "$port" <<<"$approved"; then
+    src=$(recorded) r=""
+    [ -n "$src" ] || r=$(cat "$state/repo" 2>/dev/null) || r=""
+    die "port $port (VM $vm) is not approved for jail $name: add the line \"port $port\" to $(esc "${src:-${r:+$r/}.jail}"), then restart the jail (jail stop $name; the next start asks you to approve it)"
+  fi
+  # 2. host 127.0.0.1:PORT is that jail's forward: every listener on the
+  # port is a socket of yours made in the jail's unit or one of its one-off
+  # scopes, where only its pasta listens in the host's network. (pasta is not
+  # dumpable, so ss -p cannot name it; a socket's cgroup is where it was made.)
+  ls=$(ss -Htlne --cgroup "sport = :$port") || die "cannot check port $port (ss)"
+  [ -n "$ls" ] || die "nothing listens on 127.0.0.1:$port: start jail $name and the VM in it (winvm -n $vm start)"
+  uid=$(id -u) ours=""
+  while read -r -a f; do
+    su="" cg=""
+    for w in "${f[@]}"; do
+      case $w in uid:*) su=${w#uid:} ;; cgroup:*) [ -n "$cg" ] || cg=${w#cgroup:} ;; esac
+    done
+    # where systemd-run --user puts the jail's unit and scopes, nothing below another unit
+    app=/user.slice/user-$uid.slice/user@$uid.service/app.slice/
+    unit=${cg#"$app"}
+    sfx=${unit#"jail-$name-"}
+    if [ "$su" = "$uid" ] && [ "$unit" != "$cg" ] &&
+      { [ "$unit" = "jail-$name.service" ] || { [ "$sfx" != "$unit" ] && [[ $sfx =~ ^[0-9]+\.scope$ ]]; }; }; then
+      [ "${f[3]:-}" != "127.0.0.1:$port" ] || ours=1
+    else
+      die "127.0.0.1:$port is not the forward of jail $name: $(esc "${f[3]:-?}") is another program's ($(esc "${cg:-no cgroup}"); a winvm VM on the host?); free the port, then restart the jail"
+    fi
+  done <<<"$ls"
+  [ -n "$ours" ] || die "127.0.0.1:$port is not the forward of jail $name (it listens elsewhere only)"
+  # Screen, keyboard and mouse only (ADR 0007): FreeRDP 3 shares the
+  # clipboard unless told not to, drives, printers, smartcards, serial
+  # ports, the microphone and USB only when asked. FREERDP-ARGS come last.
+  cb=-clipboard
+  [ -z "$clip" ] || cb=+clipboard
+  exec @xfreerdp@ "/v:127.0.0.1:$port" /u:@winUser@ /p:@winPassword@ /cert:ignore /dynamic-resolution "$cb" "${fargs[@]}"
 fi
 
 resolve "$dir"

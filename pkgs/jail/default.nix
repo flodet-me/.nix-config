@@ -14,6 +14,7 @@
   docker-client,
   docker-compose,
   findutils,
+  freerdp,
   git,
   gnugrep,
   iproute2,
@@ -171,6 +172,21 @@ let
           ;
       };
 
+  # winvm's defaults (../winvm/config.env: KEY=value or KEY="value"), for
+  # jail rdp: the RDP port base and the Windows login. Never a jail's
+  # config.local.env, which jailed code writes.
+  winvmDefault =
+    key:
+    let
+      line = lib.findFirst (lib.hasPrefix "${key}=") null (
+        lib.splitString "\n" (builtins.readFile ../winvm/config.env)
+      );
+      m =
+        if line == null then null else builtins.match ''${key}="?([A-Za-z0-9._-]+)"?([[:space:]].*)?'' line;
+    in
+    assert lib.assertMsg (m != null) "pkgs/jail: no plain ${key}= in pkgs/winvm/config.env";
+    builtins.head m;
+
   # Containers (.jail line `containers`; docs/jail.md, ADR 0007).
   # CMD in a user namespace with your subuid/subgid ranges (jail-run's U1,
   # jail reset). Args: CMD...
@@ -243,6 +259,12 @@ let
           jailUserns
           ;
         jailPush = jail-push;
+        # jail rdp (docs/jail.md, Windows VMs): X11 FreeRDP, the one winvm rdp
+        # runs, through Xwayland on GNOME
+        xfreerdp = lib.getExe' freerdp "xfreerdp";
+        rdpPort = winvmDefault "RDP_PORT";
+        winUser = winvmDefault "WIN_USER";
+        winPassword = winvmDefault "WIN_PASSWORD";
       };
 
   # git-upload-pack / git-receive-pack for jail-push, with only that one
