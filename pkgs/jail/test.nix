@@ -45,8 +45,6 @@
         linger = true; # a user manager for its jails
       };
       # the image the container tests load (offline): busybox, root and nobody, a page
-      # the LFS fixture's own git-lfs, not the one under test (git.nix)
-      environment.etc."jail-test/lfs".source = pkgs.git-lfs;
       environment.etc."jail-test/image.tar.gz".source = pkgs.dockerTools.buildImage {
         name = "localhost/jailtest";
         tag = "latest";
@@ -404,8 +402,7 @@
         alice("""
           git init -q ~/repol && cd ~/repol && git commit -q --allow-empty -m one
           git init -q --bare ~/repol/remote.git
-          # the fixture: repository-local LFS config and its own git-lfs
-          export PATH=$PATH:/etc/jail-test/lfs/bin
+          # the fixture: repository-local LFS config
           git init -q ~/lfs-seed && cd ~/lfs-seed
           git lfs install --local >/dev/null && git lfs track '*.bin' >/dev/null
           head -c 4096 /dev/urandom > blob.bin
@@ -422,6 +419,9 @@
              f" && git lfs ls-files | grep -q ' [*] blob.bin$' && {pointer.format('blob.bin')}"
              f" && head -c 1000 /dev/urandom > new.bin && git add new.bin && {gc} commit -qm new && {pointer.format('new.bin')}",
              repo="~/repol")
+        # control: without the system config a clone in the jail keeps the pointer
+        jail("cd /tmp && GIT_CONFIG_NOSYSTEM=1 git clone -q file:///home/alice/repol/remote.git p"
+             " && head -1 p/blob.bin | grep -qx 'version https://git-lfs.github.com/spec/v1'", repo="~/repol")
         machine.succeed(f"""
           set -e
           cp -r /home/alice/repol/remote.git /root/lfs-remote.git
