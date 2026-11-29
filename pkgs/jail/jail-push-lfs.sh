@@ -14,7 +14,8 @@ updates=$(cat)
 # The LFS pointers git-lfs scans for, by plain git (git-lfs's dry run already
 # connects to the remote): blobs under 1024 bytes in the pushed commits, not
 # in what the remote has (the remote shas known here; the mirror has no
-# remote-tracking refs). A non-pointer with such a line only adds a lookup.
+# remote-tracking refs). git-lfs also reads CRLF pointers. "OID SIZE" lines;
+# a non-pointer with such lines only adds a lookup.
 new=() old=()
 while read -r _ lsha _ rsha; do
   [ -n "$lsha" ] || continue
@@ -24,34 +25,46 @@ done <<<"$updates"
 [ ${#new[@]} -gt 0 ] || exit 0
 oids=$(git rev-list --objects --no-object-names "${new[@]}" "${old[@]}" -- |
   git cat-file --batch-check='%(objecttype) %(objectsize) %(objectname)' |
-  awk '$1 == "blob" && $2 < 1024 { print $3 }' | git cat-file --batch |
-  { LC_ALL=C grep -aoE '^oid sha256:[0-9a-f]{64}$' || true; } | cut -c12- | sort -u) ||
+  awk '$1 == "blob" && $2 < 1024 { print $3 }' | git cat-file --batch | tr -d '\r' |
+  { LC_ALL=C grep -aoE '^(oid sha256:[0-9a-f]{64}|size [0-9]{1,15})$' || true; } |
+  awk '$1 == "oid" { o = substr($2, 8); next } $1 == "size" && o != "" { print o, $2 } { o = "" }' | sort -u) ||
   die "cannot list the LFS objects of the push"
 [ -n "$oids" ] || exit 0 # none: no git-lfs, no connection to an LFS server
 
-for oid in $oids; do
+tmp=
+trap '[ -z "$tmp" ] || rm -f -- "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+while read -r oid psize; do
   sub=${oid:0:2}/${oid:2:2}
   dst=$mirror/lfs/objects/$sub/$oid
-  [ ! -f "$dst" ] || continue # copied and checked by an earlier push
+  if [ -f "$dst" ]; then # copied and checked by an earlier push
+    [ "$(stat -c %s "$dst")" = "$psize" ] || die "refusing LFS object $oid: a pointer says $psize bytes, it has $(stat -c %s "$dst")"
+    continue
+  fi
   # also for a missing one: git-lfs creates it, read-only in the sandbox
   mkdir -p "${dst%/*}" || die "cannot write to $mirror/lfs"
   src=$JAIL_PUSH_GITDIR/lfs/objects/$sub
   # not in the jail (pruned, never fetched): git-lfs fails on it unless the remote has it
   [ -e "$src/$oid" ] || [ -L "$src/$oid" ] || continue
   # the directory as fd 3, checked to be that path (no link on the way, as
-  # common.sh's open_gitdir), the object a regular file in it, read without
-  # following a link or waiting on a FIFO
+  # common.sh's open_gitdir), the object a regular file in it of the pointer's
+  # size, not sparse (a huge hole would be written dense), read without
+  # following a link or waiting on a FIFO, at most that size (a file swapped in
+  # after the stat), its sha256 the oid
   { exec 3<"$src/." && [ "$(readlink /proc/self/fd/3)" = "$src" ]; } || die "refusing LFS object $oid: $src is not a plain directory"
-  tmp=$(mktemp "$dst.XXXXXX") || die "cannot write to $mirror/lfs"
   f=/proc/self/fd/3/$oid
-  if [ -f "$f" ] && [ ! -L "$f" ] && dd if="$f" of="$tmp" iflag=nofollow,nonblock bs=1M status=none &&
-    [ "$(sha256sum <"$tmp" | cut -c1-64)" = "$oid" ]; then
-    mv "$tmp" "$dst"
-  else
-    rm -f "$tmp"
-    die "refusing LFS object $oid: $src/$oid is not a regular file with that content"
-  fi
-done
+  st=$(stat -c '%s %b %F' "$f" 2>/dev/null) || st=
+  read -r size blocks type <<<"$st"
+  [ "$type" = "regular file" ] || die "refusing LFS object $oid: $src/$oid is not a regular file"
+  [ "$size" = "$psize" ] || die "refusing LFS object $oid: $src/$oid has $size bytes, its pointer says $psize"
+  [ $((blocks * 512 + 1048576)) -ge "$size" ] || die "refusing LFS object $oid: $src/$oid is sparse ($size bytes, $((blocks * 512)) allocated)"
+  tmp=$(mktemp "$dst.XXXXXX") || die "cannot write to $mirror/lfs"
+  dd if="$f" of="$tmp" iflag=nofollow,nonblock,count_bytes bs=1M count=$((size + 1)) status=none &&
+    [ "$(stat -c %s "$tmp")" = "$size" ] && [ "$(sha256sum <"$tmp" | cut -c1-64)" = "$oid" ] ||
+    die "refusing LFS object $oid: $src/$oid does not have that content"
+  mv "$tmp" "$dst" || die "cannot write to $mirror/lfs"
+  tmp=
+done <<<"$oids"
 exec 3<&-
 
 case $2 in

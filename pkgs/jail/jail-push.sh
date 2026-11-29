@@ -45,6 +45,10 @@ if [ $# -eq 0 ]; then
   g check-ref-format --branch "$branch" >/dev/null || die "bad branch name in $hd/HEAD: $branch"
   set -- "refs/heads/$branch"
 fi
+for a; do
+  # the mirror's HEAD is no branch (above)
+  case $a in HEAD | +HEAD | HEAD:* | +HEAD:*) die "the mirror has no HEAD: name the branch, e.g. jail push $root main" ;; esac
+done
 rp=()
 case $url in /*) rp=(--receive-pack="@gitSandbox@/bin/jail-git-sandbox git-receive-pack") ;; esac
 # LFS objects of the pushed commits first, by the store's pre-push hook (jail-push-lfs)
