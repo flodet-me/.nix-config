@@ -115,7 +115,7 @@ Keys run in Normal mode; Esc always gets you there.
   Space m s    stop the build or the check
   Space m t    show / hide the terminal
   Ctrl-/       the same, also inside the terminal
-  Esc Esc      in the terminal: Normal mode (i: type)
+  Ctrl-\ Ctrl-n  in the terminal: Normal mode (i: type)
 
 # Windows
   :vsplit      a second window side by side

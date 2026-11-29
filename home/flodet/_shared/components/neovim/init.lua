@@ -894,9 +894,9 @@ end, 'Output panel')
 -- the project's check in a terminal split (long output, colours, the tools'
 -- own formats); Space m s stops either. A project sets the shell commands in
 -- .nvim.lua: vim.g.build_cmd, vim.g.check_cmd and the build's errorformat
--- vim.g.build_efm (vim.b.* wins). Else the first marker found above the file
--- picks them, with the errorformat of Neovim's :compiler for it (else the
--- global 'errorformat').
+-- vim.g.build_efm (vim.b.* wins). Else the nearest marker above the file picks
+-- them (in one directory the first in this list), with the errorformat of
+-- Neovim's :compiler for it (else the global 'errorformat').
 local projects = {
   { 'Cargo.toml', build = 'cargo build', check = 'cargo test', compiler = 'cargo' },
   {
@@ -908,8 +908,9 @@ local projects = {
     check = 'dotnet test',
     compiler = 'dotnet',
   },
-  { 'flake.nix', build = 'nix build', check = 'nix flake check' },
+  -- before flake.nix: a flake next to a Makefile is often only its dev shell
   { 'Makefile', build = 'make', check = 'make check' },
+  { 'flake.nix', build = 'nix build', check = 'nix flake check' },
 }
 
 -- the current file, or the working directory in a terminal, quickfix, ...
@@ -919,19 +920,22 @@ end
 
 -- the command for kind ('build' or 'check'), the directory to run it in, the project
 local function project(kind)
-  local root, found
-  for _, p in ipairs(projects) do
-    root = vim.fs.root(here(), p[1])
-    if root then
-      found = p
-      break
+  local root = vim.fs.root(here(), function(name)
+    return vim.iter(projects):any(function(p)
+      return type(p[1]) == 'function' and p[1](name) or p[1] == name
+    end)
+  end)
+  local found = root and vim.iter(projects):find(function(p)
+    return vim.fs.root(here(), p[1]) == root
+  end)
+  if found and found.compiler == 'cargo' and vim.fn.executable('cargo') == 1 then
+    -- cargo prints paths relative to its workspace's root
+    local r = vim
+      .system({ 'cargo', 'locate-project', '--workspace', '--message-format', 'plain' }, { cwd = root })
+      :wait()
+    if r.code == 0 then
+      root = vim.fs.dirname(vim.trim(r.stdout))
     end
-  end
-  if found and found.compiler == 'cargo' then
-    -- cargo prints paths relative to the workspace: the outermost Cargo.toml
-    -- shortcut: an unrelated crate above the project is taken for its workspace; use `cargo locate-project --workspace` if that happens
-    local all = vim.fs.find('Cargo.toml', { upward = true, path = root, limit = math.huge })
-    root = vim.fs.dirname(all[#all])
   end
   return vim.b[kind .. '_cmd'] or vim.g[kind .. '_cmd'] or (found and found[kind]), root or vim.fn.getcwd(), found
 end
@@ -973,17 +977,25 @@ local function run_build()
   vim.notify('Building: ' .. cmd)
   local proc
   -- one stream in the order it was written (cargo's errors are on stderr, dotnet's on stdout)
-  proc = vim.system({ 'sh', '-c', 'exec 2>&1\n' .. cmd }, { cwd = root, text = true, detach = true }, function(r)
+  local opts = { cwd = root, text = true, detach = true, env = { CARGO_TERM_COLOR = 'never' } }
+  proc = vim.system({ 'sh', '-c', 'exec 2>&1\n' .. cmd }, opts, function(r)
     vim.schedule(function()
+      vim.api.nvim_exec_autocmds('User', { pattern = 'BuildFinished' })
       if build ~= proc then
         return -- stopped, or a newer build replaced it
       end
       build = nil
       local lines = vim.split(r.stdout or '', '\n', { trimempty = true })
       -- relative paths in the output are relative to root, not Neovim's directory
-      table.insert(lines, 1, 'nvim-build: entering ' .. root)
-      vim.fn.setqflist({}, ' ', { title = cmd, lines = lines, efm = '%Dnvim-build: entering %f,' .. efm })
+      local entering = vim.list_extend({ 'nvim-build: entering ' .. root }, lines)
+      vim.fn.setqflist({}, ' ', { title = cmd, lines = entering, efm = '%Dnvim-build: entering %f,' .. efm })
       local secs = (vim.uv.hrtime() - start) / 1e9
+      if r.code ~= 0 and not vim.iter(vim.fn.getqflist()):any(function(e)
+        return e.bufnr > 0
+      end) then
+        -- no error at a position (dotnet restore, MSBuild, a missing tool): the output as it is
+        vim.fn.setqflist({}, 'r', { title = cmd, lines = lines, efm = '%+G%.%#' })
+      end
       if r.code == 0 then
         vim.cmd.cclose()
         vim.notify(('Build succeeded in %.1f s'):format(secs))
@@ -997,6 +1009,7 @@ local function run_build()
 end
 
 local check_buf -- the check's terminal; running it again replaces it
+local check_stopped -- the check_buf Space m s stopped
 local function run_check()
   local cmd, root = project('check')
   if not cmd then
@@ -1010,13 +1023,15 @@ local function run_check()
   check_buf = buf
   vim.api.nvim_open_win(buf, true, { split = 'below', win = -1, height = math.floor(vim.o.lines * 0.3) })
   local start = vim.uv.hrtime()
-  vim.fn.jobstart(cmd, {
+  vim.fn.jobstart({ 'sh', '-c', cmd }, {
     term = true,
     cwd = root,
     on_exit = function(_, code)
       if check_buf == buf then
         local secs = (vim.uv.hrtime() - start) / 1e9
-        if code == 0 then
+        if check_stopped == buf then
+          vim.notify('Check stopped', vim.log.levels.WARN)
+        elseif code == 0 then
           vim.notify(('Check passed in %.1f s'):format(secs))
         else
           vim.notify(('Check failed in %.1f s (exit %d)'):format(secs, code), vim.log.levels.ERROR)
@@ -1040,6 +1055,22 @@ local function toggle_term()
     end)
   if win then
     local inside = win == vim.api.nvim_get_current_win()
+    local splits = vim.tbl_filter(function(w)
+      return vim.api.nvim_win_get_config(w).relative == ''
+    end, vim.api.nvim_tabpage_list_wins(0))
+    if #splits == 1 then
+      -- the last window can't close: the buffer used last takes its place
+      local bufs = vim.fn.getbufinfo({ buflisted = 1 })
+      table.sort(bufs, function(a, b)
+        return a.lastused > b.lastused
+      end)
+      if bufs[1] then
+        vim.api.nvim_win_set_buf(win, bufs[1].bufnr)
+      else
+        vim.api.nvim_win_call(win, vim.cmd.enew)
+      end
+      return
+    end
     vim.api.nvim_win_hide(win)
     if inside and vim.api.nvim_win_is_valid(term.prev) then
       vim.api.nvim_set_current_win(term.prev)
@@ -1061,11 +1092,6 @@ local function toggle_term()
   if not alive then
     -- argv = 'shell': Neovim closes it when the shell exits without an error
     vim.fn.jobstart({ vim.o.shell }, { term = true, cwd = root })
-    -- only here: elsewhere (fzf-lua, a program's terminal) Esc goes through at once
-    -- two quick Esc reach Neovim as Alt-Esc (tmux, the TUI's 'ttimeoutlen')
-    for _, key in ipairs({ '<Esc><Esc>', '<M-Esc>' }) do
-      map('t', key, [[<C-\><C-n>]], { buffer = term.buf, desc = 'Normal mode' })
-    end
     for _, key in ipairs({ '<C-/>', '<C-_>' }) do
       map('t', key, toggle_term, { buffer = term.buf, desc = 'Hide the terminal' })
     end
@@ -1082,7 +1108,7 @@ map('n', '<leader>ms', function()
     vim.notify('Build stopped', vim.log.levels.WARN)
   end
   if check_buf and vim.api.nvim_buf_is_valid(check_buf) and vim.fn.jobstop(vim.bo[check_buf].channel) == 1 then
-    stopped = true
+    check_stopped, stopped = check_buf, true
   end
   if not stopped then
     vim.notify('Nothing runs')
