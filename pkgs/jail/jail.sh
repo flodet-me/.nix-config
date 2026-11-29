@@ -912,10 +912,10 @@ if ! alive; then
   bind_bus "$run/jails/$name.bus"
   # The jail's main process keeps the namespace alive while the session lives.
   # shellcheck disable=SC2016 # expanded by the inner shell
-  keepalive='"$1" -S "$2" new-session -d -s main && while "$1" -S "$2" has-session -t main 2>/dev/null; do @coreutils@/bin/sleep 2; done'
+  keepalive='"$1" -f "$3" -S "$2" new-session -d -s main && while "$1" -S "$2" has-session -t main 2>/dev/null; do @coreutils@/bin/sleep 2; done'
   systemd-run --user --quiet --collect --expand-environment=no --unit="jail-$name" -- \
     @jailRun@/bin/jail-run "$bus" "$portspec" "$containers" "${fdbinds[@]}" -- "${args[@]}" --bind "$sockdir" "$sockdir" "${env[@]}" -- \
-    "${init[@]}" @runtimeShell@ -c "$keepalive" sh @tmux@/bin/tmux "$sock" 9>&- ||
+    "${init[@]}" @runtimeShell@ -c "$keepalive" sh @tmux@/bin/tmux "$sock" @tmuxConf@ 9>&- ||
     echo "jail: jail-$name did not start, maybe it is starting already" >&2
   for _ in $(seq 50); do alive && break; sleep 0.2; done
   alive || die "jail-$name is not running: journalctl --user -u jail-$name; jail stop $(esc "$root") before the next start"

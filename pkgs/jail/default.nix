@@ -30,6 +30,7 @@
   xdg-dbus-proxy,
 }:
 let
+  tmuxConf = ./tmux.conf; # the shared jail's tmux server: mouse, key hints
   # common.sh (for jail, jail-push) + ./<name>.sh, @key@ replaced by subst.key;
   # a placeholder left unreplaced fails evaluation instead of shipping
   script =
@@ -247,6 +248,7 @@ let
           prepareHome
           jailRun
           tmux
+          tmuxConf
           coreutils
           runtimeShell
           claudeShared

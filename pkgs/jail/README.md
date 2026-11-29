@@ -44,6 +44,27 @@ jail help                      # every command, by task (also jail --help)
   name plus a hash of its path; inside, `$JAIL`) with a tmux server. Detach
   with the tmux prefix + `d`. The jail ends when its last window closes, or
   with `jail stop` (below).
+- tmux in the jail, for those who rarely use it (the status line shows the
+  main keys, every attach a reminder). Keys: press `Ctrl-b`, let go, then
+  the key.
+
+  | Keys | Does |
+  |---|---|
+  | `Ctrl-b d` | leave; the jail and its programs keep running, `jail DIR` comes back |
+  | `Ctrl-b c` | new window (a second shell) |
+  | `Ctrl-b n` / `p` / `0`…`9` | next / previous / that window |
+  | `Ctrl-b %` / `"` | split side by side / one above the other |
+  | `Ctrl-b` arrow | move to the pane in that direction |
+  | `Ctrl-b z` | zoom the pane to full size and back (to select only its text) |
+  | `Ctrl-b x` | close the pane (or type `exit`) |
+  | `Ctrl-b [` | scroll back with arrows / PgUp, `q` ends |
+  | `Ctrl-b ?` | every key (`q` ends) |
+
+  The mouse works as in any terminal: drag to select, Ctrl+Shift+C or the
+  right-click menu to copy, the wheel scrolls back (with split panes or
+  several windows the scrollback mixes them; `Ctrl-b [` scrolls one pane's
+  own history). Your own settings: `~/.tmux.conf` in the jail's
+  home (read after `pkgs/jail/tmux.conf`, at the jail's next start).
 - `config`, `list`, `status`, `stop`, `reset`, `push` and `help` are always
   commands, so that they mean the same in every folder: open a directory
   named `list` as `jail ./list`.

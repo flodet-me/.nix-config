@@ -861,6 +861,10 @@
         terminal("term2")
         machine.wait_until_succeeds(f"test \"$(su - alice -c 'tmux -S {sock} list-clients' | wc -l)\" = 2", timeout=60)
         alice(f'test "$(tmux -S {sock} list-sessions | wc -l)" = 1')
+        # with the jail's tmux.conf (tmux's default: the alternate screen, no hints)
+        alice(f"tmux -S {sock} show -gv terminal-overrides | grep -qF 'smcup@:rmcup@'")
+        alice(f"tmux -S {sock} show -gv status-right | grep -q 'Ctrl-b then: d leave'")
+        alice(f"tmux -S {sock} show-hooks -g client-attached | grep -q 'Ctrl-b d leaves'")
         alice('test "$(systemctl --user list-units --plain --no-legend "jail-*" | wc -l)" = 1')
         # the shell in the session is jailed
         alice(f"tmux -S {sock} send-keys -t main 'ls ~/Nextcloud > ~/repo/probe 2>&1; echo done >> ~/repo/probe' Enter")

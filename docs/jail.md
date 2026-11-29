@@ -253,6 +253,13 @@ sandbox of its own (`/nix`, `/etc`, the socket): a tmux server, jailed or a
 fake one in the writable socket directory, can make a client run a command
 (`detach-client -E`, `MSG_SHELL`).
 
+The server starts with `-f pkgs/jail/tmux.conf`: the terminal's own mouse
+selection and scrollback (mouse off, no alternate screen; copy mode could
+not reach the desktop clipboard: GNOME's VTE ignores OSC 52), the main keys on
+the status line and in a message at every attach (`client-attached` hook),
+then the jail home's `~/.tmux.conf` (`source-file -q`), which tmux would
+have read without `-f`.
+
 ## Containers
 
 Why and the alternatives: [ADR 0007](adr/0007-jail-containers.md). Only for
