@@ -686,7 +686,7 @@
         crlf = new_file("crlf.bin")
         jail(f"cd /home/alice/repol && git checkout -q -b crlf main && git add crlf.bin"
              " && b=$(git cat-file blob :crlf.bin | sed 's/$/\\r/' | git hash-object -w --stdin)"
-             f" && git update-index --cacheinfo 100644,$b,crlf.bin && {gc} commit -qm crlf && git checkout -q main", repo="~/repol")
+             f" && git update-index --cacheinfo 100644,$b,crlf.bin && {gc} commit -qm crlf && git checkout -qf main", repo="~/repol")
         expect("a CRLF pointer: pushed with its object", f"jail push ~/repol crlf </dev/null && test -f {remote}/{obj(crlf)}")
 
         # the mirror's HEAD is no branch: HEAD as a refspec gets a hint, not git's "does not match any"
