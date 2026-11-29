@@ -174,12 +174,16 @@
           let
             hm = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
           in
-          pkgs.runCommand "neovim-check"
+          pkgs.runCommandCC "neovim-check"
             {
-              # git: gitsigns stops at a "Press ENTER" prompt without it
+              # git: gitsigns stops at a "Press ENTER" prompt without it;
+              # cargo, rustc, lldb (and cc, runCommandCC): the debugger test's Rust project
               nativeBuildInputs = [
                 pkgs.tmux
                 pkgs.git
+                pkgs.cargo
+                pkgs.rustc
+                pkgs.lldb
               ];
             }
             ''

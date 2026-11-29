@@ -21,6 +21,17 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   completion with signature help, **fzf-lua** pickers, **gitsigns**,
   **which-key**, `mini.nvim` (statusline, pairs, surround, text objects, file
   explorer, icons; stylix's colors use `mini.base16`), **direnv.vim**.
+- **Debugging:** `nvim-dap` with `nvim-dap-view` (the panel: scopes,
+  watches, breakpoints, threads, exceptions, REPL; values inline in the code).
+  `F5` in a Rust or C# file builds the project (`cargo build` or `cargo test
+  --no-run`, `dotnet build`), picks the program it built (asks when there are
+  several) and starts it under `lldb-dap` or `netcoredbg`. A failed build or a
+  missing tool is reported, nothing starts. `netcoredbg` is on nvim's `PATH`;
+  `lldb-dap` comes from the project's dev shell (`lldb`, 1.7 GB with LLVM, too
+  large for every workstation). The panel opens with the session and stays
+  after it on the REPL tab, which has the program's output; `Space d v` hides
+  it. No terminal for the program, so it can't read input (lldb stops on each
+  `SIGWINCH` of one).
 - `.editorconfig` is honored by Neovim itself.
 - Grammars come from Nix: `:TSInstall` is not used, and `:checkhealth
   nvim-treesitter` errors about `tree-sitter-cli` and a non-writable install
@@ -50,6 +61,10 @@ Keys (leader is Space; `which-key` shows the rest):
 | `[d` / `]d`, `<leader>e` | previous/next diagnostic, line diagnostics |
 | `<leader>cf`, `<leader>ch` | format, toggle inlay hints |
 | `<C-space>`, `<C-y>`, `<C-n>`/`<C-p>` | completion: open, accept, move |
+| `F5` / `<leader>dc`, `S-F5` / `<leader>dq` | debug: build and start or continue, stop |
+| `F9` / `<leader>db`, `<leader>dB` | breakpoint, breakpoint with a condition |
+| `F10` / `<leader>dn`, `F11` / `<leader>di`, `S-F11` / `<leader>do` | step over, into, out |
+| `<leader>dr`, `<leader>dl`, `<leader>dw`, `<leader>dv` | run to the cursor, run the last again, watch the word, panel |
 
 ## Projects extend it
 
@@ -77,6 +92,10 @@ Every project brings its own tools through its flake and direnv
    vim.lsp.enable('csharp_ls')    -- a server outside the default list
    vim.g.format_on_save = true    -- off by default
    ```
+
+   More debug configurations: `.vscode/launch.json` (nvim-dap reads it), or
+   `require('dap').configurations.rust` / `.cs` in `.nvim.lua`. A Rust
+   project adds `lldb` to its dev shell for `F5`.
 
    Larger configs can live in `.nvim/lsp/<name>.lua` with
    `vim.opt.runtimepath:append('.nvim')` in `.nvim.lua` (`:help 'exrc'`).

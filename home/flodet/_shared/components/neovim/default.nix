@@ -18,6 +18,8 @@
       which-key-nvim
       direnv-vim # load the project's .envrc when nvim enters it
       mini-nvim # stylix's mini.base16 colors come from here too
+      nvim-dap
+      nvim-dap-view
     ];
 
     # Only on nvim's PATH and after it: a project's dev shell wins. Nix and
@@ -32,6 +34,7 @@
       fd
       fzf
       wl-clipboard
+      netcoredbg # C# debugger (F5); lldb-dap for Rust comes from the project (1.7 GB)
     ];
 
     initLua = ''

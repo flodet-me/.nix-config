@@ -1,5 +1,5 @@
-# The cheat sheet (flake check `neovim`): Neovim with the home-manager config
-# in tmux, driven by keys, its state read over --listen.
+# The cheat sheets and debugging (flake check `neovim`): Neovim with the
+# home-manager config in tmux, driven by keys, its state read over --listen.
 # Args: NVIM INIT_LUA. HOME and XDG_* point at a scratch home with the plugins.
 set -euo pipefail
 nvim=$1 init=$2
@@ -8,9 +8,10 @@ tm() { tmux -S "$tsock" -f /dev/null "$@"; }
 ex() { timeout 2 "$nvim" --server "$sock" --remote-expr "$1"; }
 # the start sheet (start.txt): virtual lines in the empty buffer
 marks='luaeval("#vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace([[cheatsheet]]), 0, -1, {})")'
-# until [ "$(ex EXPR)" = WANT ], 100 tries
+# until [ "$(ex EXPR)" = WANT ], for $wait seconds (10)
 want() {
-  for _ in $(seq 100); do
+  local until=$((SECONDS + ${wait:-10}))
+  while [ "$SECONDS" -lt "$until" ]; do
     [ "$(ex "$1" 2>/dev/null)" = "$2" ] && return 0
     sleep 0.1
   done
@@ -18,7 +19,15 @@ want() {
   tm capture-pane -p >&2 || true
   exit 1
 }
-screen() { tm capture-pane -p | grep -q "$1" || { echo "FAIL: $2" >&2; tm capture-pane -p >&2; exit 1; }; }
+screen() {
+  for _ in $(seq 50); do
+    tm capture-pane -p | grep -q "$1" && return 0
+    sleep 0.1
+  done
+  echo "FAIL: $2" >&2
+  tm capture-pane -p >&2
+  exit 1
+}
 
 tm new-session -d -x 120 -y 40 "$nvim" --listen "$sock" -u "$init"
 want "$marks" 1 "a start without files shows the cheat sheet"
@@ -45,5 +54,26 @@ tm new-session -d -s file -x 120 -y 40 "$nvim" --listen "$sock.2" -u "$init" fil
 sock=$sock.2
 want 'getline(1)' text "the file is open"
 want "$marks" 0 "no cheat sheet with a file"
+want 'executable("netcoredbg")' 1 "the C# debugger is on nvim's PATH"
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+
+# debugging (Rust: cargo and lldb-dap are on PATH, as a dev shell would put them)
+mkdir -p crate/src
+printf '[package]\nname = "crate"\nversion = "0.1.0"\nedition = "2021"\n' >crate/Cargo.toml
+printf 'fn main() {\n    let answer = 6 * 7;\n    let doubled = answer * 2;\n    println!("answer is {doubled}");\n}\n' >crate/src/main.rs
+tm new-session -d -s debug -c "$PWD/crate" -x 120 -y 40 "$nvim" --listen "$sock.3" -u "$init" src/main.rs
+sock=$sock.3
+want 'getline(3)' '    let doubled = answer * 2;' "the program is open"
+tm send-keys 3G F9
+want 'luaeval("#require([[dap.breakpoints]]).get()[vim.api.nvim_get_current_buf()]")' 1 "F9 sets a breakpoint"
+tm send-keys F5
+screen 'Build and debug the tests' "F5 asks which configuration"
+tm send-keys 1 Enter
+frame='luaeval("require([[dap]]).session() and require([[dap]]).session().current_frame and require([[dap]]).session().current_frame.line or 0")'
+wait=120 want "$frame" 3 "it builds and stops at the breakpoint"
+screen 'answer = 42' "the panel shows the variables"
+tm send-keys F5
+want 'luaeval("require([[dap]]).session() == nil")' true "F5 runs the program to its end"
+screen 'answer is 84' "the REPL tab shows its output"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 echo ok

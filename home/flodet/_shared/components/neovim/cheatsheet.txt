@@ -49,6 +49,16 @@ Keys run in Normal mode; Esc always gets you there.
   Space c f    format the file
   Ctrl-Space   complete; Ctrl-y takes it
 
+# Debug (Rust: lldb in the dev shell; C#: ready)
+  F9           breakpoint on this line (Space d B: if ...)
+  F5           build and start; later: run on
+  F10  F11     next line / into the function
+  Shift-F11    out of the function
+  Space d r    run to the cursor
+  Space d w    watch the word under the cursor
+  Shift-F5     stop
+  Space d v    show / hide the panel (S W B T E R: tabs)
+
 # Windows
   :vsplit      a second window side by side
   Ctrl-w w     go to the next window

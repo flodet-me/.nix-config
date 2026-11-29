@@ -267,3 +267,156 @@ vim.api.nvim_create_autocmd('LspAttach', {
     end
   end,
 })
+
+-- Debugging: nvim-dap with nvim-dap-view (opens with a session, closes after
+-- it; values of variables inline). F5 builds the project and starts it
+-- under the debugger (Rust: cargo and lldb-dap, which comes from the
+-- project's dev shell with `lldb`; C#: dotnet and netcoredbg, which Nix
+-- puts on nvim's PATH). More configurations: .vscode/launch.json, or
+-- require('dap').configurations.<filetype> in .nvim.lua.
+local dap = require('dap')
+require('dap-view').setup({
+  auto_toggle = 'open', -- stays after the program ended, with its output; Space dv hides it
+  winbar = {
+    sections = { 'scopes', 'watches', 'breakpoints', 'threads', 'exceptions', 'repl' },
+    default_section = 'scopes',
+  },
+  virtual_text = { enabled = true },
+})
+-- the REPL tab with the program's output once it ended
+dap.listeners.after.event_terminated['config'] = function()
+  require('dap-view').jump_to_view('repl')
+end
+vim.fn.sign_define('DapBreakpoint', { text = '●', texthl = 'DiagnosticError' })
+vim.fn.sign_define('DapBreakpointCondition', { text = '◆', texthl = 'DiagnosticError' })
+vim.fn.sign_define('DapBreakpointRejected', { text = '○', texthl = 'DiagnosticWarn' })
+vim.fn.sign_define('DapStopped', { text = '▶', texthl = 'DiagnosticWarn', linehl = 'Visual' })
+
+-- Runs `cmd` in the project (inside nvim-dap's coroutine, so the editor stays
+-- responsive) and returns the program it built, one of programs(stdout);
+-- asks when there are several, dap.ABORT when the build fails or a tool is
+-- missing.
+local function build(cmd, programs, debugger)
+  for _, tool in ipairs({ cmd[1], debugger }) do
+    if vim.fn.executable(tool) == 0 then
+      vim.notify(tool .. " is not on PATH: add it to the project's dev shell (flake.nix)", vim.log.levels.ERROR)
+      return dap.ABORT
+    end
+  end
+  local co = coroutine.running()
+  vim.notify(table.concat(cmd, ' '))
+  vim.system(cmd, { text = true }, function(r)
+    vim.schedule(function()
+      coroutine.resume(co, r)
+    end)
+  end)
+  local r = coroutine.yield()
+  if r.code ~= 0 then
+    -- cargo's errors are on stderr (stdout: JSON), dotnet's on stdout
+    local out = vim.split(vim.trim(r.stderr ~= '' and r.stderr or r.stdout), '\n')
+    vim.notify(
+      table.concat(cmd, ' ') .. ' failed:\n' .. table.concat(vim.list_slice(out, math.max(1, #out - 20)), '\n'),
+      vim.log.levels.ERROR
+    )
+    return dap.ABORT
+  end
+  local found = programs(r.stdout)
+  if #found == 0 then
+    vim.notify(table.concat(cmd, ' ') .. ' built no program', vim.log.levels.ERROR)
+    return dap.ABORT
+  end
+  return require('dap.ui').pick_if_many(found, 'Program:', function(p)
+    return vim.fn.fnamemodify(p, ':~:.')
+  end) or dap.ABORT
+end
+
+-- cargo's JSON messages: the executables it built
+local function cargo_programs(out)
+  local found = {}
+  for line in vim.gsplit(out, '\n', { trimempty = true }) do
+    local ok, msg = pcall(vim.json.decode, line)
+    if ok and type(msg) == 'table' and msg.reason == 'compiler-artifact' and type(msg.executable) == 'string' then
+      table.insert(found, msg.executable)
+    end
+  end
+  return found
+end
+
+-- dotnet build's "Project -> /path/Project.dll" lines
+local function dotnet_programs(out)
+  local found = {}
+  for line in vim.gsplit(out, '\n', { trimempty = true }) do
+    local dll = line:match('%->%s+(/.+%.dll)%s*$')
+    if dll then
+      table.insert(found, dll)
+    end
+  end
+  return found
+end
+
+-- Both write the program's output to the REPL tab (no terminal: lldb would
+-- stop on every SIGWINCH of it), so a program can't read input yet.
+dap.adapters.lldb = { type = 'executable', command = 'lldb-dap', name = 'lldb' }
+dap.adapters.coreclr = { type = 'executable', command = 'netcoredbg', args = { '--interpreter=vscode' } }
+dap.configurations.rust = {
+  {
+    name = 'Build and debug',
+    type = 'lldb',
+    request = 'launch',
+    cwd = '${workspaceFolder}',
+    program = function()
+      return build({ 'cargo', 'build', '--message-format=json-render-diagnostics' }, cargo_programs, 'lldb-dap')
+    end,
+  },
+  {
+    name = 'Build and debug the tests',
+    type = 'lldb',
+    request = 'launch',
+    cwd = '${workspaceFolder}',
+    program = function()
+      return build(
+        { 'cargo', 'test', '--no-run', '--message-format=json-render-diagnostics' },
+        cargo_programs,
+        'lldb-dap'
+      )
+    end,
+  },
+}
+dap.configurations.cs = {
+  {
+    name = 'Build and debug',
+    type = 'coreclr',
+    request = 'launch',
+    cwd = '${workspaceFolder}',
+    program = function()
+      -- -tl:off: the classic logger, whose "->" lines name the built files
+      return build({ 'dotnet', 'build', '-nologo', '-tl:off' }, dotnet_programs, 'netcoredbg')
+    end,
+  },
+}
+
+-- Keys as in Visual Studio, and under Space d (which-key lists them).
+-- Terminals send Shift-F5 / Shift-F11 as F17 / F23 too.
+local function debug_keys(keys, fn, desc)
+  for _, key in ipairs(keys) do
+    map('n', key, fn, { desc = desc })
+  end
+end
+require('which-key').add({ { '<leader>d', group = 'Debug' } })
+debug_keys({ '<F5>', '<leader>dc' }, dap.continue, 'Debug: start / continue')
+debug_keys({ '<S-F5>', '<F17>', '<leader>dq' }, dap.terminate, 'Debug: stop')
+debug_keys({ '<F9>', '<leader>db' }, dap.toggle_breakpoint, 'Debug: breakpoint')
+debug_keys({ '<leader>dB' }, function()
+  vim.ui.input({ prompt = 'Stop when: ' }, function(cond)
+    if cond and cond ~= '' then
+      dap.set_breakpoint(cond)
+    end
+  end)
+end, 'Debug: breakpoint with a condition')
+debug_keys({ '<F10>', '<leader>dn' }, dap.step_over, 'Debug: next line (step over)')
+debug_keys({ '<F11>', '<leader>di' }, dap.step_into, 'Debug: step into')
+debug_keys({ '<S-F11>', '<F23>', '<leader>do' }, dap.step_out, 'Debug: step out')
+debug_keys({ '<leader>dr' }, dap.run_to_cursor, 'Debug: run to the cursor')
+debug_keys({ '<leader>dl' }, dap.run_last, 'Debug: run the last again')
+debug_keys({ '<leader>dv' }, '<cmd>DapViewToggle<cr>', 'Debug: show / hide the panel')
+debug_keys({ '<leader>dw' }, '<cmd>DapViewWatch<cr>', 'Debug: watch the word')
