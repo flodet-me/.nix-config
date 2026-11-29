@@ -177,13 +177,19 @@
           pkgs.runCommandCC "neovim-check"
             {
               # git: gitsigns stops at a "Press ENTER" prompt without it;
-              # cargo, rustc, lldb (and cc, runCommandCC): the debugger test's Rust project
+              # cargo, rustc, lldb (and cc, runCommandCC): the debugger test's Rust project;
+              # treefmt, stylua, nixfmt, typos-lsp, markdownlint-cli2: what a project's dev shell brings
               nativeBuildInputs = [
                 pkgs.tmux
                 pkgs.git
                 pkgs.cargo
                 pkgs.rustc
                 pkgs.lldb
+                pkgs.treefmt
+                pkgs.stylua
+                pkgs.nixfmt
+                pkgs.typos-lsp
+                pkgs.markdownlint-cli2
               ];
             }
             ''

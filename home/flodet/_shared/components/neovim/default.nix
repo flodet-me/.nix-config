@@ -11,6 +11,8 @@
 
     plugins = with pkgs.vimPlugins; [
       nvim-lspconfig # server definitions only (lsp/*.lua), enabled in init.lua
+      conform-nvim # formatting: treefmt, else the language server
+      nvim-lint # linters without a language server (markdownlint-cli2)
       nvim-treesitter.withAllGrammars
       blink-cmp
       friendly-snippets # snippets for blink.cmp

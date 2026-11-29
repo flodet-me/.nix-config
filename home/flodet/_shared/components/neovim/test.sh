@@ -207,6 +207,83 @@ want "$floats" 0 "and no sticky header"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 sock=${sock%.e}
 
+# until FILE has the bytes of REF, for 10 seconds
+same() {
+  local until=$((SECONDS + 10))
+  while [ "$SECONDS" -lt "$until" ]; do
+    cmp -s "$1" "$2" && return 0
+    sleep 0.1
+  done
+  echo "FAIL: $3: $1 differs from $2" >&2
+  diff "$2" "$1" >&2 || true
+  tm capture-pane -p >&2 || true
+  exit 1
+}
+# a project with treefmt.toml: saving formats through treefmt, as `nix fmt`
+# does; a copy formatted by treefmt itself has the expected bytes
+lsp='luaeval("#vim.lsp.get_clients({ bufnr = 0, name = [[lua_ls]] })")'
+# whether the buffer has a diagnostic whose source names $1
+diag_from() {
+  echo "luaeval(\"#vim.tbl_filter(function(d) return (d.source or [[]]):lower():find([[$1]], 1, true) ~= nil end, vim.diagnostic.get(0)) > 0\")"
+}
+mkdir fmt nofmt
+printf '%s\n' 'tree-root-file = "treefmt.toml"' 'on-unmatched = "fatal"' 'excludes = ["skip/**"]' \
+  '[formatter.stylua]' 'command = "stylua"' 'includes = ["*.lua"]' \
+  '[formatter.nixfmt]' 'command = "nixfmt"' 'includes = ["*.nix"]' >fmt/treefmt.toml
+for d in fmt nofmt; do
+  printf 'local  t = {1,2}\nif t then print( "x" ) end\n' >$d/m.lua
+  cp $d/m.lua $d/off.lua
+  cp $d/m.lua $d/key.lua
+done
+printf '{a=1;b={c=2;};}\n' >fmt/f.nix
+printf 'plain  text  \n' >fmt/notes.txt
+printf 'a teh typo\n' >fmt/typo.txt
+printf '# Title\n## Next\n' >fmt/bad.md
+for d in fmt nofmt; do git -C $d init -q; done
+cp -r fmt fmt-ref
+(cd fmt-ref && treefmt -q m.lua f.nix)
+tm new-session -d -s fmt -c "$PWD/fmt" -x 120 -y 40 "$nvim" --listen "$sock.f" -u "$init" m.lua
+sock=$sock.f
+wait=60 want "$lsp" 1 "lua_ls attaches (it formats too, treefmt wins)"
+tm send-keys ':w' Enter
+same fmt/m.lua fmt-ref/m.lua "saving a Lua file gives treefmt's bytes"
+tm send-keys ':e f.nix' Enter
+want '&filetype' nix "a Nix file"
+tm send-keys ':w' Enter
+same fmt/f.nix fmt-ref/f.nix "saving a Nix file gives treefmt's bytes"
+tm send-keys ':e notes.txt' Enter ':w | let g:saved = 1' Enter
+want 'get(g:, "saved")' 1 "a file no formatter matches saves"
+want 'execute("messages") =~? "fail\\|error"' 0 "without an error (on-unmatched = fatal)"
+cmp -s fmt/notes.txt fmt-ref/notes.txt || { echo "FAIL: the unmatched file changed" >&2; exit 1; }
+tm send-keys ':let g:format_on_save = v:false' Enter ':e off.lua' Enter ':w | let g:saved = 2' Enter
+want 'get(g:, "saved")' 2 "saved with format on save off"
+cmp -s fmt/off.lua fmt-ref/off.lua || { echo "FAIL: vim.g.format_on_save = false still formats" >&2; exit 1; }
+tm send-keys ':e key.lua' Enter
+want 'expand("%")' key.lua "another Lua file"
+tm send-keys ' cf'
+want 'getline(3)' '	print("x")' "Space c f formats through treefmt"
+tm send-keys ':w' Enter
+same fmt/key.lua fmt-ref/m.lua "with treefmt's bytes"
+tm send-keys ':e typo.txt' Enter
+wait=30 want "$(diag_from typos)" true "typos-lsp marks the typo"
+tm send-keys ':e bad.md' Enter
+wait=30 want "$(diag_from markdownlint)" true "markdownlint-cli2 reports the heading without a blank line"
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+sock=${sock%.f}
+
+# without treefmt.toml: nothing formats on save unless the project asks
+tm new-session -d -s nofmt -c "$PWD/nofmt" -x 120 -y 40 "$nvim" --listen "$sock.n" -u "$init" m.lua
+sock=$sock.n
+wait=60 want "$lsp" 1 "lua_ls attaches"
+tm send-keys ':w | let g:saved = 1' Enter
+want 'get(g:, "saved")' 1 "saved"
+cmp -s nofmt/m.lua nofmt/off.lua || { echo "FAIL: saving formats without treefmt.toml" >&2; exit 1; }
+tm send-keys ':let g:format_on_save = v:true' Enter ':w | let g:saved = 2' Enter
+want 'get(g:, "saved")' 2 "saved with format on save on"
+! cmp -s nofmt/m.lua nofmt/off.lua || { echo "FAIL: vim.g.format_on_save = true doesn't format (lua_ls)" >&2; exit 1; }
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+sock=${sock%.n}
+
 # debugging (Rust: cargo and lldb-dap are on PATH, as a dev shell would put them)
 mkdir -p crate/src
 printf '[package]\nname = "crate"\nversion = "0.1.0"\nedition = "2021"\n' >crate/Cargo.toml
