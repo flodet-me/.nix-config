@@ -13,8 +13,12 @@
       nvim-lspconfig # server definitions only (lsp/*.lua), enabled in init.lua
       nvim-treesitter.withAllGrammars
       blink-cmp
+      friendly-snippets # snippets for blink.cmp
       fzf-lua
       gitsigns-nvim
+      grug-far-nvim # project search and replace
+      dropbar-nvim # breadcrumbs in the winbar
+      nvim-treesitter-context # the enclosing function stays on top
       which-key-nvim
       direnv-vim # load the project's .envrc when nvim enters it
       mini-nvim # stylix's mini.base16 colors come from here too

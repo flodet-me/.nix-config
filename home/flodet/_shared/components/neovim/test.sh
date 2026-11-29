@@ -56,6 +56,102 @@ want 'getline(1)' text "the file is open"
 want "$marks" 0 "no cheat sheet with a file"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 
+# floating windows (treesitter-context's sticky header is one)
+floats='luaeval("#vim.tbl_filter(function(w) return vim.api.nvim_win_get_config(w).relative ~= [[]] end, vim.api.nvim_list_wins())")'
+# windows with dropbar's breadcrumbs
+bars='luaeval("#vim.tbl_filter(function(w) return vim.wo[w].winbar:find([[dropbar]], 1, true) ~= nil end, vim.api.nvim_list_wins())")'
+
+# the start sheet in an 80x24 terminal: all of it, no breadcrumbs or sticky header
+tm new-session -d -s small -x 80 -y 24 "$nvim" --listen "$sock.s" -u "$init"
+sock=$sock.s
+want "$marks" 1 "the cheat sheet at 80x24"
+screen 'Welcome to Neovim' "its first line is on the screen"
+screen ':Tutor' "and its last"
+want '&winbar' '' "no breadcrumbs on the start sheet"
+want "$floats" 0 "no sticky header on the start sheet"
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+sock=${sock%.s}
+
+# editing in a git repository: completion, diagnostics, git hunks, search and replace
+mkdir repo
+printf 'alpha_beta gamma\n' >repo/words.txt
+printf 'local function add(a, b)\n  return a + b\nend\nprint(add(1, 2), undefined_global)\n' >repo/m.lua
+git -C repo init -q
+git -C repo add .
+git -C repo -c user.name=t -c user.email=t@t commit -qm init
+tm new-session -d -s edit -c "$PWD/repo" -x 120 -y 40 "$nvim" --listen "$sock.e" -u "$init" words.txt
+sock=$sock.e
+want 'getline(1)' 'alpha_beta gamma' "the text file is open"
+tm send-keys o alp
+want 'luaeval("require([[blink.cmp]]).is_ghost_text_visible()")' true "completion shows the first item as ghost text"
+tm send-keys Tab
+want 'getline(2)' alpha_beta "Tab accepts the completion"
+tm send-keys Escape o alp
+want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the menu opens again"
+tm send-keys Enter
+want 'getline(3) . "|" . getline(4)' 'alp|' "Enter without a selected item is a new line"
+tm send-keys Escape
+want 'mode()' n "back in Normal mode"
+want 'luaeval("#vim.api.nvim_get_runtime_file([[snippets/lua/lua.json]], true)")' 1 "friendly-snippets are there"
+tm send-keys : Chea
+want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the command line completes too"
+tm send-keys Escape Escape
+want 'mode()' n "the command line closes"
+
+# gitsigns: the added lines are a hunk
+want 'luaeval("#(require([[gitsigns]]).get_hunks() or {})")' 1 "gitsigns sees the change"
+tm send-keys gg ']h'
+want 'line(".")' 2 "]h jumps to the hunk"
+tm send-keys ' hs'
+want 'trim(system("git diff --cached --name-only"))' words.txt "Space h s stages it"
+
+# diagnostics: inline at the end of other lines, in the quickfix list with Space x x
+ex 'luaeval("vim.diagnostic.set(vim.api.nvim_create_namespace([[test]]), 0, {{ lnum = 0, col = 0, message = [[boom happened]], severity = 1 }})")' >/dev/null
+tm send-keys 2G
+screen 'boom happened' "a diagnostic shows inline"
+tm send-keys ' xx'
+want '&buftype' quickfix "Space x x opens the error list"
+want 'getqflist()[0].text' 'boom happened' "with the diagnostic"
+screen 'boom happened' "on the screen"
+want "$bars" 0 "no breadcrumbs in the quickfix window"
+tm send-keys ':cclose' Enter
+want '&buftype' '' "back in the file"
+
+# grug-far: search and replace in the project
+tm send-keys ' sr'
+want '&filetype' grug-far "Space s r opens grug-far"
+tm send-keys Escape ':close' Enter
+want '&filetype' text "it closes"
+
+# undo tree (built in)
+tm send-keys ' u'
+want '&filetype' nvim-undotree "Space u opens the undo tree"
+tm send-keys ':close' Enter
+want '&filetype' text "it closes"
+
+# lua_ls: inlay hints, code actions, breadcrumbs; the cheat sheet page has none
+want 'executable("lua-language-server")' 1 "lua_ls is on nvim's PATH"
+tm send-keys ':e m.lua' Enter
+want '&filetype' lua "the Lua file is open"
+wait=60 want 'luaeval("#vim.lsp.get_clients({ bufnr = 0, name = [[lua_ls]] })")' 1 "lua_ls attaches"
+want 'luaeval("vim.lsp.inlay_hint.is_enabled({ bufnr = 0 })")' true "inlay hints are on"
+wait=60 want 'luaeval("#vim.diagnostic.get(0, { lnum = 3 }) > 0")' true "lua_ls reports the undefined global"
+want "$bars" 1 "the file has breadcrumbs"
+tm send-keys 4G '$' b
+want 'expand("<cword>")' undefined_global "the cursor is on it"
+want 'luaeval("#vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace([[code-action-hint]]), 0, -1, {})")' 1 \
+  "a hint shows that the line has code actions"
+tm send-keys ' ca'
+screen 'Disable diagnostics' "Space c a lists the code actions"
+tm send-keys Escape
+want 'mode()' n "the list closes"
+tm send-keys ' ?'
+want '&filetype' cheatsheet "the cheat sheet page"
+want '&winbar' '' "has no breadcrumbs"
+want "$floats" 0 "and no sticky header"
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+sock=${sock%.e}
+
 # debugging (Rust: cargo and lldb-dap are on PATH, as a dev shell would put them)
 mkdir -p crate/src
 printf '[package]\nname = "crate"\nversion = "0.1.0"\nedition = "2021"\n' >crate/Cargo.toml
@@ -79,6 +175,7 @@ tm send-keys 1 Enter
 frame='luaeval("require([[dap]]).session() and require([[dap]]).session().current_frame and require([[dap]]).session().current_frame.line or 0")'
 wait=120 want "$frame" 3 "it builds and stops at the breakpoint"
 screen 'answer = 42' "the panel shows the variables"
+want "$bars" 1 "breadcrumbs only on the code, not on the panel"
 tm send-keys F5
 want 'luaeval("require([[dap]]).session() == nil")' true "F5 runs the program to its end"
 screen 'answer is 84' "the REPL tab shows its output"
