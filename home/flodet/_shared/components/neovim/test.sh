@@ -99,8 +99,9 @@ want 'getline(3) . "|" . getline(4)' 'alp|' "Enter without a selected item is a 
 # Whether blink keeps line 3's context over Enter depends on timing (a person
 # typing fast or slowly sees it too): kept, it reuses the words read with line
 # 3's alp as the word being typed, left out; a new context reads alp as a word,
-# an exact match listed first. alph matches alpha_beta either way.
-tm send-keys alph
+# an exact match listed first. alpha matches alpha_beta alone either way (alph
+# would still match alp: the fuzzy match allows a typo per 4 characters).
+tm send-keys alpha
 want 'luaeval("require([[blink.cmp]]).is_menu_visible()")' true "the menu opens"
 want 'luaeval("vim.iter(require([[blink.cmp.completion.list]]).items):map(function(i) return i.label end):join([[,]])")' \
   alpha_beta "it lists alpha_beta alone"
