@@ -30,7 +30,8 @@
   xdg-dbus-proxy,
 }:
 let
-  tmuxConf = ./tmux.conf; # the shared jail's tmux server: mouse, key hints
+  # its own store path: the jail sees only the closure, not the flake source
+  tmuxConf = "${./tmux.conf}"; # the shared jail's tmux server: key hints, scrollback
   # common.sh (for jail, jail-push) + ./<name>.sh, @key@ replaced by subst.key;
   # a placeholder left unreplaced fails evaluation instead of shipping
   script =
