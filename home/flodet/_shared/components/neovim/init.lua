@@ -24,14 +24,32 @@ o.list = true
 o.listchars = { tab = '» ', trail = '·', nbsp = '␣' }
 o.foldlevelstart = 99
 o.completeopt = { 'menu', 'menuone', 'noselect', 'popup' }
+o.winborder = 'rounded' -- floats: hover, signature, diagnostics, pickers
 -- Project config: .nvim.lua in the working directory and its parents, only
 -- after `:trust` (Neovim asks on first sight and after every change).
 o.exrc = true
 
+-- Diagnostics: an icon in the gutter, underlined, the first line of the
+-- message at the end of other lines (warnings and errors; info and hints only
+-- in the gutter) and the whole message below the cursor line (all of them).
+-- virtual_text skips the cursor line (current_line = false), so the cursor
+-- line doesn't show it twice.
+local severity = vim.diagnostic.severity
 vim.diagnostic.config({
   severity_sort = true,
-  virtual_text = { current_line = true },
-  float = { border = 'rounded', source = true },
+  underline = true,
+  signs = {
+    text = { [severity.ERROR] = '󰅚', [severity.WARN] = '󰀪', [severity.INFO] = '󰋽', [severity.HINT] = '󰌶' },
+  },
+  virtual_text = {
+    current_line = false,
+    severity = { min = severity.WARN },
+    format = function(d)
+      return d.message:match('[^\n]*')
+    end,
+  },
+  virtual_lines = { current_line = true },
+  float = { source = true },
 })
 
 -- UI and editing helpers
@@ -41,20 +59,94 @@ require('mini.statusline').setup()
 require('mini.pairs').setup()
 require('mini.surround').setup()
 require('mini.ai').setup()
-require('gitsigns').setup()
+local map = vim.keymap.set
+local gitsigns = require('gitsigns')
+gitsigns.setup({
+  on_attach = function(buf)
+    local function hunk(mode, key, fn, desc)
+      map(mode, key, fn, { buffer = buf, desc = desc })
+    end
+    local function lines(fn)
+      return function()
+        fn({ vim.fn.line('.'), vim.fn.line('v') })
+      end
+    end
+    hunk('n', ']h', function()
+      gitsigns.nav_hunk('next')
+    end, 'Next change (git hunk)')
+    hunk('n', '[h', function()
+      gitsigns.nav_hunk('prev')
+    end, 'Previous change (git hunk)')
+    hunk('n', '<leader>hs', gitsigns.stage_hunk, 'Stage the change')
+    hunk('x', '<leader>hs', lines(gitsigns.stage_hunk), 'Stage the lines')
+    hunk('n', '<leader>hr', gitsigns.reset_hunk, 'Undo the change (reset)')
+    hunk('x', '<leader>hr', lines(gitsigns.reset_hunk), 'Undo the lines (reset)')
+    hunk('n', '<leader>hp', gitsigns.preview_hunk, 'Show the change')
+    hunk('n', '<leader>hb', function()
+      gitsigns.blame_line({ full = true })
+    end, 'Who changed the line (blame)')
+    hunk('n', '<leader>hd', gitsigns.diffthis, 'Diff against the index')
+  end,
+})
 require('which-key').setup({ preset = 'helix' })
+require('which-key').add({
+  { '<leader>c', group = 'Code' },
+  { '<leader>f', group = 'Find' },
+  { '<leader>h', group = 'Git changes' },
+  { '<leader>s', group = 'Search and replace' },
+  { '<leader>x', group = 'Errors' },
+})
 
 local fzf = require('fzf-lua')
 fzf.setup({})
-local map = vim.keymap.set
 map('n', '<leader>ff', fzf.files, { desc = 'Find files' })
+map('n', '<leader>fo', fzf.oldfiles, { desc = 'Recent files' })
 map('n', '<leader>fg', fzf.live_grep, { desc = 'Grep' })
+map('n', '<leader>fw', fzf.grep_cword, { desc = 'Grep the word' })
 map('n', '<leader>fb', fzf.buffers, { desc = 'Buffers' })
 map('n', '<leader>fh', fzf.helptags, { desc = 'Help' })
+map('n', '<leader>fk', fzf.keymaps, { desc = 'Keys' })
+map('n', '<leader>fc', fzf.commands, { desc = 'Commands' })
 map('n', '<leader>fr', fzf.resume, { desc = 'Resume last picker' })
 map('n', '<leader>fd', fzf.diagnostics_workspace, { desc = 'Diagnostics' })
 map('n', '<leader>fs', fzf.lsp_live_workspace_symbols, { desc = 'Workspace symbols' })
 map('n', '<leader>e', vim.diagnostic.open_float, { desc = 'Line diagnostics' })
+-- the error list: every diagnostic of the open buffers in the quickfix list
+map('n', '<leader>xx', function()
+  vim.diagnostic.setqflist({ title = 'Diagnostics' })
+end, { desc = 'Error list (quickfix)' })
+
+-- Search and replace in the project, with a preview (grug-far.nvim)
+map('n', '<leader>sr', function()
+  require('grug-far').open({ prefills = { search = vim.fn.expand('<cword>') } })
+end, { desc = 'Search and replace (word)' })
+map('x', '<leader>sr', function()
+  require('grug-far').with_visual_selection()
+end, { desc = 'Search and replace (selection)' })
+
+-- Breadcrumbs (dropbar) and the enclosing function on top (treesitter-context),
+-- only in file buffers: not on the start sheet, cheat sheet, quickfix or the
+-- debug panel.
+local dropbar_enable = require('dropbar.configs').opts.bar.enable
+require('dropbar').setup({
+  bar = {
+    enable = function(buf, win, info)
+      return vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype == '' and dropbar_enable(buf, win, info)
+    end,
+  },
+})
+require('treesitter-context').setup({
+  max_lines = 3,
+  on_attach = function(buf)
+    return vim.bo[buf].buftype == ''
+  end,
+})
+
+-- Built in: the undo tree (:Undotree) and :DiffTool left right (directories
+-- too, also `nvim -d dir1 dir2`)
+vim.cmd.packadd('nvim.undotree')
+vim.cmd.packadd('nvim.difftool')
+map('n', '<leader>u', '<cmd>Undotree<cr>', { desc = 'Undo tree' })
 
 -- File explorer: l opens, h goes up, q closes; edit names and = applies (g? help)
 require('mini.files').setup()
@@ -185,18 +277,37 @@ vim.api.nvim_create_autocmd('FileType', {
   end,
 })
 
--- Completion
+-- Completion (blink.cmp). Tab takes the selected item or the first one (shown
+-- as ghost text) and jumps to a snippet's next field; Enter takes an item only
+-- after C-n/C-p/arrows picked it, else it is a new line. Snippets: friendly-snippets.
 require('blink.cmp').setup({
-  keymap = { preset = 'default' }, -- <C-y> accept, <C-space> open, <C-n>/<C-p> move
-  completion = { documentation = { auto_show = true } },
+  keymap = { preset = 'super-tab', ['<CR>'] = { 'accept', 'fallback' } },
+  completion = {
+    list = { selection = { preselect = false } },
+    ghost_text = { enabled = true, show_without_selection = true },
+    documentation = { auto_show = true },
+  },
+  -- the menu opens by itself for : commands (and in the command-line window,
+  -- blink's default), not for / searches. Left/Right move the cursor, not the
+  -- selection: the menu is open while typing.
+  cmdline = {
+    keymap = { preset = 'cmdline', ['<Left>'] = false, ['<Right>'] = false },
+    completion = {
+      menu = {
+        auto_show = function(ctx)
+          return vim.fn.getcmdtype() == ':' or ctx.mode == 'cmdwin'
+        end,
+      },
+    },
+  },
   signature = { enabled = true },
 })
 vim.lsp.config('*', { capabilities = require('blink.cmp').get_lsp_capabilities() })
 
 -- Language servers. Definitions come from nvim-lspconfig; a server is enabled
 -- once its binary is on PATH, so adding it to a dev shell is all a project
--- needs. Neovim's defaults: K hover, grn rename, gra code action,
--- grr references, gri implementation, gO symbols, [d ]d diagnostics.
+-- needs. Neovim's defaults: K hover, grn rename, gra code action, [d ]d
+-- diagnostics; grr, gri, gO and gd open fzf-lua's lists (LspAttach below).
 local servers = {
   nixd = 'nixd',
   lua_ls = 'lua-language-server',
@@ -220,6 +331,7 @@ vim.lsp.config('lua_ls', {
     Lua = {
       runtime = { version = 'LuaJIT' },
       workspace = { library = { vim.env.VIMRUNTIME }, checkThirdParty = false },
+      hint = { enable = true }, -- inlay hints: parameter names, types
     },
   },
 })
@@ -246,8 +358,16 @@ vim.api.nvim_create_autocmd('LspAttach', {
     local opts = function(desc)
       return { buffer = ev.buf, desc = desc }
     end
-    map('n', 'gd', vim.lsp.buf.definition, opts('Go to definition'))
+    -- Neovim's keys, with fzf-lua's lists and preview (one result: jumps there)
+    map('n', 'gd', fzf.lsp_definitions, opts('Go to definition'))
+    map('n', 'grr', fzf.lsp_references, opts('References'))
+    map('n', 'gri', fzf.lsp_implementations, opts('Implementations'))
+    map('n', 'gO', fzf.lsp_document_symbols, opts('Symbols of the file'))
     map('n', 'gD', vim.lsp.buf.declaration, opts('Go to declaration'))
+    map({ 'n', 'x' }, '<leader>ca', vim.lsp.buf.code_action, opts('Code actions'))
+    if client:supports_method('textDocument/inlayHint') then
+      vim.lsp.inlay_hint.enable(true, { bufnr = ev.buf })
+    end
     map({ 'n', 'x' }, '<leader>cf', function()
       vim.lsp.buf.format({ async = true })
     end, opts('Format'))
@@ -265,6 +385,79 @@ vim.api.nvim_create_autocmd('LspAttach', {
         end,
       })
     end
+  end,
+})
+
+-- Code action hint: a bulb at the end of the cursor line when a server has
+-- code actions for it (Space c a lists them). One request per pause
+-- ('updatetime'), only to servers that offer code actions.
+local hint_ns = vim.api.nvim_create_namespace('code-action-hint')
+local cancel_hint -- cancels the request in flight
+local function clear_hint(buf)
+  if cancel_hint then
+    cancel_hint()
+    cancel_hint = nil
+  end
+  if vim.api.nvim_buf_is_valid(buf) then
+    vim.api.nvim_buf_clear_namespace(buf, hint_ns, 0, -1)
+  end
+end
+vim.api.nvim_create_autocmd({ 'CursorMoved', 'InsertEnter', 'BufLeave' }, {
+  callback = function(ev)
+    clear_hint(ev.buf)
+  end,
+})
+vim.api.nvim_create_autocmd('CursorHold', {
+  callback = function(ev)
+    local buf, win = ev.buf, vim.api.nvim_get_current_win()
+    clear_hint(buf) -- a pause without a move asks again
+    if #vim.lsp.get_clients({ bufnr = buf, method = 'textDocument/codeAction' }) == 0 then
+      return
+    end
+    local cursor, tick = vim.api.nvim_win_get_cursor(win), vim.b[buf].changedtick
+    local lnum = cursor[1] - 1
+    -- the line's diagnostics from language servers: quick fixes depend on them
+    local diagnostics = {}
+    for _, d in ipairs(vim.diagnostic.get(buf, { lnum = lnum })) do
+      if type(d.user_data) == 'table' and d.user_data.lsp then
+        table.insert(diagnostics, d.user_data.lsp)
+      end
+    end
+    local cancel
+    cancel = vim.lsp.buf_request_all(buf, 'textDocument/codeAction', function(client)
+      local params = vim.lsp.util.make_range_params(win, client.offset_encoding)
+      return vim.tbl_extend('force', params, {
+        context = { diagnostics = diagnostics, triggerKind = vim.lsp.protocol.CodeActionTriggerKind.Automatic },
+      })
+    end, function(results)
+      if cancel_hint ~= cancel then
+        return -- cancelled (its answer still comes) or a newer request replaced it
+      end
+      cancel_hint = nil
+      local now = vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_cursor(win)
+      -- the cursor moved or the text changed meanwhile: the answer is stale
+      if
+        not now
+        or vim.api.nvim_win_get_buf(win) ~= buf
+        or now[1] ~= cursor[1]
+        or now[2] ~= cursor[2]
+        or vim.b[buf].changedtick ~= tick
+      then
+        return
+      end
+      local found = false
+      for client_id, r in pairs(results) do
+        if r.err then
+          vim.lsp.log.warn('code action hint: client', client_id, r.err)
+        elseif type(r.result) == 'table' and #r.result > 0 then
+          found = true
+        end
+      end
+      if found then
+        vim.api.nvim_buf_set_extmark(buf, hint_ns, lnum, 0, { virt_text = { { '󰌵', 'DiagnosticWarn' } } })
+      end
+    end)
+    cancel_hint = cancel
   end,
 })
 

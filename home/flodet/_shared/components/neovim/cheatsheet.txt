@@ -17,6 +17,7 @@ Keys run in Normal mode; Esc always gets you there.
   Space f e    file browser: l open, h up, q close
   Space f g    search text in all files
   Space f b    switch between open files
+  Space f o    recent files
   Ctrl-6       back to the previous file
   :e path      open (or create) a file
 
@@ -29,6 +30,11 @@ Keys run in Normal mode; Esc always gets you there.
   /text        search; n next, N previous
   Ctrl-o       jump back to where you were
 
+# Search
+  Space f w    the word under the cursor, in all files
+  Space s r    search and replace in all files (preview)
+  Space f k    find a key (Space f c: a command)
+
 # Edit
   u            undo            Ctrl-r  redo
   x            delete a character
@@ -37,17 +43,28 @@ Keys run in Normal mode; Esc always gets you there.
   .            repeat the last change
   gcc          comment a line in or out
   saiw"        put " around the word
+  Space u      the undo tree (every version of the file)
 
 # Code (needs the project's language server)
   gd           go to the definition
   K            documentation of the word
   grr          where it is used
   grn          rename it everywhere
-  gra          fixes and actions
+  gO           the outline of the file
+  Space c a    fixes and actions (a bulb: there are some)
   ]d  [d       next / previous error
   Space e      show the error of the line
+  Space x x    all errors in a list (Enter jumps there)
   Space c f    format the file
-  Ctrl-Space   complete; Ctrl-y takes it
+  Space c h    hints in the code on / off
+  Tab          take the completion (Enter: a new line)
+
+# Git
+  ]h  [h       next / previous change
+  Space h p    show the change
+  Space h s    stage it (Space h r: undo it)
+  Space h b    who changed the line
+  Space h d    compare with the staged version
 
 # Debug (needs lldb or netcoredbg in the dev shell)
   F9           breakpoint on this line (Space d B: if ...)
