@@ -48,7 +48,7 @@ Assumptions:
 | I2   | Formatting through treefmt (conform.nvim), typos-lsp and markdownlint inline                                                                                                                                        | done   | a541a3f |
 | I3   | Rust: rustaceanvim (code lens, runnables), crates.nvim, neotest                                                                                                                                                     | done   | 5baa72f |
 | I4   | Git: neogit with a maintained diff view                                                                                                                                                                             | done   | 3343a63 |
-| I5   | Tasks and terminal: build into quickfix, project check, toggle terminal                                                                                                                                             | open   |         |
+| I5   | Tasks and terminal: build into quickfix, project check, toggle terminal                                                                                                                                             | done   | ca851d0 |
 | I6   | C#: easy-dotnet.nvim with the EasyDotnet tool packaged in pkgs/, no self-install                                                                                                                                    | open   |         |
 
 ## G-16 Deterministic formatting for the whole repo (status: done)
