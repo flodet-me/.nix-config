@@ -29,6 +29,11 @@ screen() {
   exit 1
 }
 
+# one tmux server for all sessions: otherwise the next session can race the
+# server's exit after the last one ended ("server exited unexpectedly")
+tm start-server \; set-option -s exit-empty off
+trap 'tm kill-server 2>/dev/null || true' EXIT
+
 tm new-session -d -x 120 -y 40 "$nvim" --listen "$sock" -u "$init"
 want "$marks" 1 "a start without files shows the cheat sheet"
 screen 'Welcome to Neovim' "it is on the screen"
