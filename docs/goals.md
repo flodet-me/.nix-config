@@ -9,3 +9,44 @@ git log --oneline -- docs/goals.md          # every goal, item and done commit
 git show fc929d4:docs/goals.md              # G-1 to G-6, the last full version
 git log -p --grep 'G-<n>' -- docs/goals.md  # one goal's history
 ```
+
+## G-15 Neovim as the IDE  (status: open)
+
+Goal: "Do them and only use supported and update packages." (the suggestions of 2026-11-29: editor basics,
+formatting through treefmt with inline lint, C# and Rust tooling with tests, Git, tasks and terminal; project
+specifics stay in each project's repo)
+
+Accept:
+
+- `nix build .#checks.x86_64-linux.neovim -L` passes and drives each new feature in tmux: Tab accepts a completion,
+  a diagnostic shows inline and in the quickfix error list, a code action is listed, inlay hints are on, grug-far
+  opens, a gitsigns hunk key works, a tasks build fills the quickfix, the terminal toggles, neogit opens, a Rust test
+  runs from neotest; the start sheet still fits 80x24 and F5 still offers the build-and-debug entries.
+- Saving a file in a project with `treefmt.toml` gives the same bytes as `nix fmt` (checked for `.rs`, `.lua`, `.nix`,
+  `.sh`, `.md`); typos and markdownlint findings show inline.
+- C#: on a copy of `~/Projects/app`, the easy-dotnet test runner lists and runs the tests; no `dotnet tool install`
+  runs (the tool comes from Nix).
+- Every added plugin is in the locked nixpkgs, not archived, and had an upstream commit since 2026-05-29
+  (docs/neovim.md lists them with that date).
+- `nix run .#check -- --jail` and `nix run .#gate` pass; `docs/neovim.md` and the cheat sheet describe the new keys.
+
+Not in scope: replacing plugins already installed (`direnv-vim`, `which-key-nvim`: older than the criterion, listed
+as a question); AI completion (needs an online service); debugging in the Windows VM; the templates repo (its own
+goal there, after this one); `nix flake update` (reserved).
+
+Assumptions:
+
+- "Supported and updated": in the locked nixpkgs, not archived upstream, an upstream commit in the last 6 months.
+  That rules out `diffview-nvim` (2024), `toggleterm-nvim` (2025-03), `trouble-nvim` (2025-10), `overseer-nvim` and
+  `snacks-nvim` (2026-05-24/25): the error list is the built-in quickfix plus fzf-lua, the terminal and tasks are
+  own Lua, diffs are `codediff.nvim` or the built-in `nvim.difftool`.
+- Project specifics (servers, formatters, debugger, test tools, treefmt.toml, .nvim.lua) stay in the project.
+
+| Item | What | Status | Commit |
+|---|---|---|---|
+| I1 | Editor basics: completion (Tab, ghost text, snippets, cmdline), diagnostics inline and in quickfix, code action hint, inlay hints, pickers, grug-far, gitsigns keys, dropbar, treesitter-context, undotree/difftool | open | |
+| I2 | Formatting through treefmt (conform.nvim), typos-lsp and markdownlint inline | open | |
+| I3 | Rust: rustaceanvim (code lens, runnables), crates.nvim, neotest | open | |
+| I4 | Git: neogit with a maintained diff view | open | |
+| I5 | Tasks and terminal: build into quickfix, project check, toggle terminal | open | |
+| I6 | C#: easy-dotnet.nvim with the EasyDotnet tool packaged in pkgs/, no self-install | open | |
