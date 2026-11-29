@@ -9,7 +9,7 @@ Do not `nixos-rebuild switch` the machine you are on to test: build instead.
 The Check and the Gate are flake apps (`scripts/check/check.sh`, the one list of both); run them from the repository root, they build the flake in the current directory. Each step is announced, a failure prints `FAILED (exit N) during: <step>` and exits non-zero. Before the first step, `nix run` evaluates the flake and builds the `check` package (its build runs `scripts/check/test.sh` against a stub nix): a failure there is a plain nix error, and a `FAILED ... during:` line in it comes from that stub test, not from your tree.
 
 ```sh
-nixfmt $(git ls-files -co --exclude-standard '*.nix')   # not `nix fmt`: it hung once
+nix fmt                                                 # treefmt over every text file (treefmt.toml); the check `formatting` runs `treefmt --ci` on a copy (`--ci` writes too, then fails on any change)
 nix run .#check                                         # formatting, scripts, sops-encrypted, install-host (shellchecks the installer script), `nix flake check --no-build`
 nix run .#check -- --jail                               # ... plus the jail VM test (needs KVM)
 nix run .#gate                                          # `nix flake check` (all checks, jail too), install-host, every host in nixosConfigurations
@@ -78,29 +78,29 @@ This is what proves `install-host`:
 
 Measured locally with a warm cache and 4 cores; a cold cache or a new nixpkgs makes builds several times longer. Start long jobs in the background and check at the times below; if nothing new appears in the log by "Abort after", read the log tail, kill only the processes you started (by PID), and fix the cause.
 
-| Job | Usually takes | Check at | Abort after |
-| --- | --- | --- | --- |
-| `nixfmt`, `shellcheck`, `actionlint` | seconds | 30 s | 2 min |
-| `nix eval` of one option | 10-20 s | 1 min | 3 min |
-| `nix run .#check` | ~30 s (install-host unchanged) | 3 min | 15 min |
-| `nix run .#gate` | ~1.5 min with hosts and jail cached; plus host builds and the jail test when they changed | 10 min | 40 min |
-| `nix flake check --no-build` | 30-60 s | 2 min | 5 min |
-| Build one host (only config changed) | 1-3 min | 5 min | 15 min |
-| Build all four hosts in a loop | 3-8 min | 10 min | 30 min |
-| `nix build .#install-host` | under 1 min (5 min first time) | 5 min | 15 min |
-| `nix build .#installer-iso` | ~10 min after script change, 30+ min cold | 15 min | 60 min |
-| `act` jobs `hosts`, `checks` | ~1-2 min | 4 min | 10 min |
-| `act` job `installer` | ~5-6 min | 10 min | 25 min |
-| `act` job `build --matrix host:vps` | ~3 min | 6 min | 20 min |
-| `act` job `cves --matrix host:vps` | ~4-5 min | 8 min | 25 min |
-| `docker build` of the act image | under 1 min | 3 min | 10 min |
-| `nix build .#checks.x86_64-linux.jail` (NixOS VM, needs KVM; the Gate's `nix flake check` runs it) | ~4 min (two VMs; test script ~230 s with containers and winvm, 2026-11-27) | 6 min | 15 min |
-| `vmWithDisko` boot to login prompt | 1-2 min | 3 min | 8 min |
-| Installer VM: boot the ISO to a shell | 40-60 s | 2 min | 5 min |
-| Installer VM: one `install-host` run (offline) | 8-13 min | 15 min | 40 min |
-| Installer VM: disk failure test (first run fails) | 1-3 min | 4 min | 10 min |
-| Installed disk: passphrase to desktop screenshot | 3 min | 4 min | 8 min |
-| `check-cves` for one host | 3-5 min | 8 min | 20 min |
+| Job                                                                                                | Usually takes                                                                             | Check at | Abort after |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------- | ----------- |
+| `nix fmt`, `shellcheck`, `actionlint`                                                              | seconds                                                                                   | 30 s     | 2 min       |
+| `nix eval` of one option                                                                           | 10-20 s                                                                                   | 1 min    | 3 min       |
+| `nix run .#check`                                                                                  | ~30 s (install-host unchanged)                                                            | 3 min    | 15 min      |
+| `nix run .#gate`                                                                                   | ~1.5 min with hosts and jail cached; plus host builds and the jail test when they changed | 10 min   | 40 min      |
+| `nix flake check --no-build`                                                                       | 30-60 s                                                                                   | 2 min    | 5 min       |
+| Build one host (only config changed)                                                               | 1-3 min                                                                                   | 5 min    | 15 min      |
+| Build all four hosts in a loop                                                                     | 3-8 min                                                                                   | 10 min   | 30 min      |
+| `nix build .#install-host`                                                                         | under 1 min (5 min first time)                                                            | 5 min    | 15 min      |
+| `nix build .#installer-iso`                                                                        | ~10 min after script change, 30+ min cold                                                 | 15 min   | 60 min      |
+| `act` jobs `hosts`, `checks`                                                                       | ~1-2 min                                                                                  | 4 min    | 10 min      |
+| `act` job `installer`                                                                              | ~5-6 min                                                                                  | 10 min   | 25 min      |
+| `act` job `build --matrix host:vps`                                                                | ~3 min                                                                                    | 6 min    | 20 min      |
+| `act` job `cves --matrix host:vps`                                                                 | ~4-5 min                                                                                  | 8 min    | 25 min      |
+| `docker build` of the act image                                                                    | under 1 min                                                                               | 3 min    | 10 min      |
+| `nix build .#checks.x86_64-linux.jail` (NixOS VM, needs KVM; the Gate's `nix flake check` runs it) | ~4 min (two VMs; test script ~230 s with containers and winvm, 2026-11-27)                | 6 min    | 15 min      |
+| `vmWithDisko` boot to login prompt                                                                 | 1-2 min                                                                                   | 3 min    | 8 min       |
+| Installer VM: boot the ISO to a shell                                                              | 40-60 s                                                                                   | 2 min    | 5 min       |
+| Installer VM: one `install-host` run (offline)                                                     | 8-13 min                                                                                  | 15 min   | 40 min      |
+| Installer VM: disk failure test (first run fails)                                                  | 1-3 min                                                                                   | 4 min    | 10 min      |
+| Installed disk: passphrase to desktop screenshot                                                   | 3 min                                                                                     | 4 min    | 8 min       |
+| `check-cves` for one host                                                                          | 3-5 min                                                                                   | 8 min    | 20 min      |
 
 Parts that stay quiet for minutes and are normal: `Creating Nix store image`, `evaluating derivation` (~1 min), `disko` formatting with TRIM, and `copying path` lines during `nixos-install`. A prompt staying on screen with no echo of what you sent means the `expect` script never matched it: abort and debug the script.
 
@@ -111,6 +111,7 @@ Anything that needs the YubiKey (signing, SSH, sops registration), real hardware
 ## Housekeeping (mandatory)
 
 When a test is finished, remove everything that only existed for that run in the same session before reporting:
+
 - VM disks and UEFI variable files (~20 GB each), `/tmp/nix-vm.*` directories from `vmWithDisko`
 - Built ISOs and every `-o` result symlink (a symlink is a GC root; prefer `--no-link`)
 - Logs, `expect` scripts, helper scripts, screenshots, scratch directories, and test processes you started (by PID)

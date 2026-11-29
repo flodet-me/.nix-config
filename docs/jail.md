@@ -27,16 +27,16 @@ all limits.
   (there the first argument is `DIR` only if it is a directory; one that
   looks like a path must exist); `jail-push` needs it (an existing
   directory). `config`, `list`, `status`, `stop`, `reset`, `push` and `help`
-  are fixed words, not directories (a directory named `list` is `jail
-  ./list`), so a command means the same in every folder, also where a
+  are fixed words, not directories (a directory named `list` is
+  `jail ./list`), so a command means the same in every folder, also where a
   repository has a `config/` folder. `list`, `status`, `stop`, `reset` and
   `push` (and `jail-push`) refuse inside a jail (`$JAIL` set): they work on
   the host's state, which the jail does not see. A
   repository created inside a jail (nested, or a new folder) gets its own
   jail on its first `jail` start, and the URL printed then may come from
   jailed code: check it.
-- A container of worktrees: `<root>/.git` must be a regular file `gitdir:
-  ./<name>` (or `gitdir: <name>`), `<name>` one directory directly in
+- A container of worktrees: `<root>/.git` must be a regular file
+  `gitdir: ./<name>` (or `gitdir: <name>`), `<name>` one directory directly in
   `<root>` that is a bare repository (`HEAD`, `objects/`, `refs/`), not a
   link; anything else there is refused or not taken as a container. The
   whole container is bound at its path, so git works in every worktree, and
@@ -44,12 +44,12 @@ all limits.
 
 ## What the jail sees
 
-| | |
-| --- | --- |
-| read-write | the repository; its cache `~/.cache/jails/<name>`, bound as `~/.cache`; `rw` paths of an approved `.jail`; `~/brain/inbox`; the login: `~/.claude/.credentials.json`, `~/.codex/auth.json` (and its lock files); the Nix daemon socket; `/dev/kvm`; a D-Bus proxy at `/run/user/<uid>/bus` (`org.freedesktop.Notifications` only) |
-| read-only | `ro` paths of an approved `.jail`; `/nix`, `/etc`, `/run/current-system`, `/bin`, `/usr`, `/lib64`; its own `resolv.conf` (`~/.local/share/jails/<name>/resolv.conf`, bound over the host's); copies you own of the store files `/etc/ssh/ssh_config` includes (`~/.local/share/jails/<name>/ssh-include/`, bound over them: OpenSSH refuses an included file not owned by root or you, and root is unmapped in the jail); `~/brain`; every other entry of `~/.claude` and `~/.codex` (`CLAUDE.md`, `settings.json`, `rules/`, `skills/`, `agents/`, `plugins/`, the status line script, `config.toml`, `AGENTS.md`, ...); `~/.local/bin` and `~/.local/share/uv/tools` (graphify) |
-| own | `$HOME` is `~/.local/share/jails/<name>/home` (history, nvim state and `:trust` list, direnv allow list, caches outside `~/.cache`, ...) with home-manager's dotfiles linked in on every start, and a direnv whitelist for the repository (`~/.config/direnv/direnv.toml`, rewritten on every start: `.envrc` runs as jailed code there, so it needs no `direnv allow`); in it the jail's own `~/.claude` and `~/.codex` state (transcripts, memory, plans, shell snapshots, todos, logs, the codex databases; the lists are in `pkgs/jail/default.nix`), `~/.claude/plugins/data` (`~/.local/share/jails/<name>/claude-plugin-data`) and `~/.claude.json`; `/tmp`, `/proc`, `/dev`, an empty `/run/user/<uid>` but for the D-Bus proxy; its own network namespace (below) and UTS namespace, named like the host (pasta's `pasta-<host>` is in no `/etc/hosts`, and without nscd nothing else resolves it) |
-| absent | the rest of `/home`, `/run/user` sockets (the session bus itself, gpg-agent, Docker), services on the host's loopback, the host's abstract Unix sockets, `/run/wrappers` (setuid, and `no_new_privs` stops `sudo` anyway; with `containers` it holds podman and docker, below), `/run/secrets` |
+|            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| read-write | the repository; its cache `~/.cache/jails/<name>`, bound as `~/.cache`; `rw` paths of an approved `.jail`; `~/brain/inbox`; the login: `~/.claude/.credentials.json`, `~/.codex/auth.json` (and its lock files); the Nix daemon socket; `/dev/kvm`; a D-Bus proxy at `/run/user/<uid>/bus` (`org.freedesktop.Notifications` only)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| read-only  | `ro` paths of an approved `.jail`; `/nix`, `/etc`, `/run/current-system`, `/bin`, `/usr`, `/lib64`; its own `resolv.conf` (`~/.local/share/jails/<name>/resolv.conf`, bound over the host's); copies you own of the store files `/etc/ssh/ssh_config` includes (`~/.local/share/jails/<name>/ssh-include/`, bound over them: OpenSSH refuses an included file not owned by root or you, and root is unmapped in the jail); `~/brain`; every other entry of `~/.claude` and `~/.codex` (`CLAUDE.md`, `settings.json`, `rules/`, `skills/`, `agents/`, `plugins/`, the status line script, `config.toml`, `AGENTS.md`, ...); `~/.local/bin` and `~/.local/share/uv/tools` (graphify)                                                                                                                                                                                                                          |
+| own        | `$HOME` is `~/.local/share/jails/<name>/home` (history, nvim state and `:trust` list, direnv allow list, caches outside `~/.cache`, ...) with home-manager's dotfiles linked in on every start, and a direnv whitelist for the repository (`~/.config/direnv/direnv.toml`, rewritten on every start: `.envrc` runs as jailed code there, so it needs no `direnv allow`); in it the jail's own `~/.claude` and `~/.codex` state (transcripts, memory, plans, shell snapshots, todos, logs, the codex databases; the lists are in `pkgs/jail/default.nix`), `~/.claude/plugins/data` (`~/.local/share/jails/<name>/claude-plugin-data`) and `~/.claude.json`; `/tmp`, `/proc`, `/dev`, an empty `/run/user/<uid>` but for the D-Bus proxy; its own network namespace (below) and UTS namespace, named like the host (pasta's `pasta-<host>` is in no `/etc/hosts`, and without nscd nothing else resolves it) |
+| absent     | the rest of `/home`, `/run/user` sockets (the session bus itself, gpg-agent, Docker), services on the host's loopback, the host's abstract Unix sockets, `/run/wrappers` (setuid, and `no_new_privs` stops `sudo` anyway; with `containers` it holds podman and docker, below), `/run/secrets`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 On every start `~/.claude.json` gets `oauthAccount`, `userID`,
 `mcpServers` and the onboarding flags from yours (one way, the jail's own
@@ -135,8 +135,8 @@ The format, with examples, and how a change is approved: the user guide
   Jailed code can change those variables for its own processes: they inform,
   the approval on the host decides. Inside, `bind_path` skips the checks that
   need the host's paths (exists, directory or regular file, no symlink; it
-  still refuses a path that is not canonical, `realpath -sm`) and `jail
-  config` says so; that skip is set only in the
+  still refuses a path that is not canonical, `realpath -sm`) and
+  `jail config` says so; that skip is set only in the
   `jail config` branch, never from the environment, so a start always checks.
   A `DIR` whose repository is not this jail's (a nested repository) gets no
   "in effect".
@@ -149,8 +149,8 @@ The format, with examples, and how a change is approved: the user guide
   It is rewritten when you approve, and when a start reads the approved text
   from another source. The prompt, the diff label and the "not applied" line name
   `FILE`; the fallback line names the source of the approved copy when it
-  is another. Inside, `JAIL_APPLIED_FROM` is that source's path. `jail
-  list` reads the recorded source (`approved (FILE)`), `jail status` reads
+  is another. Inside, `JAIL_APPLIED_FROM` is that source's path.
+  `jail list` reads the recorded source (`approved (FILE)`), `jail status` reads
   `.jail` and adds `approved from: FILE`. A shared start writes the hash of
   what it applied to `shared.sha256`; a start that attaches with `--file`
   compares `FILE` with it and says when it differs. A `FILE` the jail can
@@ -168,8 +168,8 @@ way `direnv allow` works:
   (stdin and stderr), it
   shows the diff (the whole file the first time), with control characters
   and other bytes as text (`cat -vT`: an escape is `^[`, a tab `^I`), then
-  one line with what it amounts to (`jail: in effect: ports ... | ro ... |
-  rw ...`), and applies it once you type `yes`. Refused, without a
+  one line with what it amounts to
+  (`jail: in effect: ports ... | ro ... | rw ...`), and applies it once you type `yes`. Refused, without a
   terminal, or when `.jail` is a link, too large or has a bad line: one line
   says that `.jail` is not applied, and the jail starts with the copy you approved last (or with none). A jail never
   fails to start because of an unapproved `.jail`.
@@ -228,8 +228,8 @@ start with Ctrl-C; a shared jail then reports it is not running, and
   53 and 853 (DNS over TLS) pasta forwards (`--dns-forward`) to the same ports
   of the host's first nameserver (`127.0.0.53`, resolved); search and options
   lines are the host's at the jail's start. `/run/systemd/resolve` is not bound.
-- With a host session bus (`$XDG_RUNTIME_DIR/bus`), `xdg-dbus-proxy --filter
-  --talk=org.freedesktop.Notifications` serves the jail's bus; every other
+- With a host session bus (`$XDG_RUNTIME_DIR/bus`),
+  `xdg-dbus-proxy --filter --talk=org.freedesktop.Notifications` serves the jail's bus; every other
   name (systemd, secrets, portals, ...) is invisible. Its socket lives in
   `$XDG_RUNTIME_DIR/jails/` (`<name>.bus` for the shared jail,
   `<name>.bus-<pid>` per one-off), outside the jail. Without a session bus the
@@ -241,8 +241,8 @@ start with Ctrl-C; a shared jail then reports it is not running, and
   the jail. `nohup`'s HUP stays ignored, so `nohup jail DIR -- CMD &`
   survives a closed terminal; a script's background job starts with INT
   ignored, so stop such a jail with TERM. The proxy ends when `jail-run`'s pipe to it closes and removes
-  its socket. Jailed programs start with no signal ignored (`env
-  --default-signal`: a background start ignores SIGINT, pasta ignores
+  its socket. Jailed programs start with no signal ignored
+  (`env --default-signal`: a background start ignores SIGINT, pasta ignores
   SIGPIPE). The namespace has no name on disk, so nothing stale is
   left after a stop. bwrap starts as root of pasta's user namespace and drops
   every capability (`--cap-drop ALL`), as it does for a normal user. A jail
@@ -267,8 +267,8 @@ a jail whose approved `.jail` has the line `containers` (`in_effect` then
 ends in `| containers`); every other jail starts as above, the tree
 `pasta -> jail-binds -> bwrap --unshare-all --share-net`.
 
-- **User namespaces** (`jail-run`): `jail-userns` (also used by `jail
-  reset`) makes U1, mapping your uid, gid and first `/etc/subuid` and
+- **User namespaces** (`jail-run`): `jail-userns` (also used by
+  `jail reset`) makes U1, mapping your uid, gid and first `/etc/subuid` and
   `/etc/subgid` ranges to themselves through the host's setuid
   `newuidmap`/`newgidmap`, with every capability ambient there; in it a
   holder makes U2, a child with the same map (`unshare --map-users=all`,
@@ -276,9 +276,9 @@ ends in `| containers`); every other jail starts as above, the tree
   prints its PID once its map is written. Without a range it stops:
   `jail: no range for <user> in /etc/subuid ...`.
 - **bwrap** runs on the host with `--userns` (U1, fd 6) and `--userns2` (U2,
-  fd 7), `--unshare-ipc --unshare-pid --unshare-net --unshare-uts
-  --unshare-cgroup-try`, `--cap-drop ALL --cap-add CAP_SETUID --cap-add
-  CAP_SETGID`, `--info-fd` and `--block-fd`. Its namespaces are owned by U1;
+  fd 7),
+  `--unshare-ipc --unshare-pid --unshare-net --unshare-uts --unshare-cgroup-try`,
+  `--cap-drop ALL --cap-add CAP_SETUID --cap-add CAP_SETGID`, `--info-fd` and `--block-fd`. Its namespaces are owned by U1;
   the jail's processes run in U2 with only those two capabilities (ambient,
   `no_new_privs` set, the bounding set full as a new user namespace's is),
   and none in U1: they cannot remount or unmount. `jail-run` closes every
@@ -302,8 +302,8 @@ ends in `| containers`); every other jail starts as above, the tree
   `docker.io` for short names, unsigned images accepted, `compose_providers`
   docker-compose), `DOCKER_HOST=unix:///run/user/<uid>/podman/podman.sock`,
   `DOCKER_BUILDKIT=0`.
-- **API service:** `jail-containers-init` starts `podman system service
-  --time=0` (log: `/run/user/<uid>/podman-service.log`), waits up to 10 s for
+- **API service:** `jail-containers-init` starts
+  `podman system service --time=0` (log: `/run/user/<uid>/podman-service.log`), waits up to 10 s for
   its socket and runs the command. It is per instance (each has its own
   `/run/user`, PID namespace and transient container state) and dies with
   its PID namespace; the host has no podman socket.
@@ -334,8 +334,8 @@ ends in `| containers`); every other jail starts as above, the tree
 - **Cleanup:** what containers write as subuids (layers, volumes, files in
   the repository) is not yours on the host: `jail reset` (the cache and
   state, not the repository) runs `find` and `rm` inside `jail-userns`, where those ids are mapped and it has the
-  capabilities; or `podman unshare rm` inside. `podman system prune
-  --external` sees no other instance's containers (transient state) and
+  capabilities; or `podman unshare rm` inside.
+  `podman system prune --external` sees no other instance's containers (transient state) and
   deletes the layers they use.
 
 ## Windows VMs
@@ -383,8 +383,8 @@ the jail decides only where its data is.
   Start, stop and destroy a VM only in the instance that started it: a
   one-off does not see the shared jail's QEMU, and `destroy` there deletes
   a running VM's folder.
-- **winvm in a read-only images folder:** `build`, `commit` and `destroy
-  --all` check that `state/images` (and the image's folder) is writable
+- **winvm in a read-only images folder:** `build`, `commit` and
+  `destroy --all` check that `state/images` (and the image's folder) is writable
   before they change anything and otherwise stop naming it. `build` also
   stops in any jail (`$JAIL` set): hours and ~20 GB per jail. Every other
   command writes only the VM's folder, `runs/` and `captures/` and reads the
@@ -425,8 +425,7 @@ the jail decides only where its data is.
   dumpable, so `ss -p` cannot name it; the socket's cgroup is where it was
   made, and in those cgroups only pasta listens in the host's network (a
   host program of yours could still move itself there: your own trust level). Then
-  `exec xfreerdp /v:127.0.0.1:PORT /u:dev /p:dev /cert:ignore
-  /dynamic-resolution -clipboard ARGS` (`+clipboard` with `--clipboard`):
+  `exec xfreerdp /v:127.0.0.1:PORT /u:dev /p:dev /cert:ignore /dynamic-resolution -clipboard ARGS` (`+clipboard` with `--clipboard`):
   FreeRDP 3 turns the clipboard on by default; drives, home drive,
   printers, smartcards, serial and parallel ports, microphone, sound, USB,
   ssh-agent and WebAuthn are off unless asked (3.33.1's `settings.c`,

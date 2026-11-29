@@ -76,8 +76,8 @@ The dev shell also has `claude-code`, but not the plugins.
   (Claude may push a mobile notification while Remote Control is connected);
   `autoContinueAtUsageLimit: true` (when a claude.ai subscription limit pauses
   an open interactive session, wait for its reset and continue the interrupted
-  task automatically); `autoCompactWindow:
-  250000` (compact at 250k tokens instead of near the 1M window, so a long
+  task automatically);
+  `autoCompactWindow: 250000` (compact at 250k tokens instead of near the 1M window, so a long
   session doesn't resend ~1M tokens per turn); `attribution: false` (Claude's commits already carry the
   `Merge Goblin` author, no trailers or claude.ai session links in local history).
   Claude cannot inspect the remaining account quota itself; Claude Code owns
@@ -146,8 +146,8 @@ The dev shell also has `claude-code`, but not the plugins.
   `rm -rf <absolute path>`; clean up with `find <dir> -mindepth 1 -delete`.
 - **`claude-plugins-sync`** downloads and installs everything:
   marketplaces and plugins (`claude plugin …`), the user-scope MCP servers
-  (`claude mcp add-json -s user`), and graphify (`uv tool install
-  graphifyy==<graphifyVersion>`, then `graphify install`). Every step is
+  (`claude mcp add-json -s user`), and graphify
+  (`uv tool install graphifyy==<graphifyVersion>`, then `graphify install`). Every step is
   idempotent.
 - It runs **automatically** as the systemd user service
   `claude-plugins-sync`: at login, and on `nixos-rebuild switch` whenever the
@@ -219,20 +219,20 @@ marketplaces from sources you trust.
 
 Several plugins can do the same thing. Use this one, ignore the others:
 
-| Job | Use | Not |
-| --- | --- | --- |
-| Deliver a goal end to end, unattended | `/factory <goal>` (see [Factory](#factory)) | — |
-| Sharpen a rough idea with me | superpowers `brainstorming` (only when you ask) | — |
-| Record a decision | ADR by hand, format in `personal.md` | — |
-| Understand an unfamiliar or large repo | `/graphify .`, then ask | — |
-| Plan and implement by hand | superpowers `writing-plans` → `subagent-driven-development` (or `executing-plans`, cheaper) | built-in plan mode for small things |
-| Tests first, bug hunts | superpowers `test-driven-development`, `systematic-debugging` | — |
-| Library/API docs | built-in web search/fetch ("check the current docs of X") | — |
-| UI | `/impeccable:impeccable` (craft, polish, audit, critique; enable per project), check it with Playwright MCP | — |
-| Review before commit | `/ponytail-review` | superpowers `requesting-code-review` |
-| Deep review of a branch | built-in `/code-review`, `/security-review` | — |
-| Whole repo health | `/ponytail-audit` | — |
-| Talk/demo deck | `/frontend-slides:frontend-slides` | — |
+| Job                                    | Use                                                                                                         | Not                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Deliver a goal end to end, unattended  | `/factory <goal>` (see [Factory](#factory))                                                                 | —                                    |
+| Sharpen a rough idea with me           | superpowers `brainstorming` (only when you ask)                                                             | —                                    |
+| Record a decision                      | ADR by hand, format in `personal.md`                                                                        | —                                    |
+| Understand an unfamiliar or large repo | `/graphify .`, then ask                                                                                     | —                                    |
+| Plan and implement by hand             | superpowers `writing-plans` → `subagent-driven-development` (or `executing-plans`, cheaper)                 | built-in plan mode for small things  |
+| Tests first, bug hunts                 | superpowers `test-driven-development`, `systematic-debugging`                                               | —                                    |
+| Library/API docs                       | built-in web search/fetch ("check the current docs of X")                                                   | —                                    |
+| UI                                     | `/impeccable:impeccable` (craft, polish, audit, critique; enable per project), check it with Playwright MCP | —                                    |
+| Review before commit                   | `/ponytail-review`                                                                                          | superpowers `requesting-code-review` |
+| Deep review of a branch                | built-in `/code-review`, `/security-review`                                                                 | —                                    |
+| Whole repo health                      | `/ponytail-audit`                                                                                           | —                                    |
+| Talk/demo deck                         | `/frontend-slides:frontend-slides`                                                                          | —                                    |
 
 A goal: `/factory <goal>`. A small fix: just ask, then `/ponytail-review`.
 
@@ -290,8 +290,8 @@ home-manager; the ownership rules are in `personal.md` ("Deciding").
   [Brain](#brain-shared-knowledge)).
 - `worktree.baseRef` is `head` in `settings.json`: Claude Code's own worktrees
   (`--worktree`, `EnterWorktree`, subagent `isolation: worktree`) branch from
-  the local HEAD. The default, `fresh`, branches from `origin/<default
-  branch>`, which is old in a repo that is never pushed (seen 2026-11-25 in
+  the local HEAD. The default, `fresh`, branches from
+  `origin/<default branch>`, which is old in a repo that is never pushed (seen 2026-11-25 in
   command-and-control: 493 commits behind). The factory still makes its own
   worktrees: it needs the branch name and path to resume.
 - Identity: every Claude session (not only the factory) commits as
@@ -392,8 +392,8 @@ Habits that save the most without hurting results:
 Two CLIs in `home.packages` of the Claude Code component, both from nixpkgs:
 
 - **ccusage**: reports Claude Code (and Codex) token use and cost from the
-  local session logs in `~/.claude/projects`. `ccusage daily`, `ccusage
-  session`, `ccusage blocks` (5-hour billing windows). The binary embeds a
+  local session logs in `~/.claude/projects`. `ccusage daily`,
+  `ccusage session`, `ccusage blocks` (5-hour billing windows). The binary embeds a
   price snapshot and the LiteLLM price list URL (verified with `strings`); a
   `ccusage daily` made no network call under `strace`, but when it fetches is
   not checked. Use `-O` (`--offline`) to stay on the cached prices.
@@ -416,15 +416,15 @@ installed dependency → only then new code), while never cutting validation,
 error handling, security or accessibility. Leaves a small test for risky
 logic and ends replies with what was skipped.
 
-| Command | Use |
-| --- | --- |
-| `/ponytail [lite\|full\|ultra\|off]` | Set the intensity (default `full`) or turn it off |
-| `/ponytail band [on\|off]` | Show/hide the cost/tokens/tests band above the prompt |
-| `/ponytail band import` | Import past sessions into the local board |
-| `/ponytail-review [target]` | Review a change (`uncommitted`, `staged`, `branch`, PR link) incl. code it touches |
-| `/ponytail-audit` | Ranked whole-repo audit: bugs, security, load, untested risky code, bloat |
-| `/ponytail-debt` | Collect `shortcut:` comments into a debt ledger |
-| `/ponytail-gain`, `/ponytail-help` | Benchmark numbers, quick reference |
+| Command                              | Use                                                                                |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `/ponytail [lite\|full\|ultra\|off]` | Set the intensity (default `full`) or turn it off                                  |
+| `/ponytail band [on\|off]`           | Show/hide the cost/tokens/tests band above the prompt                              |
+| `/ponytail band import`              | Import past sessions into the local board                                          |
+| `/ponytail-review [target]`          | Review a change (`uncommitted`, `staged`, `branch`, PR link) incl. code it touches |
+| `/ponytail-audit`                    | Ranked whole-repo audit: bugs, security, load, untested risky code, bloat          |
+| `/ponytail-debt`                     | Collect `shortcut:` comments into a debt ledger                                    |
+| `/ponytail-gain`, `/ponytail-help`   | Benchmark numbers, quick reference                                                 |
 
 Best use:
 

@@ -11,7 +11,7 @@ The root is replaced on every boot; only `/nix`, `/home`, `/persist` and the
 paths declared in `impermanence/default.nix` survive. On a server this means:
 
 - no configuration drift: anything not declared is gone after a reboot,
-- backups are small and complete: `/persist` + `/home` *is* the state,
+- backups are small and complete: `/persist` + `/home` _is_ the state,
 - consistent backups of running services via read-only btrfs snapshots,
 - on servers all of `/var/lib` is kept, so new services need no extra config,
 - `fs-diff` shows state a new service writes that isn't persisted yet.
@@ -20,7 +20,7 @@ ext4 works too but has no snapshots; ZFS is overkill for one virtual disk.
 
 **Disk encryption: off by default.** The provider controls the hypervisor
 (and can read RAM), so LUKS mostly protects against discarded disks, while
-every reboot would need a manual unlock. What matters is that data *leaving*
+every reboot would need a manual unlock. What matters is that data _leaving_
 the server is encrypted: backups are encrypted client-side by restic.
 If you want LUKS anyway: `encrypt = true` in the host's disko import, plus
 `boot.initrd.network.ssh` to unlock remotely after reboots.
@@ -151,7 +151,7 @@ safe: it protects that key too.
 Setup:
 
 1. A target: Hetzner Storage Box (SFTP, port 23, cheap, same provider: fine
-   for a start) or an S3-compatible bucket at a *different* provider (better,
+   for a start) or an S3-compatible bucket at a _different_ provider (better,
    the 3-2-1 rule: survive losing the whole account).
 2. `sops hosts/<name>/secrets.yaml`:
    ```yaml
@@ -186,18 +186,18 @@ least rights that work, an audit trail, and no secret in plaintext anywhere
 but RAM. Measured on the VM test server: Lynis hardening index 72 → 79,
 Caddy's systemd exposure 7.8 ("exposed") → 1.4 ("ok").
 
-| Area | What (`server/default.nix`, `server/hardening.nix`, `server/web.nix`) |
-| --- | --- |
-| Exposure | only 22 (+ 80/443 with sites) open; mDNS/LLMNR off; apps bind to 127.0.0.1 |
-| Login | YubiKey SSH key only, only `flodet`, no passwords at all, no root login |
-| SSH | post-quantum KEX (mlkem768x25519), AEAD ciphers, local port forwarding only (no `-R`, tunnels, agent/X11/socket forwarding), 3 tries, idle timeout |
-| Privileges | `flodet` only in `wheel`; sudo-rs (memory-safe), executable only by wheel; Nix daemon only for wheel |
-| Services | Caddy sandboxed (read-only system, only `CAP_NET_BIND_SERVICE`, syscall filter, no W^X memory); NixOS modules bring their own sandboxing |
-| Kernel | sysctls against info leaks and local privilege escalation (kexec, BPF, userfaultfd, ptrace, perf), no redirects/source routing; risky protocols and filesystems blocked even for explicit `modprobe` |
-| Filesystems | `/home`, `/persist` nosuid,nodev; `/dev/shm` noexec; `/tmp` tmpfs; root wiped on boot |
-| Secrets | sops, decrypted to RAM only, per-server file; no core dumps |
-| Audit | auditd: every command run as root by a user (`sudo ausearch -k root-cmds -i`), access to SSH host key and sops key |
-| Updates | deployed from the workstation, built locally and in CI |
+| Area        | What (`server/default.nix`, `server/hardening.nix`, `server/web.nix`)                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Exposure    | only 22 (+ 80/443 with sites) open; mDNS/LLMNR off; apps bind to 127.0.0.1                                                                                                                           |
+| Login       | YubiKey SSH key only, only `flodet`, no passwords at all, no root login                                                                                                                              |
+| SSH         | post-quantum KEX (mlkem768x25519), AEAD ciphers, local port forwarding only (no `-R`, tunnels, agent/X11/socket forwarding), 3 tries, idle timeout                                                   |
+| Privileges  | `flodet` only in `wheel`; sudo-rs (memory-safe), executable only by wheel; Nix daemon only for wheel                                                                                                 |
+| Services    | Caddy sandboxed (read-only system, only `CAP_NET_BIND_SERVICE`, syscall filter, no W^X memory); NixOS modules bring their own sandboxing                                                             |
+| Kernel      | sysctls against info leaks and local privilege escalation (kexec, BPF, userfaultfd, ptrace, perf), no redirects/source routing; risky protocols and filesystems blocked even for explicit `modprobe` |
+| Filesystems | `/home`, `/persist` nosuid,nodev; `/dev/shm` noexec; `/tmp` tmpfs; root wiped on boot                                                                                                                |
+| Secrets     | sops, decrypted to RAM only, per-server file; no core dumps                                                                                                                                          |
+| Audit       | auditd: every command run as root by a user (`sudo ausearch -k root-cmds -i`), access to SSH host key and sops key                                                                                   |
+| Updates     | deployed from the workstation, built locally and in CI                                                                                                                                               |
 
 Not done on purpose (would break things or don't apply): hardened kernel
 (breaks some services), `lockKernelModules` (nftables loads modules on

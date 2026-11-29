@@ -139,7 +139,7 @@ review() {
   done
   # flake.lock: what each side's inputs are locked to; local ones are loud.
   for side in old new; do
-    [[ -n ${in_old[flake.lock]:-} && $side == old ]] || [[ -n ${in_new[flake.lock]:-} && $side == new ]] || continue
+    [[ -n ${in_old["flake.lock"]:-} && $side == old ]] || [[ -n ${in_new["flake.lock"]:-} && $side == new ]] || continue
     o=$old/flake.lock
     [[ $side == new ]] && o=$new/flake.lock
     [[ -f $o && ! -L $o ]] || continue

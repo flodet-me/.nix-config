@@ -48,36 +48,37 @@ jail help                      # every command, by task (also jail --help)
   main keys, every attach a reminder). Keys: press `Ctrl-b`, let go, then
   the key.
 
-  | Keys | Does |
-  |---|---|
-  | `Ctrl-b d` | leave; the jail and its programs keep running, `jail DIR` comes back |
-  | `Ctrl-b c` | new window (a second shell) |
-  | `Ctrl-b n` / `p` / `0`…`9` | next / previous / that window |
-  | `Ctrl-b %` / `"` | split side by side / one above the other |
-  | `Ctrl-b` arrow | move to the pane in that direction |
-  | `Ctrl-b z` | zoom the pane to full size and back (to select only its text) |
-  | `Ctrl-b x` | close the pane (or type `exit`) |
-  | `Ctrl-b [` | scroll back with arrows / PgUp, `q` ends |
-  | `Ctrl-b ?` | every key (`q` ends) |
+  | Keys                       | Does                                                                 |
+  | -------------------------- | -------------------------------------------------------------------- |
+  | `Ctrl-b d`                 | leave; the jail and its programs keep running, `jail DIR` comes back |
+  | `Ctrl-b c`                 | new window (a second shell)                                          |
+  | `Ctrl-b n` / `p` / `0`…`9` | next / previous / that window                                        |
+  | `Ctrl-b %` / `"`           | split side by side / one above the other                             |
+  | `Ctrl-b` arrow             | move to the pane in that direction                                   |
+  | `Ctrl-b z`                 | zoom the pane to full size and back (to select only its text)        |
+  | `Ctrl-b x`                 | close the pane (or type `exit`)                                      |
+  | `Ctrl-b [`                 | scroll back with arrows / PgUp, `q` ends                             |
+  | `Ctrl-b ?`                 | every key (`q` ends)                                                 |
 
   The mouse works as in any terminal: drag to select, Ctrl+Shift+C or the
   right-click menu to copy, the wheel scrolls back (with split panes or
   several windows the scrollback mixes them; `Ctrl-b [` scrolls one pane's
   own history). Your own settings: `~/.tmux.conf` in the jail's
   home (read after `pkgs/jail/tmux.conf`, at the jail's next start).
+
 - `config`, `list`, `status`, `stop`, `reset`, `push` and `help` are always
   commands, so that they mean the same in every folder: open a directory
   named `list` as `jail ./list`.
-- bash and zsh complete the commands, folders and jail names, and for `jail
-  push` the repositories with a jail, then the branches of its mirror.
+- bash and zsh complete the commands, folders and jail names, and for
+  `jail push` the repositories with a jail, then the branches of its mirror.
 
 ## Inside
 
 - Start `claude`, `codex` and `nvim` from the jail's shell. `$JAIL` is set;
   codex runs with its jail profile (no sandbox or prompts of its own: the
   jail is the boundary).
-- direnv loads the repository's `.envrc` (`use flake`) without `direnv
-  allow`: the jail writes a whitelist for the repository into its own
+- direnv loads the repository's `.envrc` (`use flake`) without
+  `direnv allow`: the jail writes a whitelist for the repository into its own
   `~/.config/direnv/direnv.toml` on every start. On the host `direnv allow`
   still applies (and you should not allow a jailed repository there).
 - Commits are unsigned inside (there is no gpg-agent). Push with
@@ -172,8 +173,8 @@ repository's `.jail` (or `FILE`) as a start does and prints:
 - an error naming the line (exit status 1);
 - `would add: ports ... | ro ... | rw ...`;
 - what is in effect: inside, in this jail and the file it came from
-  (`applied from:`); on the host, the copy you approved (and `approved
-  from: FILE` when it came from one);
+  (`applied from:`); on the host, the copy you approved (and
+  `approved from: FILE` when it came from one);
 - whether `.jail` differs from that, and how to get it applied.
 
 It never approves or writes anything. Inside a jail it cannot see the host's

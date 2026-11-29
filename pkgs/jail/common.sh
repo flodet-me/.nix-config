@@ -1,4 +1,7 @@
-die() { echo "${0##*/}: $*" >&2; exit 1; }
+die() {
+  echo "${0##*/}: $*" >&2
+  exit 1
+}
 
 # A file as data: a regular file, never through a link, no wait on a
 # FIFO, at most 64 KiB.
@@ -11,11 +14,17 @@ component() { [ -n "$1" ] && [ "$1" != . ] && [ "$1" != .. ] && [[ $1 != */* && 
 # FIFO fails at once instead of blocking.
 open_gitdir() {
   exec 3<"$1/." && [ "$(readlink /proc/self/fd/3)" = "$1" ] ||
-    { echo "${0##*/}: $1 is not a plain directory" >&2; return 1; }
+    {
+      echo "${0##*/}: $1 is not a plain directory" >&2
+      return 1
+    }
   opened=$1
 }
 # a file in it as data
-read_git_file() { read_data "/proc/self/fd/3/$1" || { echo "${0##*/}: $opened/$1 is not a regular file" >&2; return 1; }; }
+read_git_file() { read_data "/proc/self/fd/3/$1" || {
+  echo "${0##*/}: $opened/$1 is not a regular file" >&2
+  return 1
+}; }
 
 # Sets root, the nearest directory above DIR with a real .git directory
 # or a container .git file (gitdir: ./NAME, a bare repository NAME in

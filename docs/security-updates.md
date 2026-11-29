@@ -11,11 +11,11 @@ needed and making it a routine.
 1. **Update PR**: updates `flake.lock` and opens a pull request
    ("flake.lock: weekly update"). Merge it after CI is green, then deploy.
    For CI to build that PR, add a fine-grained GitHub token (this repo,
-   *Contents* + *Pull requests*: read/write) as the secret
+   _Contents_ + _Pull requests_: read/write) as the secret
    `FLAKE_UPDATE_TOKEN`; without it the PR is created but not built. Without
    the token the default one is used, which can only open the PR if the
-   repository setting *Settings → Actions → General → Allow GitHub Actions to
-   create and approve pull requests* is on; otherwise the job fails with 403.
+   repository setting _Settings → Actions → General → Allow GitHub Actions to
+   create and approve pull requests_ is on; otherwise the job fails with 403.
 2. **CVE scan** per host (`check-cves`): known vulnerabilities in what the
    host actually runs (its runtime closure, not build tools), CVSS >= 7, minus
    the whitelist. The table is in the run summary; if anything is found the run
@@ -38,16 +38,16 @@ check-cves --min-cvss 9     # only critical
 
 1. **Update first**: `nix flake update`, rebuild, `check-cves` again. Most
    reports disappear, because the fix is already in nixpkgs (the scan runs
-   against the *locked* nixpkgs, so a lock that is weeks old shows many).
+   against the _locked_ nixpkgs, so a lock that is weeks old shows many).
 2. **Still there?** Look at the CVE (nvd.nist.gov or the nixpkgs issue
    tracker: search for the CVE id). Common cases:
-   - *False positive*: vulnix matches by package name, e.g. `git` vs. a
+   - _False positive_: vulnix matches by package name, e.g. `git` vs. a
      Jenkins git plugin, or a Rust crate called `nix`. Whitelist it.
-   - *Not fixed upstream yet*: is the vulnerable feature reachable on that
+   - _Not fixed upstream yet_: is the vulnerable feature reachable on that
      host? On servers: is it exposed? If not, whitelist with `until = ...`
      and a reason; if yes, mitigate (disable the feature/service) or remove
      the package.
-   - *Fixed in nixpkgs but not in your channel yet*: wait for the next update,
+   - _Fixed in nixpkgs but not in your channel yet_: wait for the next update,
      or pin an input with the fix for that package (AGENTS.md, Conventions).
 3. **Whitelist** in `security/vulnix-whitelist.toml`, always with a reason.
 
@@ -61,7 +61,7 @@ shows why something is there.
 ## Also worth following
 
 - Critical issues are usually announced on the NixOS Discourse
-  (category *Security*) and the oss-security mailing list before scans catch
+  (category _Security_) and the oss-security mailing list before scans catch
   them. For something like a remotely exploitable OpenSSH bug: update and
   deploy right away instead of waiting for Monday.
 

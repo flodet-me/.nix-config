@@ -51,13 +51,13 @@ file winvm makes stays in one directory, `WINVM_HOME`.
 
 ## Requirements
 
-| | |
-|---|---|
-| Host | x86-64 Linux with KVM (`/dev/kvm` writable by your user) |
-| Software | The `winvm` package of nix-config (`pkgs/winvm`): on PATH on the workstations, with QEMU, swtpm, OVMF, FreeRDP, ... ([Installed use](#installed-use-and-where-the-data-lives)) |
-| Disk | ~25 GB free per Windows version (base image ~20 GB) plus a few GB per VM |
-| RAM | 8 GB for the VM by default (`VM_RAM`) on top of what the host needs |
-| Windows host instead? | see [windows-host/](windows-host/README.md) (VirtualBox) |
+|                       |                                                                                                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Host                  | x86-64 Linux with KVM (`/dev/kvm` writable by your user)                                                                                                                       |
+| Software              | The `winvm` package of nix-config (`pkgs/winvm`): on PATH on the workstations, with QEMU, swtpm, OVMF, FreeRDP, ... ([Installed use](#installed-use-and-where-the-data-lives)) |
+| Disk                  | ~25 GB free per Windows version (base image ~20 GB) plus a few GB per VM                                                                                                       |
+| RAM                   | 8 GB for the VM by default (`VM_RAM`) on top of what the host needs                                                                                                            |
+| Windows host instead? | see [windows-host/](windows-host/README.md) (VirtualBox)                                                                                                                       |
 
 ## Quick start
 
@@ -88,13 +88,13 @@ workstations (desktop, laptop) have it on PATH (home-manager,
 The code never changes at run time. Everything winvm writes or you configure
 lives in `WINVM_HOME` (`winvm home` prints it):
 
-| in `WINVM_HOME` | what |
-|---|---|
-| `state/images/NAME/`, `state/vms/NAME/`, `state/id_ed25519` | base images, VMs, the SSH key |
-| `iso/`, `cache/` | installation media, downloaded tools |
-| `share/`, `runs/`, `captures/` | RDP share, `winvm run` results, screenshots, pcaps, traces |
-| `config.local.env`, `images/NAME.local.env` | your settings |
-| `recipes/NAME/` | your own recipes (`winvm recipes new NAME`); a shipped recipe of the same name wins |
+| in `WINVM_HOME`                                             | what                                                                                |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `state/images/NAME/`, `state/vms/NAME/`, `state/id_ed25519` | base images, VMs, the SSH key                                                       |
+| `iso/`, `cache/`                                            | installation media, downloaded tools                                                |
+| `share/`, `runs/`, `captures/`                              | RDP share, `winvm run` results, screenshots, pcaps, traces                          |
+| `config.local.env`, `images/NAME.local.env`                 | your settings                                                                       |
+| `recipes/NAME/`                                             | your own recipes (`winvm recipes new NAME`); a shipped recipe of the same name wins |
 
 - Where it is: `$WINVM_HOME` if set, else the first line of
   `${XDG_CONFIG_HOME:-~/.config}/winvm/home` (an absolute path), else
@@ -172,13 +172,13 @@ once garbage collection removes the old package, run the setup again.
   reset --image      reset         snapshot load A          start --temp: nothing written
 ```
 
-| you want to... | command | keeps |
-|---|---|---|
-| throw away everything since the build | `winvm reset` | image (or sealed state) |
-| go back to a named checkpoint | `winvm snapshot save X` ... `snapshot load X` | disk, plus RAM + TPM if it was running |
-| test without writing anything | `winvm start --temp` or `winvm run --temp` | nothing of the session |
-| keep the current state for this VM | `winvm seal` | becomes this VM's reset point |
-| keep the current state for all future VMs | `winvm commit` | becomes the new base image |
+| you want to...                            | command                                       | keeps                                  |
+| ----------------------------------------- | --------------------------------------------- | -------------------------------------- |
+| throw away everything since the build     | `winvm reset`                                 | image (or sealed state)                |
+| go back to a named checkpoint             | `winvm snapshot save X` ... `snapshot load X` | disk, plus RAM + TPM if it was running |
+| test without writing anything             | `winvm start --temp` or `winvm run --temp`    | nothing of the session                 |
+| keep the current state for this VM        | `winvm seal`                                  | becomes this VM's reset point          |
+| keep the current state for all future VMs | `winvm commit`                                | becomes the new base image             |
 
 NVRAM and TPM go with the disk: `reset` restores them, `commit` and `seal`
 save them.
@@ -208,71 +208,71 @@ winvm reset                        # clean again
 All commands take `-n NAME` to act on another VM: `winvm -n test2 start`.
 Each has `--help`.
 
-| Set up | |
-|---|---|
-| `fetch [--refresh]` | download ISOs and tools into `iso/` and `cache/` (`build` does this too) |
-| `build [--image IMG] [--force] [--headless] [--offline] [--no-updates]` | install Windows → base image |
-| `images` | Windows versions, built or not, days left for evaluation editions |
-| `completion` | bash completion script (`source <(winvm completion)`) |
+| Set up                                                                  |                                                                          |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `fetch [--refresh]`                                                     | download ISOs and tools into `iso/` and `cache/` (`build` does this too) |
+| `build [--image IMG] [--force] [--headless] [--offline] [--no-updates]` | install Windows → base image                                             |
+| `images`                                                                | Windows versions, built or not, days left for evaluation editions        |
+| `completion`                                                            | bash completion script (`source <(winvm completion)`)                    |
 
-| Run | |
-|---|---|
-| `start [--headless\|--gui] [--wait] [--temp] [--offline] [--image IMG] [--kd] [--gdb]` | boot; the first start creates the VM |
-| `stop [--force]` | shut down (ACPI, forced after 3 min) / pull the plug |
-| `status [--json]` | what exists, config, state, guest ready?, ports, next step (`--json` for scripts) |
-| `list` | all VMs: state, ports, size, reset point |
-| `wait [SEC]` | block until SSH answers |
+| Run                                                                                    |                                                                                   |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `start [--headless\|--gui] [--wait] [--temp] [--offline] [--image IMG] [--kd] [--gdb]` | boot; the first start creates the VM                                              |
+| `stop [--force]`                                                                       | shut down (ACPI, forced after 3 min) / pull the plug                              |
+| `status [--json]`                                                                      | what exists, config, state, guest ready?, ports, next step (`--json` for scripts) |
+| `list`                                                                                 | all VMs: state, ports, size, reset point                                          |
+| `wait [SEC]`                                                                           | block until SSH answers                                                           |
 
-| Undo | |
-|---|---|
-| `reset [--image]` | back to the reset point (`--image`: to the plain image) |
-| `snapshot save\|load\|delete\|list [NAME]` | named checkpoints (with RAM while running) |
-| `seal [--yes]` | current state becomes this VM's reset point |
-| `commit [--yes]` | current state becomes the base image |
-| `destroy [NAME...] [--all] [--yes]` | delete VMs (`--all`: also base images) |
+| Undo                                       |                                                         |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `reset [--image]`                          | back to the reset point (`--image`: to the plain image) |
+| `snapshot save\|load\|delete\|list [NAME]` | named checkpoints (with RAM while running)              |
+| `seal [--yes]`                             | current state becomes this VM's reset point             |
+| `commit [--yes]`                           | current state becomes the base image                    |
+| `destroy [NAME...] [--all] [--yes]`        | delete VMs (`--all`: also base images)                  |
 
-| Custom VMs | |
-|---|---|
+| Custom VMs                                        |                                                       |
+| ------------------------------------------------- | ----------------------------------------------------- |
 | `new NAME [--recipe R] [--image IMG] [--offline]` | create a VM, optionally set up by a recipe and sealed |
-| `recipes [list \| new NAME]` | list recipes / start a new one from the template |
-| `apply RECIPE [--seal] [--offline]` | run a recipe in an existing VM |
+| `recipes [list \| new NAME]`                      | list recipes / start a new one from the template      |
+| `apply RECIPE [--seal] [--offline]`               | run a recipe in an existing VM                        |
 
-| Access | |
-|---|---|
-| `ssh [COMMAND...]` | PowerShell, or run one command |
-| `scp SRC... DST` | copy; `vm:PATH` is a guest path |
-| `rdp [FREERDP_ARGS...]` | desktop, clipboard, `share/` as `\\tsclient\share` |
-| `ssh-config` | entry for `~/.ssh/config` (VS Code Remote-SSH, plain ssh) |
+| Access                  |                                                           |
+| ----------------------- | --------------------------------------------------------- |
+| `ssh [COMMAND...]`      | PowerShell, or run one command                            |
+| `scp SRC... DST`        | copy; `vm:PATH` is a guest path                           |
+| `rdp [FREERDP_ARGS...]` | desktop, clipboard, `share/` as `\\tsclient\share`        |
+| `ssh-config`            | entry for `~/.ssh/config` (VS Code Remote-SSH, plain ssh) |
 
-| Inside the VM | |
-|---|---|
-| `info` | version, license, uptime, memory, disk, signed-in user, pending restart |
-| `ps [FILTER]` / `kill NAME\|PID [--tree]` | processes / end one |
-| `service [list\|show\|start\|stop\|restart\|enable\|manual\|disable] [NAME]` | services |
-| `apps [FILTER] [--store]` / `apps uninstall NAME` | installed programs / silent uninstall |
-| `events [FILTER] [--since 2h] [--errors\|--all] [--log NAME]` | event log |
-| `ports` | listening ports with process and service |
-| `windows [TITLE] [--all] [--children]` | visible windows and their controls |
-| `key KEYS...` | send keys, e.g. `ctrl-alt-delete`, also on the lock screen |
-| `reboot [--no-wait]` | restart Windows and wait |
+| Inside the VM                                                                |                                                                         |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `info`                                                                       | version, license, uptime, memory, disk, signed-in user, pending restart |
+| `ps [FILTER]` / `kill NAME\|PID [--tree]`                                    | processes / end one                                                     |
+| `service [list\|show\|start\|stop\|restart\|enable\|manual\|disable] [NAME]` | services                                                                |
+| `apps [FILTER] [--store]` / `apps uninstall NAME`                            | installed programs / silent uninstall                                   |
+| `events [FILTER] [--since 2h] [--errors\|--all] [--log NAME]`                | event log                                                               |
+| `ports`                                                                      | listening ports with process and service                                |
+| `windows [TITLE] [--all] [--children]`                                       | visible windows and their controls                                      |
+| `key KEYS...`                                                                | send keys, e.g. `ctrl-alt-delete`, also on the lock screen              |
+| `reboot [--no-wait]`                                                         | restart Windows and wait                                                |
 
-| Test, debug, capture | |
-|---|---|
-| `run [--dir DIR] [--timeout S] [--no-wait] [--temp] PROGRAM [ARGS]` | run a host program in the VM |
-| `crashes [list \| analyze [DUMP]]` | crash dumps, analyzed with WinDbg |
-| `debug [info\|vs\|windbg\|stop\|kernel on\|off]` | remote debugging |
-| `uitest [info\|start\|stop]` | WinAppDriver for UI automation |
-| `screenshot` | PNG of the screen |
-| `netcap start\|stop` | network capture (`.pcapng`) |
-| `proxy start\|stop` | HTTP(S) through mitmproxy |
-| `trace start [--etw] \| stop` | Process Monitor trace |
-| `usb [list \| attach VID:PID \| detach VID:PID]` | USB passthrough |
+| Test, debug, capture                                                |                                   |
+| ------------------------------------------------------------------- | --------------------------------- |
+| `run [--dir DIR] [--timeout S] [--no-wait] [--temp] PROGRAM [ARGS]` | run a host program in the VM      |
+| `crashes [list \| analyze [DUMP]]`                                  | crash dumps, analyzed with WinDbg |
+| `debug [info\|vs\|windbg\|stop\|kernel on\|off]`                    | remote debugging                  |
+| `uitest [info\|start\|stop]`                                        | WinAppDriver for UI automation    |
+| `screenshot`                                                        | PNG of the screen                 |
+| `netcap start\|stop`                                                | network capture (`.pcapng`)       |
+| `proxy start\|stop`                                                 | HTTP(S) through mitmproxy         |
+| `trace start [--etw] \| stop`                                       | Process Monitor trace             |
+| `usb [list \| attach VID:PID \| detach VID:PID]`                    | USB passthrough                   |
 
-| Develop ([guide](docs/ide-debugging.md)) | |
-|---|---|
+| Develop ([guide](docs/ide-debugging.md))                                          |                                                                                                                              |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `deploy FOLDER [--as APP] [--run\|--service] [--wait] [--args "..."] [--install]` | copy a build to `C:\deploy\APP`, start it on the desktop or as service, optionally waiting for a debugger; `--install`: MSIX |
-| `vscode setup SOLUTION [--project A,B] [--remove]` | VS Code configurations: build, copy, debug in the VM |
-| `rider setup SOLUTION [--project A,B] [--remove]` / `rider` | Rider run configurations / its attach settings |
+| `vscode setup SOLUTION [--project A,B] [--remove]`                                | VS Code configurations: build, copy, debug in the VM                                                                         |
+| `rider setup SOLUTION [--project A,B] [--remove]` / `rider`                       | Rider run configurations / its attach settings                                                                               |
 
 ---
 
@@ -285,12 +285,12 @@ winvm -n win11 start                # its first VM; a VM named like an image use
 winvm -n w11b start --image win11   # any other name: say which image
 ```
 
-| image | edition | ISO | expires |
-|---|---|---|---|
-| `win10` (default) | Windows 10 22H2 Pro | consumer ISO: auto-download, or [by hand](https://www.microsoft.com/software-download/windows10ISO) → `iso/win10.iso` | no (not activated) |
-| `win11` | Windows 11 Pro | consumer ISO, [by hand](https://www.microsoft.com/software-download/windows11) ("English (United Kingdom)") → `iso/win11-pro.iso` | no (not activated) |
-| `win11-ltsc` | Windows 11 Enterprise LTSC 2024 | Evaluation Center, auto-download | 90 days |
-| `server2025` | Server 2025 Standard, Desktop Experience | Evaluation Center, auto-download | 180 days |
+| image             | edition                                  | ISO                                                                                                                               | expires            |
+| ----------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `win10` (default) | Windows 10 22H2 Pro                      | consumer ISO: auto-download, or [by hand](https://www.microsoft.com/software-download/windows10ISO) → `iso/win10.iso`             | no (not activated) |
+| `win11`           | Windows 11 Pro                           | consumer ISO, [by hand](https://www.microsoft.com/software-download/windows11) ("English (United Kingdom)") → `iso/win11-pro.iso` | no (not activated) |
+| `win11-ltsc`      | Windows 11 Enterprise LTSC 2024          | Evaluation Center, auto-download                                                                                                  | 90 days            |
+| `server2025`      | Server 2025 Standard, Desktop Experience | Evaluation Center, auto-download                                                                                                  | 180 days           |
 
 - **Consumer ISOs** go through Microsoft's download API (like Rufus/Fido). Its
   bot protection often refuses, depending on IP or VPN. When it does, `build`
@@ -422,10 +422,10 @@ winvm reboot                      # restart Windows, wait until it's back
 
 ## Online, offline, isolated
 
-| when | online (default) | offline |
-|---|---|---|
-| running | `VM_INTERNET=1`: NAT internet | `VM_INTERNET=0` or `start --offline`: no network at all. SSH/RDP from the host still work |
-| building | `BUILD_INTERNET=1` | `build --offline`: like an air-gapped PC, run `winvm fetch` first |
+| when     | online (default)              | offline                                                                                   |
+| -------- | ----------------------------- | ----------------------------------------------------------------------------------------- |
+| running  | `VM_INTERNET=1`: NAT internet | `VM_INTERNET=0` or `start --offline`: no network at all. SSH/RDP from the host still work |
+| building | `BUILD_INTERNET=1`            | `build --offline`: like an air-gapped PC, run `winvm fetch` first                         |
 
 An offline build differs as follows (also printed when the build starts):
 
@@ -440,12 +440,12 @@ An offline build differs as follows (also printed when the build starts):
 
 Results go to `captures/`.
 
-| command | result |
-|---|---|
-| `winvm screenshot` | PNG of the screen |
-| `winvm netcap start` ... `stop` | all VM traffic as `.pcapng`. In Wireshark, `!(tcp.port == 22)` hides winvm's own SSH |
-| `winvm proxy start` ... `stop` | HTTP(S) through mitmproxy with a live web UI. The VM trusts its CA while active |
-| `winvm trace start [--etw]` ... `stop` | Process Monitor `.pml` + `.csv` (+ ETW `.etl`) |
+| command                                | result                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------ |
+| `winvm screenshot`                     | PNG of the screen                                                                    |
+| `winvm netcap start` ... `stop`        | all VM traffic as `.pcapng`. In Wireshark, `!(tcp.port == 22)` hides winvm's own SSH |
+| `winvm proxy start` ... `stop`         | HTTP(S) through mitmproxy with a live web UI. The VM trusts its CA while active      |
+| `winvm trace start [--etw]` ... `stop` | Process Monitor `.pml` + `.csv` (+ ETW `.etl`)                                       |
 
 ---
 
@@ -453,15 +453,15 @@ Results go to `captures/`.
 
 `winvm debug` prints the exact connection strings for the current VM.
 
-| what | how |
-|---|---|
+| what                    | how                                                                                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | VS Code, from this host | `winvm vscode setup SOLUTION` (needs the recipe `vs-deploy`): F5 builds for Windows, copies into the VM and debugs it there over SSH ([guide](docs/ide-debugging.md)) |
-| VS Code, inside the VM | `winvm ssh-config >> ~/.ssh/config`, then Remote-SSH to `winvm` |
-| Rider, from this host | `winvm rider setup SOLUTION` + Attach to Remote Process over SSH ([guide](docs/ide-debugging.md#rider)) |
-| Visual Studio 2026 | `winvm debug vs`, attach to `127.0.0.1:40260` (connection type *Remote (Windows - No Authentication)*) |
-| WinDbg, user mode | `winvm debug windbg`, process server `tcp:Port=50050,Server=127.0.0.1` |
-| WinDbg, kernel | `winvm debug kernel on`, `winvm start --kd`, `windbg -k com:ipport=50150,port=127.0.0.1`. Needs `SECURE_BOOT=0` or `FIRMWARE=bios` |
-| whole VM / firmware | `winvm start --gdb`, `gdb -ex 'target remote 127.0.0.1:12340'` |
+| VS Code, inside the VM  | `winvm ssh-config >> ~/.ssh/config`, then Remote-SSH to `winvm`                                                                                                       |
+| Rider, from this host   | `winvm rider setup SOLUTION` + Attach to Remote Process over SSH ([guide](docs/ide-debugging.md#rider))                                                               |
+| Visual Studio 2026      | `winvm debug vs`, attach to `127.0.0.1:40260` (connection type _Remote (Windows - No Authentication)_)                                                                |
+| WinDbg, user mode       | `winvm debug windbg`, process server `tcp:Port=50050,Server=127.0.0.1`                                                                                                |
+| WinDbg, kernel          | `winvm debug kernel on`, `winvm start --kd`, `windbg -k com:ipport=50150,port=127.0.0.1`. Needs `SECURE_BOOT=0` or `FIRMWARE=bios`                                    |
+| whole VM / firmware     | `winvm start --gdb`, `gdb -ex 'target remote 127.0.0.1:12340'`                                                                                                        |
 
 Visual Studio and WinDbg are Windows programs. Run them in a second VM
 (`winvm -n dbg start`, connect to `10.0.2.2:PORT`) or on a Windows PC through
@@ -482,11 +482,11 @@ winvm rider                           # the SSH settings for Rider's attach dial
 winvm deploy bin/Debug/net10.0/win-x64 --as MyApp --run --wait   # by hand: start, wait for a debugger
 ```
 
-In VS Code, *Run and Debug* then lists per app: **winvm VM: APP** (console
+In VS Code, _Run and Debug_ then lists per app: **winvm VM: APP** (console
 apps), **...on the VM desktop** (GUI apps), **...as Windows service** and
 **attach APP**; all of them stop at breakpoints from `Main` on. Rider: run
-*winvm VM: APP on the VM desktop, waiting for the debugger*, then *Attach to
-Remote Process* > `dev@127.0.0.1:PORT` > the app.
+_winvm VM: APP on the VM desktop, waiting for the debugger_, then _Attach to
+Remote Process_ > `dev@127.0.0.1:PORT` > the app.
 
 Tested 2026-11-05 on this host (NixOS): VS Code 1.140 with C# 2.160 (launch,
 desktop app, service, breakpoints) and Rider 2026.2 (attach, breakpoints in
@@ -520,24 +520,24 @@ Installed in `C:\Tools`, on `PATH`, and in the Start menu and desktop folder
 "Test Tools". The list is in `provision/tools.txt`. Tools you add there are
 installed by the next `build --force`.
 
-| area | tools |
-|---|---|
-| file types, URL protocols, default apps | FileTypesMan, URLProtocolView, OpenWithView |
-| shell extensions, context menus | ShellExView, ShellMenuView |
-| windows, UI Automation tree | GUIPropView, WinLister, Accessibility Insights, FlaUInspect |
-| scripted UI actions | AutoHotkey v2 |
-| processes, handles, DLLs | Process Explorer, System Informer, Handle, ListDLLs, Dependencies |
-| services and drivers | ServiWin, PsService, Autoruns |
-| file / registry / network activity | Process Monitor, ProcessActivityView, TCPView, RegScanner |
-| what an installer changed | FolderChangesView, RegistryChangesView, InstalledAppView, Autoruns |
-| robustness | TestLimit (exhaust memory/handles), clumsy (packet loss, latency) |
-| binaries, API calls | PE-bear, Detect It Easy, API Monitor, Sigcheck |
-| permissions, kernel objects | AccessChk, WinObj |
-| crashes, logs, timeline | BlueScreenView, FullEventLogView, LastActivityView |
-| debugging | x64dbg, WinDbg (cdb, kd, dbgsrv), VS 2026 remote debugger, DebugView, VMMap, RAMMap |
-| .NET | dnSpyEx |
-| UI automation | WinAppDriver |
-| finding files | Everything |
+| area                                    | tools                                                                               |
+| --------------------------------------- | ----------------------------------------------------------------------------------- |
+| file types, URL protocols, default apps | FileTypesMan, URLProtocolView, OpenWithView                                         |
+| shell extensions, context menus         | ShellExView, ShellMenuView                                                          |
+| windows, UI Automation tree             | GUIPropView, WinLister, Accessibility Insights, FlaUInspect                         |
+| scripted UI actions                     | AutoHotkey v2                                                                       |
+| processes, handles, DLLs                | Process Explorer, System Informer, Handle, ListDLLs, Dependencies                   |
+| services and drivers                    | ServiWin, PsService, Autoruns                                                       |
+| file / registry / network activity      | Process Monitor, ProcessActivityView, TCPView, RegScanner                           |
+| what an installer changed               | FolderChangesView, RegistryChangesView, InstalledAppView, Autoruns                  |
+| robustness                              | TestLimit (exhaust memory/handles), clumsy (packet loss, latency)                   |
+| binaries, API calls                     | PE-bear, Detect It Easy, API Monitor, Sigcheck                                      |
+| permissions, kernel objects             | AccessChk, WinObj                                                                   |
+| crashes, logs, timeline                 | BlueScreenView, FullEventLogView, LastActivityView                                  |
+| debugging                               | x64dbg, WinDbg (cdb, kd, dbgsrv), VS 2026 remote debugger, DebugView, VMMap, RAMMap |
+| .NET                                    | dnSpyEx                                                                             |
+| UI automation                           | WinAppDriver                                                                        |
+| finding files                           | Everything                                                                          |
 
 The PowerShell module `WinvmTest` is loaded in every session, including SSH:
 
@@ -558,11 +558,11 @@ From the host: `winvm ssh "Invoke-Handler https://example.com"`.
 
 ## Hardware
 
-| | |
-|---|---|
-| Sound | Intel HD Audio → host PipeWire. `AUDIO=pipewire\|pa\|alsa\|none` |
-| USB | `winvm usb list`, `winvm usb attach VID:PID`. `USB_DEVICES="VID:PID ..."` attaches at every start. If your user can't access the device, `attach` prints the udev rule |
-| Graphics | standard VGA, no 3D acceleration. DirectX/OpenGL apps use Windows' software renderer (slow, but they run) |
+|          |                                                                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sound    | Intel HD Audio → host PipeWire. `AUDIO=pipewire\|pa\|alsa\|none`                                                                                                       |
+| USB      | `winvm usb list`, `winvm usb attach VID:PID`. `USB_DEVICES="VID:PID ..."` attaches at every start. If your user can't access the device, `attach` prints the udev rule |
+| Graphics | standard VGA, no 3D acceleration. DirectX/OpenGL apps use Windows' software renderer (slow, but they run)                                                              |
 
 RAM snapshots only load with the same sound/USB setup they were saved with.
 
@@ -581,22 +581,22 @@ WIN_TIMEZONE="W. Europe Standard Time"
 DISPLAY_MODE="none"                   # always headless (gtk | sdl | none)
 ```
 
-| what changes | takes effect |
-|---|---|
-| `VM_RAM`, `VM_CPUS`, `VM_INTERNET`, `AUDIO`, `USB_DEVICES`, `DISPLAY_MODE` | next `start` |
-| one VM only | `state/vms/NAME/vm.env` (same variables), next `start` |
-| locale, user, edition, `FIRMWARE`, anything in `provision/` | `winvm build --force` |
-| quick one-off change to the image | install it in the VM, then `winvm commit` |
+| what changes                                                               | takes effect                                           |
+| -------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `VM_RAM`, `VM_CPUS`, `VM_INTERNET`, `AUDIO`, `USB_DEVICES`, `DISPLAY_MODE` | next `start`                                           |
+| one VM only                                                                | `state/vms/NAME/vm.env` (same variables), next `start` |
+| locale, user, edition, `FIRMWARE`, anything in `provision/`                | `winvm build --force`                                  |
+| quick one-off change to the image                                          | install it in the VM, then `winvm commit`              |
 
 What the build installs (`provision/`):
 
-| file | |
-|---|---|
-| `tools.txt` | test/debug tools, downloaded on the host |
-| `packages.txt` | Chocolatey packages (online builds only) |
-| `remove-apps.txt` | preinstalled apps to remove (`DEBLOAT=1`). Store, winget, Photos, Calculator stay |
-| `features.txt` | optional features (Sandbox, Hyper-V, WSL, .NET 3.5, ...). Hypervisor features run nested |
-| `custom.ps1` | your own steps; `$Online` tells you whether the build has network |
+| file              |                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `tools.txt`       | test/debug tools, downloaded on the host                                                 |
+| `packages.txt`    | Chocolatey packages (online builds only)                                                 |
+| `remove-apps.txt` | preinstalled apps to remove (`DEBLOAT=1`). Store, winget, Photos, Calculator stay        |
+| `features.txt`    | optional features (Sandbox, Hyper-V, WSL, .NET 3.5, ...). Hypervisor features run nested |
+| `custom.ps1`      | your own steps; `$Online` tells you whether the build has network                        |
 
 ---
 
@@ -604,17 +604,17 @@ What the build installs (`provision/`):
 
 Start with `winvm status`: it lists problems and the next command.
 
-| symptom | cause / fix |
-|---|---|
-| `build`: ISO download refused | Microsoft's bot protection. Download from the printed page, save under the path shown, run `build` again |
-| `/dev/kvm not accessible` | enable virtualization in the BIOS/UEFI; add your user to the `kvm` group |
-| `qemu-system-x86_64 not found` | run the packaged winvm (`nix run .#winvm` in nix-config), not the script itself |
-| `status`: guest "not answering SSH yet" | still booting or installing updates: `winvm wait`. Hung? `winvm screenshot` |
-| build fails | the error is printed; install log: `state/images/IMG/install-serial.log`, provisioning log in the guest: `C:\winvm\provision.log`. Rerun `winvm build --image IMG` (starts over) |
-| evaluation expired (shuts down hourly) | `winvm build --force --image IMG` (deletes that image's VMs) |
-| low disk space | `winvm destroy NAME` for unused VMs; `winvm destroy --all` removes everything incl. base images |
-| RAM snapshot won't load | sound/USB setup differs from when it was saved |
-| wrong keyboard layout | `WIN_INPUT_LOCALE` in `config.local.env` + rebuild, or a recipe like `german-formats` |
+| symptom                                 | cause / fix                                                                                                                                                                      |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`: ISO download refused           | Microsoft's bot protection. Download from the printed page, save under the path shown, run `build` again                                                                         |
+| `/dev/kvm not accessible`               | enable virtualization in the BIOS/UEFI; add your user to the `kvm` group                                                                                                         |
+| `qemu-system-x86_64 not found`          | run the packaged winvm (`nix run .#winvm` in nix-config), not the script itself                                                                                                  |
+| `status`: guest "not answering SSH yet" | still booting or installing updates: `winvm wait`. Hung? `winvm screenshot`                                                                                                      |
+| build fails                             | the error is printed; install log: `state/images/IMG/install-serial.log`, provisioning log in the guest: `C:\winvm\provision.log`. Rerun `winvm build --image IMG` (starts over) |
+| evaluation expired (shuts down hourly)  | `winvm build --force --image IMG` (deletes that image's VMs)                                                                                                                     |
+| low disk space                          | `winvm destroy NAME` for unused VMs; `winvm destroy --all` removes everything incl. base images                                                                                  |
+| RAM snapshot won't load                 | sound/USB setup differs from when it was saved                                                                                                                                   |
+| wrong keyboard layout                   | `WIN_INPUT_LOCALE` in `config.local.env` + rebuild, or a recipe like `german-formats`                                                                                            |
 
 ---
 

@@ -135,42 +135,42 @@ Then open the solution in Visual Studio, choose the launch profile
 `vs setup` looks at every project in the solution (`.sln`, `.slnx`, a single
 project, or a folder with one solution) and configures each app by type:
 
-| project | what `vs setup` does | F5 then |
-|---|---|---|
-| Windows GUI exe (`WinExe`): WPF, WinForms, unpackaged WinUI 3; unpackaged MAUI (`WindowsPackageType` None; only the Windows target framework is copied); C#, VB, F# | `PROJECT.csproj.user`: copy the build to `C:\deploy\PROJECT` in the VM after builds **while the profile *winvm dev* is selected** (`vs\Winvm.targets`; builds for other profiles leave the VM alone), and make `C:\deploy\PROJECT` on this PC a junction to the build output (VS checks the path exists locally); launch profile *winvm dev* (`Executable`, remote) | builds, copies, starts it in the VM under the debugger; boots a stopped VM |
-| packaged WinUI 3 or MAUI (the default for MAUI), UWP on .NET 9+ (MSIX) | launch profile *winvm dev* (`MsixPackage`, remote); *Deploy* ticked in the solution | VS installs the package in the VM, starts and debugs it |
-| classic UWP, packaging project (`.wapproj`) | `PROJECT.csproj.user`: remote machine `127.0.0.1:PORT`, authentication None, for every configuration; *Deploy* ticked in the solution | start button shows *Remote Machine*; VS installs the package in the VM, starts and debugs it |
-| console apps, worker and Windows services (`Exe`) | like a GUI exe: it runs in a console window in the VM (services as a console app; as a real service see below) | builds, copies, starts it in the VM under the debugger |
-| web apps (ASP.NET Core, Blazor) | nothing, unless named: `vs setup ... -Project Api` treats them like the above | |
-| libraries, test projects, MAUI projects without a Windows target, C++/WiX/SQL/shared projects | nothing | |
-| old-style .NET Framework projects (non-SDK `.csproj`) | not supported yet: their remote settings live in the `.user` file (Debug page: *Use remote machine*), which `vs setup` doesn't write; the copy step works (`Winvm.targets`), set the remote machine by hand | |
+| project                                                                                                                                                             | what `vs setup` does                                                                                                                                                                                                                                                                                                                                                | F5 then                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Windows GUI exe (`WinExe`): WPF, WinForms, unpackaged WinUI 3; unpackaged MAUI (`WindowsPackageType` None; only the Windows target framework is copied); C#, VB, F# | `PROJECT.csproj.user`: copy the build to `C:\deploy\PROJECT` in the VM after builds **while the profile _winvm dev_ is selected** (`vs\Winvm.targets`; builds for other profiles leave the VM alone), and make `C:\deploy\PROJECT` on this PC a junction to the build output (VS checks the path exists locally); launch profile _winvm dev_ (`Executable`, remote) | builds, copies, starts it in the VM under the debugger; boots a stopped VM                   |
+| packaged WinUI 3 or MAUI (the default for MAUI), UWP on .NET 9+ (MSIX)                                                                                              | launch profile _winvm dev_ (`MsixPackage`, remote); _Deploy_ ticked in the solution                                                                                                                                                                                                                                                                                 | VS installs the package in the VM, starts and debugs it                                      |
+| classic UWP, packaging project (`.wapproj`)                                                                                                                         | `PROJECT.csproj.user`: remote machine `127.0.0.1:PORT`, authentication None, for every configuration; _Deploy_ ticked in the solution                                                                                                                                                                                                                               | start button shows _Remote Machine_; VS installs the package in the VM, starts and debugs it |
+| console apps, worker and Windows services (`Exe`)                                                                                                                   | like a GUI exe: it runs in a console window in the VM (services as a console app; as a real service see below)                                                                                                                                                                                                                                                      | builds, copies, starts it in the VM under the debugger                                       |
+| web apps (ASP.NET Core, Blazor)                                                                                                                                     | nothing, unless named: `vs setup ... -Project Api` treats them like the above                                                                                                                                                                                                                                                                                       |                                                                                              |
+| libraries, test projects, MAUI projects without a Windows target, C++/WiX/SQL/shared projects                                                                       | nothing                                                                                                                                                                                                                                                                                                                                                             |                                                                                              |
+| old-style .NET Framework projects (non-SDK `.csproj`)                                                                                                               | not supported yet: their remote settings live in the `.user` file (Debug page: _Use remote machine_), which `vs setup` doesn't write; the copy step works (`Winvm.targets`), set the remote machine by hand                                                                                                                                                         |                                                                                              |
 
 What it changes, so you know what to commit: the `.csproj.user` files are
 personal (normally in `.gitignore`); the launch profile goes into
 `Properties\launchSettings.json` (`My Project\` for VB; kept next to your
-other profiles; commit it or not); *Deploy* goes into the solution file. The
+other profiles; commit it or not); _Deploy_ goes into the solution file. The
 project files themselves aren't touched. Run it again any time (it doesn't
 add things twice).
 
 How it edits files: only what it adds is written, as text, into the file as
-it is. The profile *winvm dev* is inserted as the last profile; your other
+it is. The profile _winvm dev_ is inserted as the last profile; your other
 profiles, comments (Visual Studio allows `//` and `/* */`), trailing commas,
 escapes, indentation, line endings and BOM stay byte for byte as they were.
 In `.user` and `.slnx` files only its own elements are added (`Label="winvm"`
 in `.user`), indented like the rest of the file. A `launchSettings.json` it
 can't read is left alone, and that project is skipped with a note.
 
-What it doesn't change: profiles other than *winvm dev* keep running on this
+What it doesn't change: profiles other than _winvm dev_ keep running on this
 PC, and their builds don't copy anything into the VM or start it.
 
 `vs setup ... -Remove` undoes all of it: the profiles, the `.user` entries,
-the *Deploy* ticks it added (it records them in the `.user` file; ticks that
+the _Deploy_ ticks it added (it records them in the `.user` file; ticks that
 were there before stay), files it created, and the `C:\deploy\APP` junctions
 on this PC. Files it changed are written back byte for byte (encoding, line
 endings), so git shows no difference afterwards. The VM keeps the copies it
 received; `reset` returns it to its sealed state.
 
-Another VM: `-Name other vs setup ...` adds a profile *winvm other*.
+Another VM: `-Name other vs setup ...` adds a profile _winvm other_.
 
 The rest of this section explains what these pieces do, for setting projects
 up by hand or when something doesn't work. `.\winvm.ps1 -Name dev vs MyApp`
@@ -193,9 +193,9 @@ the VM was sealed after the recipe.
 
 **UWP and packaged WinUI 3 (MSIX)**: Visual Studio deploys the package itself.
 
-- UWP: choose *Remote Machine* in the device list next to the start button
+- UWP: choose _Remote Machine_ in the device list next to the start button
   (or Project > Properties > Debug), address `127.0.0.1:40260`, authentication
-  *None*. Not *Universal (Unencrypted Protocol)*, which older docs name:
+  _None_. Not _Universal (Unencrypted Protocol)_, which older docs name:
   Visual Studio 2026 does that over SSH and fails with DEP6957. `vs setup`
   writes these settings into `PROJECT.csproj.user` itself.
 - Packaged WinUI 3: the start button lists the launch profiles of
@@ -210,7 +210,7 @@ the VM was sealed after the recipe.
   }
   ```
 
-Then F5. The project needs *Deploy* ticked in Build > Configuration Manager (templates
+Then F5. The project needs _Deploy_ ticked in Build > Configuration Manager (templates
 do that; a `.csproj` opened without its `.sln` doesn't), otherwise VS says
 the project "needs to be deployed before it can be started".
 Without F5 deployment, build an app package for sideloading and install it:
@@ -243,7 +243,7 @@ in the VM under the debugger (`vs MyApp` prints it with this VM's port):
 }
 ```
 
-Choose the profile *winvm* next to the start button and press F5: it builds,
+Choose the profile _winvm_ next to the start button and press F5: it builds,
 copies to `C:\deploy\MyApp` (stopping a running copy first) and starts the app
 on the VM's desktop. A stopped VM is started first (the first F5 then takes
 about a minute longer). `deploy FOLDER -As APP` does the copy by hand.
@@ -260,18 +260,18 @@ before this gets the card when it's next started from the powered-off state.
 
 **When F5 doesn't work**
 
-| Visual Studio says | Cause and fix |
-|---|---|
-| "needs to be deployed before it can be started" | *Deploy* not ticked for the project (Build > Configuration Manager); `vs setup` ticks it. Open the `.sln`, not the bare `.csproj`. |
-| "The debug executable 'C:\deploy\...' ... does not exist" | The build didn't run the copy step (no `vs setup`, or `WinvmDeploy` off), so `C:\deploy\APP` on this PC is missing. |
-| "Remote Debugger (MSVSMON.EXE) does not appear to be running" | VM not running, or Windows Firewall added *block* rules for msvsmon (it does when its prompt isn't answered). `.\winvm.ps1 -Name dev vs` removes them and starts the debugger. |
-| UWP: DEP6957 "Failed to connect ... using Universal Authentication" | Authentication must be *None*; `vs setup` sets it. |
-| UWP: hangs at "Deploy started..." | Address is `127.0.0.1:PORT`; use the host-only `IP:4026` (`vs setup` does, once the VM has the address). |
-| UWP: "Cannot resolve 'Windows.metadata'" right after installing the UWP tools | Visual Studio's cache: `devenv /updateconfiguration`, or restart Visual Studio. |
+| Visual Studio says                                                            | Cause and fix                                                                                                                                                                  |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| "needs to be deployed before it can be started"                               | _Deploy_ not ticked for the project (Build > Configuration Manager); `vs setup` ticks it. Open the `.sln`, not the bare `.csproj`.                                             |
+| "The debug executable 'C:\deploy\...' ... does not exist"                     | The build didn't run the copy step (no `vs setup`, or `WinvmDeploy` off), so `C:\deploy\APP` on this PC is missing.                                                            |
+| "Remote Debugger (MSVSMON.EXE) does not appear to be running"                 | VM not running, or Windows Firewall added _block_ rules for msvsmon (it does when its prompt isn't answered). `.\winvm.ps1 -Name dev vs` removes them and starts the debugger. |
+| UWP: DEP6957 "Failed to connect ... using Universal Authentication"           | Authentication must be _None_; `vs setup` sets it.                                                                                                                             |
+| UWP: hangs at "Deploy started..."                                             | Address is `127.0.0.1:PORT`; use the host-only `IP:4026` (`vs setup` does, once the VM has the address).                                                                       |
+| UWP: "Cannot resolve 'Windows.metadata'" right after installing the UWP tools | Visual Studio's cache: `devenv /updateconfiguration`, or restart Visual Studio.                                                                                                |
 
 ### Services and console apps in Visual Studio
 
-Console apps and worker services get the launch profile *winvm dev* like a
+Console apps and worker services get the launch profile _winvm dev_ like a
 GUI app: F5 copies and starts them in the VM (a service then runs as a console
 app). To debug a **real Windows service**:
 
@@ -283,7 +283,7 @@ installs it as the service `winvm-MyService` (manual start, LocalSystem) and
 starts it; deploying again stops it, replaces the files and starts it again.
 Then in Visual Studio: Debug > Attach to Process, connection type
 **Remote (Windows - No Authentication)**, target `127.0.0.1:40260` (the VM's
-port, `status` shows it), *Show processes from all users*, pick
+port, `status` shows it), _Show processes from all users_, pick
 `MyService.exe`. `-Run` instead starts any program on the VM's desktop, to
 attach to it the same way; `-Args "..."` gives it a command line.
 
@@ -300,20 +300,20 @@ and troubleshooting: [../docs/ide-debugging.md](../docs/ide-debugging.md).**
 .\winvm.ps1 -Name dev deploy bin\Debug\net10.0 -As MyApp -Run -Wait   # by hand: start, wait for a debugger
 ```
 
-**VS Code** (C# extension): *Run and Debug* lists per app **winvm dev: MyApp**
+**VS Code** (C# extension): _Run and Debug_ lists per app **winvm dev: MyApp**
 (console apps, started by the debugger), **...on the VM desktop** (GUI apps:
 started on the desktop waiting for the debugger, then attached), **...as Windows
-service** and **attach MyApp**; packaged (MSIX) projects get only *attach*.
+service** and **attach MyApp**; packaged (MSIX) projects get only _attach_.
 vsdbg in the VM is kept matching the extension (a mismatch breaks
 breakpoints). The same text-only editing as `vs setup`: only entries named
-*winvm dev: ...* are added or removed.
+_winvm dev: ..._ are added or removed.
 
-**Rider**: run *winvm dev: MyApp on the VM desktop, waiting for the debugger*
-(from `rider setup`), then *Run > Attach to Remote Process*: connection
+**Rider**: run _winvm dev: MyApp on the VM desktop, waiting for the debugger_
+(from `rider setup`), then _Run > Attach to Remote Process_: connection
 `dev@127.0.0.1:PORT` (not `127.0.0.1@PORT`, the generic one that only lists
-Linux and macOS processes), the app, *Attach with .NET Debugger*. The first
+Linux and macOS processes), the app, _Attach with .NET Debugger_. The first
 time: add the SSH connection (host, port, user, key as `rider` prints them)
-and *Install tools to remote computer*. Rider needs cmd.exe as the VM's SSH
+and _Install tools to remote computer_. Rider needs cmd.exe as the VM's SSH
 login shell; the recipe and `rider` set it.
 
 `.\winvm.ps1 -Name dev ssh-config >> $HOME\.ssh\config` gives a host entry
@@ -321,16 +321,16 @@ login shell; the recipe and `rider` set it.
 
 ## Differences from the Linux version
 
-| | Linux (`../winvm`) | Windows host (`winvm.ps1`) |
-|---|---|---|
-| hypervisor | QEMU/KVM | VirtualBox |
-| clean state | read-only base image + overlay per VM | snapshot "clean" + linked clones |
-| install | own `autounattend.xml`, VirtIO drivers | VirtualBox unattended install, Guest Additions |
-| test tools (`provision/tools.txt`) | installed | not installed: add what you need to `packages.txt` or a recipe |
-| Visual Studio remote deploy + debugging | `debug vs`, attach | `vs`, `deploy`, F5 (recipe `vs-deploy`) |
-| run / crashes / WinDbg / uitest / netcap / proxy / trace / usb | yes | no |
-| offline VMs (`VM_INTERNET=0`) | yes | no |
-| evaluation expiry warnings | yes | no (evaluation images: rebuild after 90/180 days) |
+|                                                                | Linux (`../winvm`)                     | Windows host (`winvm.ps1`)                                     |
+| -------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------- |
+| hypervisor                                                     | QEMU/KVM                               | VirtualBox                                                     |
+| clean state                                                    | read-only base image + overlay per VM  | snapshot "clean" + linked clones                               |
+| install                                                        | own `autounattend.xml`, VirtIO drivers | VirtualBox unattended install, Guest Additions                 |
+| test tools (`provision/tools.txt`)                             | installed                              | not installed: add what you need to `packages.txt` or a recipe |
+| Visual Studio remote deploy + debugging                        | `debug vs`, attach                     | `vs`, `deploy`, F5 (recipe `vs-deploy`)                        |
+| run / crashes / WinDbg / uitest / netcap / proxy / trace / usb | yes                                    | no                                                             |
+| offline VMs (`VM_INTERNET=0`)                                  | yes                                    | no                                                             |
+| evaluation expiry warnings                                     | yes                                    | no (evaluation images: rebuild after 90/180 days)              |
 
 ## Configuration
 
@@ -388,7 +388,7 @@ Notes:
   Windows PowerShell 5.1: projects it doesn't set up stay byte-identical, the
   others only gain lines, a second run changes nothing, `-Remove` restores
   every file byte for byte. In Visual Studio (profile picked in the start
-  button's dropdown): with *winvm dev* F5 copies and runs in the VM; with the
+  button's dropdown): with _winvm dev_ F5 copies and runs in the VM; with the
   local profile builds don't touch the VM and F5 runs on this PC. F5 into the
   VM again for WPF, WinUI 3, classic UWP and packaged MAUI. Then (same day):
   `deploy -Run` (console app on the VM desktop, with arguments) and `-Service`
@@ -405,8 +405,8 @@ Notes:
   (updated vsdbg in the VM to the C# extension's 18.12), `rider setup`, the VS
   Code task "start on the VM desktop and wait" (built, copied, started
   waiting), `deploy -Service -Wait`, VS Code F5 with a breakpoint hit (console
-  app), a packaged WinUI 3 app built as MSIX with symbols: `deploy -Install
-  -Run` (replacing Visual Studio's loose-file registration and a same-version
+  app), a packaged WinUI 3 app built as MSIX with symbols:
+  `deploy -Install -Run` (replacing Visual Studio's loose-file registration and a same-version
   install), VS Code attached, breakpoint hit; `vs setup` + F5-like build with
   and without the winvm profile, `-Remove` byte-identical. Rider 2026.2 was
   tested from a Linux host (same SSH path as from here). Not tested: Rider on a

@@ -15,13 +15,13 @@ Contents: [What works where](#what-works-where) ·
 
 ## What works where
 
-| App type | Visual Studio 2026 (Windows host) | VS Code (Windows or Linux host) | Rider (Windows or Linux host) |
-|---|---|---|---|
-| WPF, WinForms, unpackaged WinUI 3 / MAUI | F5 | F5 (`...on the VM desktop`) | run configuration + attach |
-| Console app | F5 | F5 | run configuration + attach |
-| Windows service (worker) | attach | F5 (`...as Windows service`) | run configuration + attach |
-| Packaged WinUI 3 / MAUI (MSIX) | F5 | attach after `deploy --install --run` | attach after `deploy --install --run` |
-| Classic UWP | F5 | – | – |
+| App type                                 | Visual Studio 2026 (Windows host) | VS Code (Windows or Linux host)       | Rider (Windows or Linux host)         |
+| ---------------------------------------- | --------------------------------- | ------------------------------------- | ------------------------------------- |
+| WPF, WinForms, unpackaged WinUI 3 / MAUI | F5                                | F5 (`...on the VM desktop`)           | run configuration + attach            |
+| Console app                              | F5                                | F5                                    | run configuration + attach            |
+| Windows service (worker)                 | attach                            | F5 (`...as Windows service`)          | run configuration + attach            |
+| Packaged WinUI 3 / MAUI (MSIX)           | F5                                | attach after `deploy --install --run` | attach after `deploy --install --run` |
+| Classic UWP                              | F5                                | –                                     | –                                     |
 
 Building on a **Linux host**: WPF, WinForms, console apps and services build
 with `dotnet build -r win-x64 -p:EnableWindowsTargeting=true` (the generated
@@ -87,22 +87,22 @@ gives a service 30 s to start.
 ## Visual Studio (Windows host)
 
 Covered in detail in [windows-host/README.md](../windows-host/README.md#visual-studio-deploy-and-debug):
-`vs setup` adds a launch profile *winvm dev*; pick it next to the start button
+`vs setup` adds a launch profile _winvm dev_; pick it next to the start button
 and press F5. Services: deploy with `-Service` (or `-Service -Wait`), then
-*Debug > Attach to Process*, connection type *Remote (Windows - No
-Authentication)*, address `127.0.0.1:40260+slot` (`winvm.ps1 vs` prints it).
+_Debug > Attach to Process_, connection type _Remote (Windows - No
+Authentication)_, address `127.0.0.1:40260+slot` (`winvm.ps1 vs` prints it).
 
 ## VS Code
 
-Needs the C# extension (`ms-dotnettools.csharp`). After `vscode setup`, *Run
-and Debug* lists per app:
+Needs the C# extension (`ms-dotnettools.csharp`). After `vscode setup`, _Run
+and Debug_ lists per app:
 
-| configuration | what F5 does |
-|---|---|
-| **winvm VM: APP** | build, copy, start it under the debugger in the SSH session: console apps (output in the Debug Console). A GUI app started this way has no visible window. |
-| **winvm VM: APP on the VM desktop** | build, copy, start it on the VM's desktop waiting for the debugger, attach: GUI apps, from `Main` on |
-| **winvm VM: APP as Windows service** | (console projects) build, copy, register and start service `winvm-APP` waiting for the debugger, attach |
-| **winvm VM: attach APP** | attach to `APP.exe` running in the VM (no build) |
+| configuration                        | what F5 does                                                                                                                                               |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **winvm VM: APP**                    | build, copy, start it under the debugger in the SSH session: console apps (output in the Debug Console). A GUI app started this way has no visible window. |
+| **winvm VM: APP on the VM desktop**  | build, copy, start it on the VM's desktop waiting for the debugger, attach: GUI apps, from `Main` on                                                       |
+| **winvm VM: APP as Windows service** | (console projects) build, copy, register and start service `winvm-APP` waiting for the debugger, attach                                                    |
+| **winvm VM: attach APP**             | attach to `APP.exe` running in the VM (no build)                                                                                                           |
 
 Stop (Shift+F5) on an attached session detaches; the app keeps running.
 
@@ -121,25 +121,25 @@ generated `pipeProgram` is `python3`.
 Rider attaches over SSH with its own debugger; there is no F5 into a remote
 machine, so it is two steps.
 
-1. **Once per VM**: *Run > Attach to Remote Process... > SSH > Add Connection*:
+1. **Once per VM**: _Run > Attach to Remote Process... > SSH > Add Connection_:
    host `127.0.0.1`, port and user as `winvm -n dev rider` prints them,
-   authentication *Key pair*, private key `state/id_ed25519` (Windows host:
+   authentication _Key pair_, private key `state/id_ed25519` (Windows host:
    `windows-host\state\id_ed25519`).
 2. In the attach dialog the connection shows up **twice**. Pick
    **`dev@127.0.0.1:PORT`** (Rider's .NET debugger). `127.0.0.1@PORT` is the
    generic one: it only knows Linux and macOS and shows "No processes to
    attach to".
-3. The first time: *Install tools to remote computer* (Rider copies its
+3. The first time: _Install tools to remote computer_ (Rider copies its
    debugger to `%LOCALAPPDATA%\JetBrains\RiderRemoteDebugger` in the VM).
 
 Then, every time:
 
 1. Run one of the `rider setup` configurations (toolbar, next to the run
    button): **winvm dev: APP on the VM desktop, waiting for the debugger**
-   (or *...as Windows service, waiting 25 s...*). It builds, copies and starts
+   (or _...as Windows service, waiting 25 s..._). It builds, copies and starts
    the app in Rider's terminal.
-2. *Run > Attach to Remote Process...* — the dialog remembers the connection —
-   pick the app, *Attach with .NET Debugger*. The app continues; breakpoints
+2. _Run > Attach to Remote Process..._ — the dialog remembers the connection —
+   pick the app, _Attach with .NET Debugger_. The app continues; breakpoints
    from `Main` on work.
 
 The variants without "waiting" start the app normally (attach later or not at
@@ -160,9 +160,10 @@ install a package and attach:
      /p:AppxPackageIncludePrivateSymbols=true
    ```
 
-   (or in Visual Studio: *Publish > Create App Packages > Sideloading*.) The
+   (or in Visual Studio: _Publish > Create App Packages > Sideloading_.) The
    certificate's subject must match the manifest's `Publisher`; a self-signed
    one is fine (`New-SelfSignedCertificate -Type CodeSigningCert -Subject CN=...`).
+
 2. `winvm deploy AppPackages\MyApp_1.0.0.0_x64_Debug_Test --as MyApp --install --run`
    (works from Linux too): trusts the `.cer`, installs with its dependencies,
    starts the app. A previous install of the same version, or one Visual Studio
@@ -188,35 +189,35 @@ Classic UWP apps can only be debugged with Visual Studio.
 
 Files:
 
-| file | role |
-|---|---|
-| `windows-host/vs/Winvm.targets` | MSBuild: after a build with `WinvmDeploy=true`, run `deploy`; used by all three IDEs |
-| `lib/guest/deploy.ps1` | in the VM: unpack, stop/start, service, `--wait` hook, package install |
-| `lib/guest/vsdbg.ps1` | in the VM: vsdbg matching the C# extension |
-| `lib/ide/vscode.ps1`, `lib/ide/rider.ps1` | write the IDE configurations (shared by both hosts) |
-| `lib/ide/ide-setup.ps1` | Linux entry point for them (pwsh) |
-| `lib/ide/dap-pathmap.py` | Linux host: source paths between VS Code and vsdbg |
+| file                                      | role                                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------ |
+| `windows-host/vs/Winvm.targets`           | MSBuild: after a build with `WinvmDeploy=true`, run `deploy`; used by all three IDEs |
+| `lib/guest/deploy.ps1`                    | in the VM: unpack, stop/start, service, `--wait` hook, package install               |
+| `lib/guest/vsdbg.ps1`                     | in the VM: vsdbg matching the C# extension                                           |
+| `lib/ide/vscode.ps1`, `lib/ide/rider.ps1` | write the IDE configurations (shared by both hosts)                                  |
+| `lib/ide/ide-setup.ps1`                   | Linux entry point for them (pwsh)                                                    |
+| `lib/ide/dap-pathmap.py`                  | Linux host: source paths between VS Code and vsdbg                                   |
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
-|---|---|
-| VS Code: breakpoints stay hollow / "Incorrect breakpoint request format" | vsdbg doesn't match the C# extension (extension updated): run any VS Code F5 build, or `vscode setup` again; it updates `C:\vsdbg`. `winvm ssh "Get-Content C:\vsdbg\winvm-source.txt"` shows where it came from. |
-| VS Code from Linux: breakpoints hollow, vsdbg current | The configuration predates the path relay: run `winvm vscode setup` again (its `pipeProgram` must be `python3 ... dap-pathmap.py`); the app must be built by the generated task (PathMap). Protocol log: add `"pipeEnv": {"WINVM_DAP_LOG": "/tmp/dap.log"}` to the configuration's `pipeTransport`. |
-| VS Code: a GUI app starts but no window shows | Use **...on the VM desktop**; **winvm VM: APP** runs it in the SSH session (session 0, no desktop). |
-| VS Code: "...preLaunchTask ... terminated with exit code 1" | Open the task's terminal: the build or `deploy` failed. `winvm -n VM status` (is the VM up?), `winvm deploy ...` by hand shows the error. |
-| App exits immediately after deploy; deploy printed "needs Microsoft.NETCore.App N.x" | The VM lacks that .NET runtime (the recipe installs .NET 10): `winvm ssh "choco install -y dotnet-N.0-desktopruntime"`, add it to a recipe's `packages.txt`, or build self-contained. |
-| Rider: "No processes to attach to" | Wrong entry: pick `dev@127.0.0.1:PORT`, not `127.0.0.1@PORT`. |
-| Rider: "Install tools to remote computer" every time, or the list stays empty | The VM's SSH login shell is PowerShell: `winvm -n VM rider` sets cmd.exe; then restart Rider (it remembers the failed check per session). |
-| Rider run configuration: `dotnet: command not found` | Rider's terminal has no .NET SDK on PATH; start Rider from a shell that has it (e.g. `nix develop`). |
-| Service with `--wait`: starts without stopping at breakpoints | Attach within 25 s; after that it starts normally (Windows' 30 s service start limit). |
-| `deploy --install`: 0x80073CFB / "same identity ... contents are different" | Fixed automatically (old registration removed); if it still fails, `winvm ssh "Get-AppxPackage NAME \| Remove-AppxPackage"`. |
-| Packaged app: attach works, breakpoints hollow | The package has no PDBs: build it with `AppxPackageIncludePrivateSymbols=true`. |
-| Visual Studio (Windows host): warning MSB4011 "Winvm.targets cannot be imported again" | Harmless: the project is set up for both Visual Studio (`.csproj.user`) and VS Code (command line). |
-| `winvm ssh` opens cmd.exe | Fine for a VM where the recipe set cmd.exe; `winvm ssh` itself starts PowerShell. Plain `ssh winvm` (ssh-config) gives the login shell: type `powershell`. |
+| Symptom                                                                                | Cause and fix                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VS Code: breakpoints stay hollow / "Incorrect breakpoint request format"               | vsdbg doesn't match the C# extension (extension updated): run any VS Code F5 build, or `vscode setup` again; it updates `C:\vsdbg`. `winvm ssh "Get-Content C:\vsdbg\winvm-source.txt"` shows where it came from.                                                                                   |
+| VS Code from Linux: breakpoints hollow, vsdbg current                                  | The configuration predates the path relay: run `winvm vscode setup` again (its `pipeProgram` must be `python3 ... dap-pathmap.py`); the app must be built by the generated task (PathMap). Protocol log: add `"pipeEnv": {"WINVM_DAP_LOG": "/tmp/dap.log"}` to the configuration's `pipeTransport`. |
+| VS Code: a GUI app starts but no window shows                                          | Use **...on the VM desktop**; **winvm VM: APP** runs it in the SSH session (session 0, no desktop).                                                                                                                                                                                                 |
+| VS Code: "...preLaunchTask ... terminated with exit code 1"                            | Open the task's terminal: the build or `deploy` failed. `winvm -n VM status` (is the VM up?), `winvm deploy ...` by hand shows the error.                                                                                                                                                           |
+| App exits immediately after deploy; deploy printed "needs Microsoft.NETCore.App N.x"   | The VM lacks that .NET runtime (the recipe installs .NET 10): `winvm ssh "choco install -y dotnet-N.0-desktopruntime"`, add it to a recipe's `packages.txt`, or build self-contained.                                                                                                               |
+| Rider: "No processes to attach to"                                                     | Wrong entry: pick `dev@127.0.0.1:PORT`, not `127.0.0.1@PORT`.                                                                                                                                                                                                                                       |
+| Rider: "Install tools to remote computer" every time, or the list stays empty          | The VM's SSH login shell is PowerShell: `winvm -n VM rider` sets cmd.exe; then restart Rider (it remembers the failed check per session).                                                                                                                                                           |
+| Rider run configuration: `dotnet: command not found`                                   | Rider's terminal has no .NET SDK on PATH; start Rider from a shell that has it (e.g. `nix develop`).                                                                                                                                                                                                |
+| Service with `--wait`: starts without stopping at breakpoints                          | Attach within 25 s; after that it starts normally (Windows' 30 s service start limit).                                                                                                                                                                                                              |
+| `deploy --install`: 0x80073CFB / "same identity ... contents are different"            | Fixed automatically (old registration removed); if it still fails, `winvm ssh "Get-AppxPackage NAME \| Remove-AppxPackage"`.                                                                                                                                                                        |
+| Packaged app: attach works, breakpoints hollow                                         | The package has no PDBs: build it with `AppxPackageIncludePrivateSymbols=true`.                                                                                                                                                                                                                     |
+| Visual Studio (Windows host): warning MSB4011 "Winvm.targets cannot be imported again" | Harmless: the project is set up for both Visual Studio (`.csproj.user`) and VS Code (command line).                                                                                                                                                                                                 |
+| `winvm ssh` opens cmd.exe                                                              | Fine for a VM where the recipe set cmd.exe; `winvm ssh` itself starts PowerShell. Plain `ssh winvm` (ssh-config) gives the login shell: type `powershell`.                                                                                                                                          |
 
 Everything here was tested on 2026-11-05: Linux host (NixOS, QEMU VM, VS Code
-1.140 + C# 2.160.4, Rider 2026.2) and Windows host (VirtualBox, VS 2026, VS Code
-+ C# 2.160.4), each with console apps, a worker service, and a packaged WinUI 3
+1.140 + C# 2.160.4, Rider 2026.2) and Windows host (VirtualBox, VS 2026,
+VS Code + C# 2.160.4), each with console apps, a worker service, and a packaged WinUI 3
 app (install + attach). Not tested: Rider on a Windows host; classic UWP on .NET
 9+ (`UseUwp`) and `.wapproj` packaging projects with Visual Studio.

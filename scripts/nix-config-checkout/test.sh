@@ -81,9 +81,17 @@ for kind in clean dirty; do
     echo local >"$t/flake.nix"
     echo mine >"$t/untracked"
   fi
-  before=$(git -C "$t" rev-parse HEAD; git -C "$t" status --porcelain; cat "$t/flake.nix")
+  before=$(
+    git -C "$t" rev-parse HEAD
+    git -C "$t" status --porcelain
+    cat "$t/flake.nix"
+  )
   run "$t" "$url" "$push"
-  after=$(git -C "$t" rev-parse HEAD; git -C "$t" status --porcelain; cat "$t/flake.nix")
+  after=$(
+    git -C "$t" rev-parse HEAD
+    git -C "$t" status --porcelain
+    cat "$t/flake.nix"
+  )
   [[ $before == "$after" ]] || fail "$kind checkout was changed"
   [[ ! -e $work/hook ]] || fail "$kind checkout: hook ran"
 done

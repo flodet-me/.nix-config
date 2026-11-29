@@ -5,6 +5,7 @@ Prints the command's return value (strings raw, everything else as JSON).
 `job COMMAND [JSON_ARGS]` runs a job command (e.g. snapshot-save) and waits
 for it to finish.
 """
+
 import json
 import os
 import socket
@@ -59,10 +60,14 @@ def main():
         sys.exit("qmp: " + reply["error"].get("desc", str(reply["error"])))
 
     if job:
+
         def concluded(ev):
-            return (ev.get("event") == "JOB_STATUS_CHANGE"
-                    and ev["data"]["id"] == args["job-id"]
-                    and ev["data"]["status"] == "concluded")
+            return (
+                ev.get("event") == "JOB_STATUS_CHANGE"
+                and ev["data"]["id"] == args["job-id"]
+                and ev["data"]["status"] == "concluded"
+            )
+
         while not any(concluded(ev) for ev in events):
             events.append(read())
         info = [j for j in call("query-jobs")["return"] if j["id"] == args["job-id"]]

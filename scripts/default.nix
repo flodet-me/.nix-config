@@ -105,6 +105,50 @@ rec {
     text = ''exec check --gate "$@"'';
   };
 
+  # `nix fmt` (treefmt.toml; also `fmt` in the dev shell). `formatters` is
+  # what treefmt calls: the dev shell has them too, so Neovim formats a saved
+  # file as `nix fmt` does (docs/neovim.md).
+  fmt-pipe = pkgs.writeShellApplication {
+    name = "fmt-pipe";
+    # sed: the filter treefmt.toml gives it
+    runtimeInputs = [
+      pkgs.diffutils
+      pkgs.coreutils
+      pkgs.gnused
+    ];
+    text = builtins.readFile ./fmt-pipe/fmt-pipe.sh;
+    derivationArgs = {
+      nativeBuildInputs = [ pkgs.shellcheck ];
+      postCheck = ''
+        shellcheck ${./fmt-pipe/test.sh}
+        bash ${./fmt-pipe/test.sh} "$target"
+      '';
+    };
+  };
+  fmt =
+    let
+      formatters = [
+        fmt-pipe
+      ]
+      ++ (with pkgs; [
+        treefmt
+        nixfmt
+        prettier
+        taplo
+        shfmt
+        shellcheck
+        stylua
+        ruff
+        gnused
+      ]);
+    in
+    pkgs.writeShellApplication {
+      name = "fmt";
+      runtimeInputs = formatters;
+      text = ''treefmt "$@"'';
+      passthru = { inherit formatters; };
+    };
+
   installer-vm = script "installer-vm" (with pkgs; [
     qemu_kvm
     git

@@ -38,7 +38,10 @@ trap 'tm kill-server 2>/dev/null || true' EXIT
 tm new-session -d -x 120 -y 40 "$nvim" --listen "$sock" -u "$init"
 want "$marks" 1 "a start without files shows the cheat sheet"
 screen 'Welcome to Neovim' "it is on the screen"
-! tm capture-pane -p | grep -q 'NVIM v' || { echo "FAIL: Neovim's intro is still shown" >&2; exit 1; }
+! tm capture-pane -p | grep -q 'NVIM v' || {
+  echo "FAIL: Neovim's intro is still shown" >&2
+  exit 1
+}
 want 'line("$") . getline(1)' 1 "the buffer stays empty"
 tm send-keys i hello Escape
 want "$marks" 0 "typing removes it"
@@ -82,7 +85,11 @@ sock=${sock%.s}
 mkdir repo
 printf 'alpha_beta gamma\n' >repo/words.txt
 printf 'local function add(a, b)\n  return a + b\nend\nprint(add(1, 2), undefined_global)\n' >repo/m.lua
-{ echo 'local function long()'; for i in $(seq 60); do echo "  local x$i = $i"; done; echo end; } >repo/long.lua
+{
+  echo 'local function long()'
+  for i in $(seq 60); do echo "  local x$i = $i"; done
+  echo end
+} >repo/long.lua
 git -C repo init -q
 git -C repo add .
 git -C repo -c user.name=t -c user.email=t@t commit -qm init
@@ -129,7 +136,10 @@ want 'trim(system("git diff --cached --name-only"))' words.txt "Space h s stages
 
 # diagnostics: inline at the end of other lines, in the quickfix list with Space x x
 ex 'luaeval("vim.diagnostic.set(vim.api.nvim_create_namespace([[test]]), 0, {{ lnum = 0, col = 0, message = [[boom happened]], severity = 1 }})")' \
-  >/dev/null 2>&1 || { echo "FAIL: vim.diagnostic.set" >&2; exit 1; }
+  >/dev/null 2>&1 || {
+  echo "FAIL: vim.diagnostic.set" >&2
+  exit 1
+}
 # extmarks with virtual lines below (the cursor line's diagnostics)
 vlines='luaeval("#vim.tbl_filter(function(m) return m[4].virt_lines ~= nil end, vim.api.nvim_buf_get_extmarks(0, -1, 0, -1, { details = true }))")'
 tm send-keys 1G
@@ -295,19 +305,28 @@ tm send-keys ':w' Enter
 same fmt/f.nix fmt-ref/f.nix "saving a Nix file gives treefmt's bytes"
 # record notifications (conform reports a failed formatter with one)
 ex 'luaeval("(function() local n = vim.notify; _G.notes = {}; vim.notify = function(m, ...) table.insert(_G.notes, m); return n(m, ...) end; return 0 end)()")' \
-  >/dev/null || { echo "FAIL: recording notifications" >&2; exit 1; }
+  >/dev/null || {
+  echo "FAIL: recording notifications" >&2
+  exit 1
+}
 tm send-keys ':e notes.txt' Enter ':w | let g:saved = 1' Enter
 want 'get(g:, "saved")' 1 "a file no formatter matches saves"
 settle
 want 'luaeval("#_G.notes")' 0 "without an error (on-unmatched = fatal)"
-cmp -s fmt/notes.txt fmt-ref/notes.txt || { echo "FAIL: the unmatched file changed" >&2; exit 1; }
+cmp -s fmt/notes.txt fmt-ref/notes.txt || {
+  echo "FAIL: the unmatched file changed" >&2
+  exit 1
+}
 for f in keep.lua skip/m.lua; do
   tm send-keys ":e $f" Enter
   wait=60 want "$lsp" 1 "lua_ls attaches to $f"
   tm send-keys ":w | let g:saved = '$f'" Enter
   want 'get(g:, "saved")' "$f" "$f saves"
   settle
-  cmp -s fmt/$f fmt-orig/$f || { echo "FAIL: $f, excluded by treefmt, was formatted" >&2; exit 1; }
+  cmp -s fmt/$f fmt-orig/$f || {
+    echo "FAIL: $f, excluded by treefmt, was formatted" >&2
+    exit 1
+  }
 done
 want 'luaeval("#_G.notes")' 0 "without a notification"
 # Rust: rustfmt on the buffer (no rust-analyzer here), not on a copy that
@@ -319,15 +338,24 @@ tm send-keys ':w' Enter
 same fmt/crate/src/main.rs fmt-ref/crate/src/main.rs "saving the crate root gives rustfmt's bytes"
 tm send-keys ':e crate/src/a.rs' Enter
 want 'expand("%:t")' a.rs "a module with a child module"
-cmp -s fmt/crate/src/a.rs fmt-orig/crate/src/a.rs || { echo "FAIL: saving main.rs rewrote a.rs" >&2; exit 1; }
+cmp -s fmt/crate/src/a.rs fmt-orig/crate/src/a.rs || {
+  echo "FAIL: saving main.rs rewrote a.rs" >&2
+  exit 1
+}
 tm send-keys ':w' Enter
 same fmt/crate/src/a.rs fmt-ref/crate/src/a.rs "saving a nested module gives rustfmt's bytes"
-cmp -s fmt/crate/src/a/inner.rs fmt-orig/crate/src/a/inner.rs || { echo "FAIL: saving a.rs rewrote a/inner.rs" >&2; exit 1; }
+cmp -s fmt/crate/src/a/inner.rs fmt-orig/crate/src/a/inner.rs || {
+  echo "FAIL: saving a.rs rewrote a/inner.rs" >&2
+  exit 1
+}
 settle
 want 'luaeval("#_G.notes")' 0 "without an error"
 tm send-keys ':let g:format_on_save = v:false' Enter ':e off.lua' Enter ':w | let g:saved = 2' Enter
 want 'get(g:, "saved")' 2 "saved with format on save off"
-cmp -s fmt/off.lua fmt-ref/off.lua || { echo "FAIL: vim.g.format_on_save = false still formats" >&2; exit 1; }
+cmp -s fmt/off.lua fmt-ref/off.lua || {
+  echo "FAIL: vim.g.format_on_save = false still formats" >&2
+  exit 1
+}
 tm send-keys ':e key.lua' Enter
 want 'expand("%")' key.lua "another Lua file"
 tm send-keys ' cf'
@@ -347,7 +375,11 @@ tm send-keys ':q!' Enter
 gone() {
   local until=$((SECONDS + 20))
   while tm has-session -t "$1" 2>/dev/null; do
-    [ "$SECONDS" -lt "$until" ] || { echo "FAIL: $2" >&2; tm capture-pane -t "$1" -p >&2; exit 1; }
+    [ "$SECONDS" -lt "$until" ] || {
+      echo "FAIL: $2" >&2
+      tm capture-pane -t "$1" -p >&2
+      exit 1
+    }
     sleep 0.1
   done
 }
@@ -363,8 +395,14 @@ gone slow "Neovim quits after the timeout"
 sock=${sock%.w}
 while [ $((SECONDS - start)) -lt 9 ]; do sleep 0.2; done # past the formatter's 7 seconds
 copies=$(find fmt -name '.conform.*')
-[ -z "$copies" ] || { echo "FAIL: copies left: $copies" >&2; exit 1; }
-[ "$(cat fmt/a.slow)" = orig ] || { echo "FAIL: a.slow is $(cat fmt/a.slow)" >&2; exit 1; }
+[ -z "$copies" ] || {
+  echo "FAIL: copies left: $copies" >&2
+  exit 1
+}
+[ "$(cat fmt/a.slow)" = orig ] || {
+  echo "FAIL: a.slow is $(cat fmt/a.slow)" >&2
+  exit 1
+}
 
 # without treefmt.toml: nothing formats on save unless the project asks
 tm new-session -d -s nofmt -c "$PWD/nofmt" -x 120 -y 40 "$nvim" --listen "$sock.n" -u "$init" m.lua
@@ -372,10 +410,16 @@ sock=$sock.n
 wait=60 want "$lsp" 1 "lua_ls attaches"
 tm send-keys ':w | let g:saved = 1' Enter
 want 'get(g:, "saved")' 1 "saved"
-cmp -s nofmt/m.lua nofmt/off.lua || { echo "FAIL: saving formats without treefmt.toml" >&2; exit 1; }
+cmp -s nofmt/m.lua nofmt/off.lua || {
+  echo "FAIL: saving formats without treefmt.toml" >&2
+  exit 1
+}
 tm send-keys ':let g:format_on_save = v:true' Enter ':w | let g:saved = 2' Enter
 want 'get(g:, "saved")' 2 "saved with format on save on"
-! cmp -s nofmt/m.lua nofmt/off.lua || { echo "FAIL: vim.g.format_on_save = true doesn't format (lua_ls)" >&2; exit 1; }
+! cmp -s nofmt/m.lua nofmt/off.lua || {
+  echo "FAIL: vim.g.format_on_save = true doesn't format (lua_ls)" >&2
+  exit 1
+}
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 sock=${sock%.n}
 
@@ -394,13 +438,19 @@ for f in s.lua typo.txt bad.md; do
 done
 settle
 want 'luaeval("#_G.notes")' 0 "no notification without a treefmt.toml"
-cmp -s nofmt/s.lua nofmt/off.lua || { echo "FAIL: s.lua was formatted" >&2; exit 1; }
+cmp -s nofmt/s.lua nofmt/off.lua || {
+  echo "FAIL: s.lua was formatted" >&2
+  exit 1
+}
 tm send-keys ':e ../fmt/off.lua' Enter ':w | let g:saved = 1' Enter ':e ../fmt/f.nix' Enter ':w | let g:saved = 2' Enter
 want 'get(g:, "saved")' 2 "files in the treefmt project save"
 settle
 want 'luaeval("#_G.notes")' 1 "one notice"
 want 'luaeval("_G.notes[1]:find([[treefmt is not on PATH]], 1, true) ~= nil")' true "that treefmt is missing"
-cmp -s fmt/off.lua nofmt/off.lua || { echo "FAIL: off.lua was formatted without treefmt" >&2; exit 1; }
+cmp -s fmt/off.lua nofmt/off.lua || {
+  echo "FAIL: off.lua was formatted without treefmt" >&2
+  exit 1
+}
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 sock=${sock%.b}
 
@@ -451,7 +501,10 @@ want 'luaeval("#require([[dap.breakpoints]]).get()[vim.api.nvim_get_current_buf(
 tm send-keys F5
 screen 'Build and debug the tests' "F5 asks which configuration"
 screen 'From launch.json' "it offers launch.json entries"
-! tm capture-pane -p | grep -q 'Needs VS Code' || { echo "FAIL: an entry with a VS Code task is offered" >&2; exit 1; }
+! tm capture-pane -p | grep -q 'Needs VS Code' || {
+  echo "FAIL: an entry with a VS Code task is offered" >&2
+  exit 1
+}
 tm send-keys 1 Enter
 frame='luaeval("require([[dap]]).session() and require([[dap]]).session().current_frame and require([[dap]]).session().current_frame.line or 0")'
 nosession='luaeval("require([[dap]]).session() == nil")'

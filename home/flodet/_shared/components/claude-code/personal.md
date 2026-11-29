@@ -13,8 +13,8 @@ merging into the local main branch.
 ## Stack
 
 - Main: C# / .NET, Rust, Nix. Every project has a Nix dev shell (flake +
-  direnv); add tools there, never install them globally or with `dotnet tool
-  install -g`, `cargo install`, `npm -g`.
+  direnv); add tools there, never install them globally or with
+  `dotnet tool install -g`, `cargo install`, `npm -g`.
 - Every project you set up or touch gets that dev shell with its toolchain
   plus the language servers and formatters for each language it uses, and
   `.envrc` with `use flake`. Neovim enables a known server when its binary is
