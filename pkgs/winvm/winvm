@@ -1286,7 +1286,8 @@ cmd_reboot() {
     ssh_opts
     info "restarting Windows in '$VM'"
     guest_ps "shutdown.exe /r /t 1 /f" >/dev/null
-    for _ in $(seq 60); do   # until it went down
+    # until it went down
+    for _ in $(seq 60); do
         ssh "${SSH_OPTS[@]}" -o BatchMode=yes -o ConnectTimeout=2 -p "$P_SSH" "$WIN_USER@127.0.0.1" exit 2>/dev/null || break
         sleep 2
     done
