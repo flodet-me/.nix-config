@@ -45,7 +45,7 @@ Assumptions:
 | Item | What | Status | Commit |
 |---|---|---|---|
 | I1 | Editor basics: completion (Tab, ghost text, snippets, cmdline), diagnostics inline and in quickfix, code action hint, inlay hints, pickers, grug-far, gitsigns keys, dropbar, treesitter-context, undotree/difftool | done | e5aec7c |
-| I2 | Formatting through treefmt (conform.nvim), typos-lsp and markdownlint inline | open | |
+| I2 | Formatting through treefmt (conform.nvim), typos-lsp and markdownlint inline | done | a541a3f |
 | I3 | Rust: rustaceanvim (code lens, runnables), crates.nvim, neotest | open | |
 | I4 | Git: neogit with a maintained diff view | open | |
 | I5 | Tasks and terminal: build into quickfix, project check, toggle terminal | open | |
