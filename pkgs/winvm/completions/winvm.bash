@@ -65,7 +65,8 @@ _winvm() {
         esac
     done
     # Words typed after the command (not counting the one being completed).
-    ((ci)) && words=("${COMP_WORDS[@]: ci+1 : COMP_CWORD-ci-1}")
+    # $((...)): shfmt writes ${a[@]: ci+1 : n} as ${a[@]:ci+1:n}, and zsh reads :c as a modifier
+    ((ci)) && words=("${COMP_WORDS[@]:$((ci + 1)):$((COMP_CWORD - ci - 1))}")
 
     _winvm_reply() { COMPREPLY=($(compgen -W "$*" -- "$cur")); }
     _winvm_files() { compopt -o filenames 2>/dev/null; COMPREPLY=($(compgen -f -- "$cur")); }
