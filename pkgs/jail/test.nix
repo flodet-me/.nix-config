@@ -711,12 +711,9 @@
         expect("a link in the remote reaches nothing outside", "test -z \"$(find ~/lfs-stolen -mindepth 1)\"")
         jail(f"cd /home/alice/lfsjr && rm remote.git/lfs && git -C remote.git config lfs.storage /home/alice/lfs-stolen"
              f" && git add c.bin && {gc} commit -qm c", repo="~/lfsjr")
-        # git-lfs uploads into that path in the sandbox's own root, discarded
-        out = expect("the remote's lfs.storage: pushed", "jail push ~/lfsjr </dev/null 2>&1")
-        if "(1/1)" not in out:
-            failed.append("the remote's lfs.storage: an upload ran")
+        expect("the remote's lfs.storage: pushed", "jail push ~/lfsjr </dev/null")
         expect("the remote's lfs.storage reaches nothing outside", "test -z \"$(find ~/lfs-stolen -mindepth 1)\"")
-        expect("the remote's lfs.storage: not in the remote either", f"test ! -e ~/lfsjr/remote.git/{obj(c)}")
+        expect("the remote's lfs.storage: ignored, the object in the remote", f"test -f ~/lfsjr/remote.git/{obj(c)}")
         assert not failed, failed
 
     with subtest("per-repository .jail: applied only as approved on a terminal"):
