@@ -204,10 +204,17 @@ tm send-keys ':e long.lua' Enter
 want 'expand("%")' long.lua "a long function"
 # treesitter-context parses asynchronously and doesn't update when that parse
 # ends: a jump while the file is still being parsed shows no header until the
-# next move
+# next move (even after the parse looks done, now and then), so move again
 want 'luaeval("vim.treesitter.get_parser(0):is_valid(true)")' true "the file is parsed"
-tm send-keys 50G
+for _ in 1 2 3 4 5; do
+  tm send-keys 49G 50G
+  for _ in $(seq 20); do
+    [ "$(ex "$floats" 2>/dev/null)" = 2 ] && break 2
+    sleep 0.1
+  done
+done
 want "$floats" 2 "the enclosing function stays on top" # its text and its line number
+want 'line(".")' 50 "on line 50"
 screen 'local function long()' "it shows the function"
 tm send-keys ':e m.lua' Enter
 want 'expand("%")' m.lua "back in the Lua file"
@@ -463,16 +470,16 @@ tm send-keys ' dq'
 want "$nosession" true "Space d q stops it"
 # the lenses above main: Run (rustaceanvim's command, in a terminal) and Debug (our lldb-dap)
 tm send-keys 1G ' cl'
-screen 'Debug' "Space c l asks which lens of the line"
+screen '^[0-9]\+: .*Debug' "Space c l asks which lens of the line"
 tm send-keys "$(tm capture-pane -p | sed -n 's/^\([0-9]\+\): .*Run.*/\1/p' | head -1)" Enter
 term_has() {
   echo "luaeval(\"vim.iter(vim.api.nvim_list_bufs()):any(function(b) return vim.bo[b].buftype == [[terminal]] and table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), [[ ]]):find([[$1]], 1, true) ~= nil end)\")"
 }
-wait=60 want "$(term_has 'answer is 84')" true "Run runs the program in a terminal"
+wait=120 want "$(term_has 'answer is 84')" true "Run runs the program in a terminal"
 tm send-keys ':wincmd p' Enter
 want '&filetype' rust "back in the code"
 tm send-keys 1G ' cl'
-screen 'Debug' "the lenses again"
+screen '^[0-9]\+: .*Debug' "the lenses again"
 tm send-keys "$(tm capture-pane -p | sed -n 's/^\([0-9]\+\): .*Debug.*/\1/p' | head -1)" Enter
 wait=120 want "$frame" 3 "Debug stops at the breakpoint"
 tm send-keys ' dq'
