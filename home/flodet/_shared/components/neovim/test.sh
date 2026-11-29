@@ -875,6 +875,8 @@ want 'maparg("<Space>nt", "n", 0, 1)->get("desc", "")' 'Test runner' "Space n t 
 want 'luaeval("vim.iter(require([[dap]]).configurations.cs):map(function(c) return c.name end):join([[,]])")' \
   'Build and debug' "F5 starts its build and debug, no entry of easy-dotnet's to pick"
 want 'luaeval("require([[dap]]).adapters[ [[easy-dotnet]] ] ~= nil")' true "the runner's debug adapter is there"
+want 'luaeval("#vim.api.nvim_get_autocmds({ event = [[BufReadPost]], pattern = [[*.cs]] })")' 0 \
+  "no namespace and class written into a new, empty .cs file"
 tm send-keys ':Dotnet _server update' Enter
 settle
 sleep 2 # the install would follow the failed version check

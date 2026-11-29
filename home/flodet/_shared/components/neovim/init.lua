@@ -864,6 +864,9 @@ crates.setup({
 require('easy-dotnet').setup({
   lsp = { enabled = false, suggest_updates = false },
   projx_lsp = { enabled = false },
+  -- would fill an empty .cs file with a namespace and a class (or a class
+  -- made from JSON in the clipboard): nothing is written that you didn't type
+  auto_bootstrap_namespace = { enabled = false },
   picker = 'fzf',
   test_runner = {
     -- the server starts at first use: by then direnv has loaded the dev shell

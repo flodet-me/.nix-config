@@ -148,7 +148,10 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   `:Dotnet` command (build, restore, new, EF, outdated packages, ...).
   roslyn_ls stays the C# language server: easy-dotnet's own Roslyn client
   (which would download roslyn-language-server) and its `.csproj` language
-  server are off.
+  server are off, and so is its filling of a new, empty `.cs` file with a
+  namespace and a class. Its own keys stay: `Space a r` in a `.csproj`
+  adds a project reference, `Space p u` / `p a` in `:Dotnet outdated`
+  upgrade a package / all.
 - **Build, check, terminal** (own Lua on Neovim's built-ins, no plugin:
   `overseer.nvim` and `toggleterm.nvim` are unmaintained by G-15's rule).
   `Space m b` builds the project in the background (`vim.system`) and puts
