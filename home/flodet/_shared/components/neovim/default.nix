@@ -46,7 +46,7 @@
           substituteInPlace lua/easy-dotnet/commands.lua \
             --replace-fail 'local on_finished = job.register_job({ name = "Updating EasyDotnet"' \
             'do return logger.info("EasyDotnet comes from Nix: ~/.nix-config/pkgs/easydotnet") end
-                local on_finished = job.register_job({ name = "Updating EasyDotnet"'
+                  local on_finished = job.register_job({ name = "Updating EasyDotnet"'
           substituteInPlace lua/easy-dotnet/rpc/notification-handler.lua \
             --replace-fail 'logger.info(string.format("easy-dotnet-server %s update available' \
             'local _ = (string.format("easy-dotnet-server %s update available'

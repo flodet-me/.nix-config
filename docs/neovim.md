@@ -2,7 +2,8 @@
 
 `home/flodet/_shared/components/neovim/` (imported by `home/flodet/_shared/global.nix`)
 sets up Neovim on every home-manager host. All plugins come from nixpkgs;
-nothing is downloaded at runtime. The config is `init.lua` next to the module.
+nothing is downloaded at runtime (easy-dotnet's server asks nuget.org for
+updates, see Limits). The config is `init.lua` next to the module.
 
 ## What is in the base
 
@@ -132,7 +133,8 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
 - **C#** (`easy-dotnet.nvim`): a test runner and the `dotnet` commands of a
   solution through its server, EasyDotnet, which nix-config packages
   (`pkgs/easydotnet`, on Neovim's `PATH`): nothing runs
-  `dotnet tool install`. Nix patches out the plugin's self-install (at
+  `dotnet tool install`. It brings about 341 MiB onto every workstation (its
+  own .NET 10 runtime and ICU, for when no project `dotnet` is on `PATH`). Nix patches out the plugin's self-install (at
   startup and in `:Dotnet _server update`, which says where the server comes
   from instead) and the server's "update available" notice that points
   there. The server runs on the project's `dotnet` (its dev shell's SDK
@@ -389,7 +391,10 @@ jumps) and `Space m c` run `nix run .#check`.
   whether a newer EasyDotnet exists (no option turns that off); its answer
   is not shown. A server started outside the dev shell runs on the .NET 10
   runtime from Nix and finds no SDK (`Failed to initialize server`):
-  `:Dotnet _server restart` after direnv loaded it.
+  `:Dotnet _server restart` after direnv loaded it. A `dotnet` on `PATH`
+  that is a wrapper script rather than a symlink into an SDK's
+  `share/dotnet` (nixpkgs' SDK is fine) makes the server's wrapper set a
+  wrong `DOTNET_ROOT`: it exits with 131 (`.NET location: Not found`).
 - `.nvim.lua` and `.envrc` are code that runs in your editor and shell, outside
   any agent sandbox. Review changes an agent made to them before `:trust` or
   `direnv allow`.
