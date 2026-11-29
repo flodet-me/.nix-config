@@ -50,3 +50,28 @@ Assumptions:
 | I4 | Git: neogit with a maintained diff view | open | |
 | I5 | Tasks and terminal: build into quickfix, project check, toggle terminal | open | |
 | I6 | C#: easy-dotnet.nvim with the EasyDotnet tool packaged in pkgs/, no self-install | open | |
+
+## G-16 Deterministic formatting for the whole repo  (status: open)
+
+Goal: "also apply a formatting that is deterministic and easily doable to this repo, like we already did in
+templates. Like every formatting should always result in the same reulst for every file in the repo that has text"
+
+Accept:
+
+- `nix fmt` runs treefmt over every tracked text file; a second `nix fmt` changes nothing (`treefmt --ci` exits 0).
+- treefmt.toml starts with `tree-root-file` and `on-unmatched = "fatal"`: a new file type without a formatter fails.
+- Excluded only: sops-encrypted `*secrets.yaml`, the generated `.sops.yaml`, `flake.lock`, binaries (`*.png`).
+- The flake check `formatting` and `nix run .#check` run `treefmt --ci` (replacing the nixfmt-only check); AGENTS.md
+  and docs name `nix fmt`; one reformat commit, listed in `.git-blame-ignore-revs`.
+- `nix run .#check -- --jail` and `nix run .#gate` pass, so the reformat changed no behavior.
+
+Not in scope: new linters beyond what formatting needs; a PowerShell formatter that needs pwsh modules outside
+nixpkgs (`.ps1` gets the whitespace formatter).
+
+Assumptions: the same formatter set and `fmt-pipe` pattern as ~/Projects/templates (nixfmt, prettier for md/yaml/json,
+taplo, shfmt + shellcheck, stylua, ruff for Python, xmlstarlet for XML, GNU sed for text without a language). Runs
+after G-15 I3 merges (a repo-wide reformat would conflict with the open Neovim branch); G-15 I4-I6 branch from it.
+
+| Item | What | Status | Commit |
+|---|---|---|---|
+| J1 | treefmt for every text file, check + flake check, reformat commit, blame-ignore | open | |
