@@ -9,7 +9,7 @@ Do not `nixos-rebuild switch` the machine you are on to test: build instead.
 The Check and the Gate are flake apps (`scripts/check/check.sh`, the one list of both); run them from the repository root, they build the flake in the current directory. Each step is announced, a failure prints `FAILED (exit N) during: <step>` and exits non-zero. Before the first step, `nix run` evaluates the flake and builds the `check` package (its build runs `scripts/check/test.sh` against a stub nix): a failure there is a plain nix error, and a `FAILED ... during:` line in it comes from that stub test, not from your tree.
 
 ```sh
-nix fmt                                                 # treefmt over every text file (treefmt.toml); the check `formatting` is `treefmt --ci`
+nix fmt                                                 # treefmt over every text file (treefmt.toml); the check `formatting` runs `treefmt --ci` on a copy (`--ci` writes too, then fails on any change)
 nix run .#check                                         # formatting, scripts, sops-encrypted, install-host (shellchecks the installer script), `nix flake check --no-build`
 nix run .#check -- --jail                               # ... plus the jail VM test (needs KVM)
 nix run .#gate                                          # `nix flake check` (all checks, jail too), install-host, every host in nixosConfigurations
