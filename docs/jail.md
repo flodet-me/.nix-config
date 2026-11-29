@@ -481,7 +481,8 @@ the jail decides only where its data is.
   git-lfs would upload for exactly the pushed ref updates, copies each object
   from the jail's `.git/lfs/objects` into the mirror (`mirror.git/lfs`; a
   regular file in a directory with no link on the way, not followed, no wait
-  on a FIFO, its sha256 the oid, else the push stops), then runs git-lfs's own
+  on a FIFO, the pointer's size, not sparse, its sha256 the oid, else the push
+  stops; CRLF pointers count), then runs git-lfs's own
   pre-push, so objects go up before any ref moves. To a local path that runs
   sandboxed (the remote read-write, the mirror read-only), as
   `git-receive-pack`. An object missing in the jail fails the push, naming
@@ -491,7 +492,8 @@ the jail decides only where its data is.
   is ignored (git-lfs reads it from HEAD in a bare repository; the mirror's
   HEAD names no branch): endpoints and `lfs.allowincompletepush` come only
   from your git config and the mirror's. `--no-verify` skips the hook and
-  with it the LFS objects.
+  with it the LFS objects. The mirror's HEAD is no branch, so
+  `jail push DIR HEAD` is refused: name the branch.
 
 ## Managing jails
 
@@ -587,13 +589,16 @@ symlinked `.git`, a `.git/config` or `HEAD` that is a link to another
 repository's or a FIFO, and an `include.path` to another repository's config, and runs a local remote's hooks
 sandboxed; `jail push` to a local bare remote carries the LFS objects of the
 pushed commits (a fresh clone has the content, the remote a copy, not a
-hard link into the mirror), ignores a committed
+hard link into the mirror; also for a pointer with CRLF line ends), ignores a committed
 `.lfsconfig` that names another endpoint and allows incomplete pushes, and
 refuses, moving no ref and uploading nothing, an object the jail replaced by a
 link to a host file, one in a directory replaced by a link to a host
 directory (both with the host file's hash, so following them would pass), one
-with other content and a missing one (naming path and oid); a local remote
-inside the repository with a link at its `lfs` or an `lfs.storage` gets no
+with other content, one shorter than its pointer says, a sparse 1 TiB one
+(the mirror stays small) and a missing one (naming path and oid), each for
+its reason, and `HEAD` as a refspec with "name the branch"; a local remote
+inside the repository gets the objects, and with a link at its `lfs` (the
+push fails) or an `lfs.storage` (ignored: the object lands in the remote) no
 object written outside; a container of worktrees (made with `git clone --bare`, a
 `gitdir: ./.bare` file and `git worktree add`) has one jail, state and unit
 from the container and from a worktree, git commits inside in each worktree,

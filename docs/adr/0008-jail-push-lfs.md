@@ -54,8 +54,13 @@ wrote. Git hands it the exact ref updates; it
    repository without LFS, each a possible key touch);
 2. copies each object not yet in the mirror from the jail: the directory
    opened once and checked to be that path (no link on the way, as
-   `open_gitdir`), the object a regular file in it read without following a
-   link or waiting on a FIFO, its sha256 equal to the oid, else the push stops;
+   `open_gitdir`), the object a regular file in it of the pointer's size and
+   not sparse (allocated blocks at most 1 MiB short of the size: a hole copied
+   dense would fill the disk; real LFS objects are written in full, and
+   btrfs and ext4 report uncompressed blocks), read without following a link
+   or waiting on a FIFO and at most that size plus one byte, its sha256 equal
+   to the oid, else the push stops; pointers with CRLF line ends count, as
+   git-lfs reads them;
    an object absent in the jail is skipped (pruned or never fetched), and
    git-lfs then fails on it, naming path and oid, unless the remote has it
    (for an LFS server, which git-lfs asks; a local path's `file://` transfer
@@ -76,17 +81,21 @@ honours from `.lfsconfig` (`lfs.url`, `lfs.pushurl`, `remote.<name>.lfsurl`,
 with git-lfs; refusing a `.lfsconfig` would refuse ordinary repositories. With
 no HEAD there is no `.lfsconfig` to read, whatever its keys.
 
-The pointer's `size` is not compared: the sha256 fixes the content, and a
-pointer whose size is wrong is the jail's own inconsistent data.
+A HEAD in the arguments (`jail push DIR HEAD`) is refused with "name the
+branch": the mirror's HEAD is no branch, and git's own "src refspec HEAD does
+not match any" would not say why.
 
 ## Consequences
 
 - The mirror keeps a copy of every pushed LFS object (`mirror.git/lfs`),
   checked once; `jail reset --all` removes it with the mirror.
-- The copy is streamed and hashed, not capped: a jail can make a push copy a
-  large file it wrote (its own disk use, doubled), and a FIFO swapped in
-  between the regular-file test and the read can stream until the disk is
-  full or the push is stopped.
+- The copy is bounded by the size of a file the jail wrote in full: its own
+  disk use, doubled; a file swapped in after the check (a FIFO, a sparse file)
+  is read at most to that size, then fails the size or hash check, and the
+  partial copy is removed (also on an interrupt).
+- An object on a filesystem that reports compressed blocks (ZFS with
+  compression) can look sparse and is refused; the jail's repositories are on
+  the workstations' btrfs.
 - A local remote the jail can write gets objects only inside it; links or
   `lfs.storage` there reach nothing outside the sandbox.
 - `jail push … --no-verify` skips the hook, so also the LFS objects.
