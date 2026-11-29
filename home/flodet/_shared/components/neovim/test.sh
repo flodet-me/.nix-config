@@ -845,4 +845,57 @@ tm send-keys ' mb'
 want "$pids" 3 "a long build runs"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 dead "$(sed -n 3p ws/sleep.pid)" "quitting Neovim stops the build"
+
+# C#: easy-dotnet.nvim with its server EasyDotnet from Nix (pkgs/easydotnet).
+# No .NET SDK here: a dotnet that logs its arguments and fails, as a dotnet
+# too old for the tool would. Nothing installs the tool (dotnet tool install),
+# roslyn_ls stays the one C# language server.
+mkdir -p cs/T stub
+printf '%s\n' '<Solution>' '  <Project Path="T/T.csproj" />' '</Solution>' >cs/app.slnx
+printf '%s\n' '<Project Sdk="Microsoft.NET.Sdk">' '</Project>' >cs/T/T.csproj
+printf '%s\n' 'namespace T;' '' 'public class UnitTest' '{' '}' >cs/T/UnitTest.cs
+printf '#!%s\necho "$*" >>%s\nexit 1\n' "$(command -v bash)" "$PWD/dotnet.log" >stub/dotnet
+printf '#!%s\nexec sleep 300\n' "$(command -v bash)" >stub/roslyn-language-server
+chmod +x stub/*
+marker="$XDG_DATA_HOME/nvim/easy-dotnet/easy_dotnet_installed"
+# the language servers enabled for C# files
+cs_servers='luaeval("vim.iter(vim.tbl_keys(vim.lsp._enabled_configs)):filter(function(n) return vim.tbl_contains(vim.lsp.config[n] and vim.lsp.config[n].filetypes or {}, [[cs]]) end):join([[,]])")'
+loud='luaeval("vim.iter(_G.notes):filter(function(n) return n[2] >= vim.log.levels.WARN end):map(function(n) return n[1] end):join([[ / ]])")'
+tm new-session -d -s cs -c "$PWD/cs" -x 120 -y 40 env PATH="$PWD/stub:$PATH" "$nvim" --listen "$sock.c" --cmd "$record" -u "$init" T/UnitTest.cs
+sock=$sock.c
+want '&filetype' cs "a C# file"
+want 'exists(":Dotnet")' 2 "easy-dotnet's :Dotnet"
+want 'executable("dotnet-easydotnet")' 1 "its server, EasyDotnet, is on nvim's PATH"
+want "$cs_servers" roslyn_ls "roslyn_ls is the one C# language server, not easy-dotnet's"
+want 'luaeval("vim.iter(require([[neotest.config]]).adapters):map(function(a) return a.name end):join([[,]])")' \
+  rustaceanvim,easy-dotnet "neotest runs C# tests through easy-dotnet"
+want 'maparg("<Space>nt", "n", 0, 1)->get("desc", "")' 'Test runner' "Space n t in a C# file"
+tm send-keys ':Dotnet _server update' Enter
+settle
+sleep 2 # the install would follow the failed version check
+! grep -q tool dotnet.log 2>/dev/null || {
+  echo "FAIL: easy-dotnet ran dotnet $(grep tool dotnet.log)" >&2
+  exit 1
+}
+[ ! -e "$marker" ] || {
+  echo "FAIL: easy-dotnet wrote its install marker" >&2
+  exit 1
+}
+want 'luaeval("_G.notes[#_G.notes][1]:find([[from Nix]], 1, true) ~= nil")' true ":Dotnet _server update says where the server comes from"
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+sock=${sock%.c}
+# without any dotnet: silent; the server starts offline on its own runtime
+tm new-session -d -s cs2 -c "$PWD/cs" -x 120 -y 40 "$nvim" --listen "$sock.d" --cmd "$record" -u "$init" T/UnitTest.cs
+sock=$sock.d
+want 'executable("dotnet")' 0 "no dotnet"
+want '&filetype' cs "a C# file"
+settle
+want "$loud" '' "no warning or error messages"
+want 'execute("messages")->stridx("Coroutine failed")' -1 "no error from easy-dotnet"
+tm send-keys ':Dotnet _server start' Enter
+wait=60 want 'luaeval("require([[easy-dotnet.rpc.server]]).ready")' true "its server starts"
+settle
+want "$loud" '' "without warnings"
+ex 'execute("qa!")' >/dev/null 2>&1 || true
+sock=${sock%.d}
 echo ok
