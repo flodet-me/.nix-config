@@ -193,9 +193,6 @@ locked version):
 | `neotest` | 5.20.0 (commit `1c529a1`; upstream's last commit 2026-08-16) | 2026-07-24 |
 | `nvim-nio` (neotest's library) | 1.10.1 (commit `21f5324`; upstream's last commit 2026-07-15) | 2025-01-20 |
 
-nixpkgs' `crates-nvim` still lists `plenary.nvim` as a dependency, which
-this version doesn't use: it is left out (`default.nix`).
-
 Not used, though common: `trouble.nvim` (last commit 2025-10), `snacks.nvim`,
 `overseer.nvim` (2026-05), `toggleterm.nvim` (2025-03), `diffview.nvim`
 (2024); see G-15's assumptions in `docs/goals.md`.

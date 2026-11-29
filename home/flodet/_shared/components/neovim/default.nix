@@ -27,9 +27,7 @@
       nvim-dap
       nvim-dap-view
       rustaceanvim # rust-analyzer with its client commands (code lenses, runnables)
-      # Cargo.toml: versions inline, completion; nixpkgs lists plenary.nvim,
-      # which this version no longer uses
-      (crates-nvim // { dependencies = [ ]; })
+      crates-nvim # Cargo.toml: versions inline, completion
       neotest
       nvim-nio # neotest's async library
     ];
