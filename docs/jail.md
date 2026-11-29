@@ -80,6 +80,15 @@ runs after `hm-session-vars.sh` (its `__HM_SESS_VARS_SOURCED` guard unset
 again, so a shell it starts, whose `/etc/zshenv` rebuilds `PATH`, sources
 it again).
 
+Git LFS works inside as outside: git reads `/etc/gitconfig` (read-only with
+`/etc`), where `programs.git.lfs` on the workstations
+(`hosts/_shared/components/git.nix`) puts the LFS filter, home-manager's git
+config linked into the jail home has it as well, and `git-lfs` is on `PATH`;
+nothing in the jail sets `GIT_CONFIG_NOSYSTEM`. A clone or fetch gets the
+content (also from a `file://` remote inside the repository, git-lfs's
+standalone transfer), and a commit stores a pointer. `jail push` does not
+carry LFS objects yet (below).
+
 Codex: with `JAIL` set, the `codex` wrapper
 (`home/flodet/_shared/components/claude-code/codex/wrapper.nix`) adds
 `--profile jail`, which layers `~/.codex/jail.config.toml` (read-only in the
@@ -467,6 +476,8 @@ the jail decides only where its data is.
   bare repository (pushed through a sandboxed `git-receive-pack`, so its hooks
   run without network or home). To change it:
   `git --git-dir ~/.local/share/jails/<name>/mirror.git remote set-url origin <url>`.
+- Git LFS: not yet. `jail push` pushes the commits, not their LFS objects
+  (no LFS pre-push hook runs, by design).
 
 ## Managing jails
 
@@ -535,7 +546,12 @@ variable and `home.sessionPath`; the jail's `~/.cache` is in
 message; codex inside reports `danger-full-access` (`codex debug
 prompt-input`, the host's default outside) and `codex features list` works
 there; with `commit.gpgSign` and `tag.gpgSign` true in a repository a commit
-and an annotated tag fail outside (no key) and work unsigned inside; no capabilities (also none in the bounding set); no
+and an annotated tag fail outside (no key) and work unsigned inside; Git LFS from a `file://` remote: in a
+jail without `~/.gitconfig` a clone gets the content (`git lfs ls-files`,
+sha256) and a commit stores a pointer, as root a clone gets the content
+(a control with `GIT_CONFIG_NOSYSTEM=1` keeps the pointer), and in a
+system service (`systemd-run`, git and git-lfs on its `PATH`) a commit
+stores a pointer and a checkout restores the content; no capabilities (also none in the bounding set); no
 ignored signals (a one-off jail and the shared jail's processes);
 `sudo`, `systemd-run --user` and gpg-agent unavailable, the only socket in `/run/user` the D-Bus proxy, which
 answers for `org.freedesktop.Notifications` (a stand-in on the session bus) and

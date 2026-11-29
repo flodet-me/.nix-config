@@ -16,9 +16,7 @@
     # CLI Tools and more
     fastfetch
 
-    # git
-    git
-    git-lfs
+    # git (git and git-lfs: ./git.nix)
     lazygit
     git-extras
 

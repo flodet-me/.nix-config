@@ -14,6 +14,7 @@
     ./wireshark.nix
     ./gnome.nix
     ./cli-defaults.nix
+    ./git.nix
     ./yubikey-gpg.nix
     ./firmware-updates.nix
     ./workstation-health.nix
