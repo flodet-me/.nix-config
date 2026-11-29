@@ -42,6 +42,7 @@ winvm help                                 # Windows test VMs on QEMU/KVM (pkgs/
   - `hosts/`: Every host imports `_shared/global.nix`. Workstations import `_shared/components/workstation.nix`; servers import `_shared/components/server`. Hosts add hardware (`nixos-hardware`, `hardware-configuration.nix`), disk layout (`impermanence/disko.nix`), hostname, and extras (`nvidia-*`, `gaming.nix`, `data-disk.nix`, ...).
   - `home/flodet/`: `<host>/default.nix` imports `_shared/global.nix` (CLI tools) and `_shared/desktop.nix` (GUI apps, GNOME, stylix, Claude Code, YubiKey) and adds host-specific packages.
 - **Adding functionality**: Create a self-contained module under the relevant `_shared/components/` directory and import it from `workstation.nix`, a single host, or `server/`. Nothing is global unless imported by `global.nix`.
+- **Git**: your config is home-manager's (`home/flodet/_shared/components/git`); workstations also have a system one (`hosts/_shared/components/git.nix`: `/etc/gitconfig` with the Git LFS filter, for root, services and jails); servers have no system git config.
 - **Overlays (`overlays/default.nix`)**: Exposes `pkgs.inputs.<flake>`, `additions` (`pkgs/`), and `modifications`.
 
 ## Impermanence & Storage
