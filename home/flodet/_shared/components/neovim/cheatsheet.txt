@@ -58,6 +58,7 @@ Keys run in Normal mode; Esc always gets you there.
   Space d w    watch the word under the cursor
   Shift-F5     stop
   Space d v    show / hide the panel (S W B T E R: tabs)
+  Space d      all of these, if the F-keys don't work
 
 # Windows
   :vsplit      a second window side by side

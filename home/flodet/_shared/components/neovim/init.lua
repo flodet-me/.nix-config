@@ -285,7 +285,11 @@ require('dap-view').setup({
 })
 -- the REPL tab with the program's output once it ended
 dap.listeners.after.event_terminated['config'] = function()
+  local win = vim.api.nvim_get_current_win()
   require('dap-view').jump_to_view('repl')
+  if vim.api.nvim_win_is_valid(win) then
+    vim.api.nvim_set_current_win(win) -- back in the code, F5 starts it again
+  end
 end
 vim.fn.sign_define('DapBreakpoint', { text = '●', texthl = 'DiagnosticError' })
 vim.fn.sign_define('DapBreakpointCondition', { text = '◆', texthl = 'DiagnosticError' })
@@ -347,7 +351,8 @@ local function dotnet_programs(out)
   local found = {}
   for line in vim.gsplit(out, '\n', { trimempty = true }) do
     local dll = line:match('%->%s+(/.+%.dll)%s*$')
-    if dll then
+    -- a program has a runtimeconfig.json next to it, a class library doesn't
+    if dll and vim.uv.fs_stat((dll:gsub('%.dll$', '.runtimeconfig.json'))) then
       table.insert(found, dll)
     end
   end

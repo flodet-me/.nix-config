@@ -75,5 +75,10 @@ screen 'answer = 42' "the panel shows the variables"
 tm send-keys F5
 want 'luaeval("require([[dap]]).session() == nil")' true "F5 runs the program to its end"
 screen 'answer is 84' "the REPL tab shows its output"
+want '&filetype' rust "the cursor is back in the code"
+tm send-keys F5
+screen 'Build and debug the tests' "F5 there starts again"
+tm send-keys 1 Enter
+wait=120 want "$frame" 3 "and stops at the breakpoint again"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 echo ok
