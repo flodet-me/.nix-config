@@ -17,10 +17,42 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   the clipboard. Claude Code's `home.packages` also put `rust-analyzer`,
   `typescript-language-server` and `csharp-ls` on the user `PATH` on
   workstations.
-- **Treesitter** with all grammars (highlighting, folds), **blink.cmp**
-  completion with signature help, **fzf-lua** pickers, **gitsigns**,
+- **Treesitter** with all grammars (highlighting, folds), **gitsigns**,
   **which-key**, `mini.nvim` (statusline, pairs, surround, text objects, file
   explorer, icons; stylix's colors use `mini.base16`), **direnv.vim**.
+- **Completion** (`blink.cmp`): the first item shows as ghost text, `Tab`
+  takes it (or the item picked with `C-n`/`C-p`/arrows) and jumps to a
+  snippet's next field; `Enter` takes only a picked item, else it is a new
+  line. Snippets from `friendly-snippets`; signature help; the menu opens by
+  itself on the `:` command line (not for `/` searches).
+- **Diagnostics:** an icon in the gutter, underlined, the first line of the
+  message at the end of other lines and the whole message (with its source)
+  below the cursor line; the cursor line doesn't show it twice. `Space x x`
+  puts every diagnostic of the open buffers into the quickfix list (the
+  error list; `Enter` jumps, `:cnext`/`:cprev`), `Space f d` is the same as a
+  picker.
+- **Code actions:** a bulb (`󰌵`) at the end of the cursor line when a
+  language server has code actions for it (one request after each pause of
+  `updatetime`, only to servers that offer them); `Space c a` lists them.
+  **Inlay hints** are on where the server supports them (`Space c h`
+  toggles); `lua_ls` gets `hint.enable`.
+- **Pickers** (`fzf-lua`, with preview): files, recent files, grep, the word
+  under the cursor, buffers, help, keys, commands, diagnostics, workspace
+  symbols; with a language server `gd`, `grr`, `gri` and `gO` keep Neovim's
+  meaning but open fzf-lua's lists (a single result jumps there).
+- **Search and replace** in the project with a preview: `grug-far.nvim`
+  (`Space s r`, prefilled with the word or the visual selection; ripgrep).
+- **Git changes** (`gitsigns`): `]h`/`[h`, `Space h` stage, reset, preview,
+  blame, diff. A full Git UI is item I4 of G-15.
+- **Where am I:** `dropbar.nvim` breadcrumbs in the winbar and
+  `nvim-treesitter-context` (the enclosing function or block stays on top,
+  at most 3 lines), both only in file buffers: not on the start sheet, the
+  cheat sheet, quickfix or the debug panel.
+- **Built in (Neovim 0.12):** `:Undotree` (`nvim.undotree`, `Space u`) and
+  `nvim.difftool`: `:DiffTool left right` compares two files or two
+  directories (a quickfix list of changed files, each opened as a diff), and
+  `nvim -d dir1 dir2` does the same. Floats have rounded borders
+  (`winborder`).
 - **Debugging:** `nvim-dap` with `nvim-dap-view` (the panel: scopes,
   watches, breakpoints, threads, exceptions, REPL; values inline in the code).
   `F5` in a Rust or C# file builds the project (`cargo build` or `cargo test
@@ -44,7 +76,7 @@ without a file shows `start.txt` instead of its intro, the first steps
 52 columns, so it fits an 80×24 terminal. It is drawn into the empty buffer
 (virtual lines; the buffer stays empty) until you type or open a file.
 `Space ?` or `:Cheatsheet` opens `cheatsheet.txt`, the longer page (modes,
-files, moving, editing, code, windows); `q` goes back. Their format: `# ` a
+files, moving, search, editing, code, git, debugging, windows); `q` goes back. Their format: `# ` a
 heading, two spaces and a key in 13 columns then its meaning, other lines
 plain. The flake check `neovim` drives both in tmux. Longer lessons:
 `:Tutor`, `:help`.
@@ -53,19 +85,39 @@ Keys (leader is Space; `which-key` shows the rest):
 
 | Key | Action |
 | --- | --- |
-| `<leader>ff` / `fg` / `fb` / `fh` / `fr` | files, grep, buffers, help, resume picker |
-| `<leader>fd` / `fs` | workspace diagnostics, workspace symbols |
+| `<leader>ff` / `fo` / `fg` / `fw` / `fb` / `fh` / `fr` | files, recent files, grep, grep the word, buffers, help, resume picker |
+| `<leader>fk` / `fc` / `fd` / `fs` | keys, commands, workspace diagnostics, workspace symbols |
+| `<leader>sr` (normal, visual) | search and replace in the project (grug-far) |
 | `<leader>fe` | file explorer (`mini.files`): `l` open, `h` up, `q` close, edit names and `=` applies, `g?` help |
 | `<leader>?` | the cheat sheet |
-| `gd` / `gD` | definition, declaration |
-| `K`, `grn`, `gra`, `grr`, `gri`, `gO` | Neovim defaults: hover, rename, code action, references, implementation, symbols |
-| `[d` / `]d`, `<leader>e` | previous/next diagnostic, line diagnostics |
+| `gd` / `gD` | definition (fzf-lua), declaration |
+| `grr`, `gri`, `gO` | references, implementations, symbols of the file (fzf-lua lists) |
+| `K`, `grn`, `gra` | Neovim defaults: hover, rename, code action |
+| `<leader>ca` (normal, visual) | code actions |
+| `[d` / `]d`, `<leader>e`, `<leader>xx` | previous/next diagnostic, line diagnostics, all diagnostics in the quickfix list |
 | `<leader>cf`, `<leader>ch` | format, toggle inlay hints |
-| `<C-space>`, `<C-y>`, `<C-n>`/`<C-p>` | completion: open, accept, move |
+| `Tab` / `S-Tab`, `Enter`, `<C-space>`, `<C-n>`/`<C-p>`, `<C-e>` | completion: take the first or picked item / next snippet field, previous; take a picked item; open; move; close |
+| `]h` / `[h`, `<leader>hs` / `hr` / `hp` / `hb` / `hd` | next/previous git change; stage, reset (also on a visual selection), preview, blame the line, diff against the index |
+| `<leader>u` | undo tree |
 | `F5` / `<leader>dc`, `S-F5` / `<leader>dq` | debug: build and start or continue, stop |
 | `F9` / `<leader>db`, `<leader>dB` | breakpoint, breakpoint with a condition |
 | `F10` / `<leader>dn`, `F11` / `<leader>di`, `S-F11` / `<leader>do` | step over, into, out |
 | `<leader>dr`, `<leader>dl`, `<leader>dw`, `<leader>dv` | run to the cursor, run the last again, watch the word, panel |
+
+Plugins added for G-15 and why they count as maintained (in the locked
+nixpkgs, not archived, a commit since 2026-05-29; the date is that of the
+locked version):
+
+| Plugin | Locked version | Commit date |
+| --- | --- | --- |
+| `friendly-snippets` | 0-unstable-2026-11-08 | 2026-11-08 |
+| `grug-far.nvim` | 1.6.78 (luarocks, commit `11595bf`) | not in the lock; unverified |
+| `dropbar.nvim` | 14.2.1-unstable-2026-11-15 | 2026-11-15 |
+| `nvim-treesitter-context` | 1.0.0-unstable-2026-10-09 | 2026-10-09 |
+
+Not used, though common: `trouble.nvim` (last commit 2025-10), `snacks.nvim`,
+`overseer.nvim` (2026-05), `toggleterm.nvim` (2025-03), `diffview.nvim`
+(2024); see G-15's assumptions in `docs/goals.md`.
 
 ## Projects extend it
 
