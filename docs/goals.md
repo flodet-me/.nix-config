@@ -99,8 +99,8 @@ with the G-15 follow-up); GitHub LFS quota.
 Assumptions: "generic" means every place git runs on these machines, not one project. git-lfs's standalone `file://`
 transfer serves as the offline test remote.
 
-| Item | What                                                                    | Status | Commit |
-| ---- | ----------------------------------------------------------------------- | ------ | ------ |
-| K1   | LFS wherever git runs on workstations: system git config, jail; VM test | open   |        |
-| K2   | `jail push` carries LFS objects (ADR); VM test                          | open   |        |
-| K3   | docs: LFS on these machines, Nix flakes (`self.lfs`), treefmt excludes  | open   |        |
+| Item | What                                                                    | Status | Commit  |
+| ---- | ----------------------------------------------------------------------- | ------ | ------- |
+| K1   | LFS wherever git runs on workstations: system git config, jail; VM test | done   | 42ac0c2 |
+| K2   | `jail push` carries LFS objects (ADR); VM test                          | open   |         |
+| K3   | docs: LFS on these machines, Nix flakes (`self.lfs`), treefmt excludes  | open   |         |
