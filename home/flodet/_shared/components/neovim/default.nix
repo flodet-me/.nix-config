@@ -34,7 +34,6 @@
       fd
       fzf
       wl-clipboard
-      netcoredbg # C# debugger (F5); lldb-dap for Rust comes from the project (1.7 GB)
     ];
 
     initLua = ''

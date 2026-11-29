@@ -49,7 +49,7 @@ Keys run in Normal mode; Esc always gets you there.
   Space c f    format the file
   Ctrl-Space   complete; Ctrl-y takes it
 
-# Debug (Rust: lldb in the dev shell; C#: ready)
+# Debug (needs lldb or netcoredbg in the dev shell)
   F9           breakpoint on this line (Space d B: if ...)
   F5           build and start; later: run on
   F10  F11     next line / into the function

@@ -268,12 +268,12 @@ vim.api.nvim_create_autocmd('LspAttach', {
   end,
 })
 
--- Debugging: nvim-dap with nvim-dap-view (opens with a session, closes after
+-- Debugging: nvim-dap with nvim-dap-view (opens with a session, stays after
 -- it; values of variables inline). F5 builds the project and starts it
--- under the debugger (Rust: cargo and lldb-dap, which comes from the
--- project's dev shell with `lldb`; C#: dotnet and netcoredbg, which Nix
--- puts on nvim's PATH). More configurations: .vscode/launch.json, or
--- require('dap').configurations.<filetype> in .nvim.lua.
+-- under the debugger: Rust with cargo and lldb-dap, C# with dotnet and
+-- netcoredbg. The debuggers come from the project's dev shell (`lldb`,
+-- `netcoredbg`), like the language servers. More configurations:
+-- .vscode/launch.json, or require('dap').configurations.<filetype> in .nvim.lua.
 local dap = require('dap')
 require('dap-view').setup({
   auto_toggle = 'open', -- stays after the program ended, with its output; Space dv hides it
@@ -362,6 +362,14 @@ end
 -- Both write the program's output to the REPL tab (no terminal: lldb would
 -- stop on every SIGWINCH of it), so a program can't read input yet.
 dap.adapters.lldb = { type = 'executable', command = 'lldb-dap', name = 'lldb' }
+-- launch.json entries that need VS Code (its tasks, its SSH transport, e.g.
+-- the ones `winvm vscode setup` writes) would start without that here: skip them
+local launch_json = dap.providers.configs['dap.launch.json']
+dap.providers.configs['dap.launch.json'] = function(bufnr)
+  return vim.tbl_filter(function(c)
+    return not (c.preLaunchTask or c.pipeTransport)
+  end, launch_json(bufnr))
+end
 dap.adapters.coreclr = { type = 'executable', command = 'netcoredbg', args = { '--interpreter=vscode' } }
 dap.configurations.rust = {
   {

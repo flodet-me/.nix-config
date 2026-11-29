@@ -26,9 +26,10 @@ nothing is downloaded at runtime. The config is `init.lua` next to the module.
   `F5` in a Rust or C# file builds the project (`cargo build` or `cargo test
   --no-run`, `dotnet build`), picks the program it built (asks when there are
   several) and starts it under `lldb-dap` or `netcoredbg`. A failed build or a
-  missing tool is reported, nothing starts. `netcoredbg` is on nvim's `PATH`;
-  `lldb-dap` comes from the project's dev shell (`lldb`, 1.7 GB with LLVM, too
-  large for every workstation). The panel opens with the session and stays
+  missing tool is reported, nothing starts. The debugger comes from the
+  project's dev shell like its language server: `lldb` (Rust) or `netcoredbg`
+  (C#). `.vscode/launch.json` entries are offered too, except those that need
+  VS Code (`preLaunchTask`, `pipeTransport`, e.g. from `winvm vscode setup`). The panel opens with the session and stays
   after it on the REPL tab, which has the program's output; `Space d v` hides
   it. No terminal for the program, so it can't read input (lldb stops on each
   `SIGWINCH` of one).
@@ -94,8 +95,8 @@ Every project brings its own tools through its flake and direnv
    ```
 
    More debug configurations: `.vscode/launch.json` (nvim-dap reads it), or
-   `require('dap').configurations.rust` / `.cs` in `.nvim.lua`. A Rust
-   project adds `lldb` to its dev shell for `F5`.
+   `require('dap').configurations.rust` / `.cs` in `.nvim.lua`. For `F5` the
+   dev shell adds `lldb` (Rust) or `netcoredbg` (C#).
 
    Larger configs can live in `.nvim/lsp/<name>.lua` with
    `vim.opt.runtimepath:append('.nvim')` in `.nvim.lua` (`:help 'exrc'`).
