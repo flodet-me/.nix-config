@@ -125,9 +125,13 @@ which lives on between Bash calls until `stop`. `a11y` and `focus` give position
 - Sizes and schemes: `start NAME -s 1280x800 -- <command>` (light), again with `--dark`, small `-s 400x300`, at 2x
   `-s 640x400 --scale 2`, and `--large-text` at 1280x800 and at 400x300 (`resize NAME WxH` changes a running one). Each
   time `wait NAME '<a name in the window>' 30`, then
-  `screenshot NAME <dir>/<window>-<state>-<WxH>[x2]-<scheme>[-large].png` and `a11y NAME` with the same name and `.txt`. `--dark` and `--large-text` reach GTK 3, GTK 4 and libadwaita; when
-  another toolkit's screenshot does not change, they are `not checked` (with the reason), not a pass.
-- Names and roles, from `a11y` (`role "name" [states] X,Y WxH`): every interactive element (button, toggle button, check
+  `screenshot NAME <dir>/<window>-<state>-<WxH>[x2]-<scheme>[-large].png` and `a11y NAME` with the same name and `.txt`.
+- Toolkits: only GTK 4 (on Wayland and through Xwayland) is proven by ux-drive's tests. GTK 3, libadwaita, Qt,
+  Avalonia, Electron are best effort: their dark, large text and accessibility results are `not checked` (with the
+  reason) unless the captures show them (the `--dark` or `--large-text` screenshot changes, the tree lists the
+  controls).
+- Names and roles, from `a11y` (`role "name" [states] X,Y WxH`, the name a JSON string; a last `#` line says objects
+  vanished or the tree was truncated: what it misses is `not checked`): every interactive element (button, toggle button, check
   box, radio button, combo box, menu item, entry or text, slider, link, ...) has a name (`""` is a finding: an
   icon-only button needs an accessible label and a tooltip) and its real role (a clickable `panel`, `image` or `label`
   is a finding), and is `focusable` unless it is disabled (no `sensitive`). An app without a tree: names, roles and
@@ -141,6 +145,7 @@ which lives on between Bash calls until `stop`. `a11y` and `focus` give position
   activates; Escape closes a dialog and focus returns to what opened it.
 - Clipping: `clipped` on an `a11y` line (the element ends past the window: a minimum size larger than the window, text
   that does not wrap), and in the screenshots text cut off or ellipsized past meaning at 400x300 or with large text.
+  `offscreen` (past the window and outside an ancestor's box: scrolled out of view) is not a finding.
 - Contrast: `a11y` adds `contrast R:1 #fg on #bg` to text elements, measured in the screenshot (the most common colour
   in the element's box against the colour furthest from it): below 4.5:1 is a finding (3:1 for large text, 24 px or
   18.66 px bold). Icons, focus indicators, text on images or gradients: judge them from the screenshot.
