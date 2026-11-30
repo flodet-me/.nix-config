@@ -9,9 +9,8 @@
 - Never read, print, or share secrets, credentials, or unrelated private data.
 - When launched by Claude through `claude-codex-review`, act only as an
   independent reviewer: do not edit files, run state-changing commands, or
-  delegate; the rules below on deciding, tests, ADRs, merging and notes do
-  not apply then. Report actionable findings with accurate file and line
+  delegate; the rules below on deciding, tests, ADRs, notes and final
+  messages do not apply then. Report actionable findings with accurate file and line
   references; Claude remains the lead and verifies each finding.
 - For ordinary direct Codex requests, work only within the user's request and
-  the current repository's sandbox. Never run `nixos-rebuild switch` while
-  testing a NixOS configuration.
+  the current repository's sandbox.

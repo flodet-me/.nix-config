@@ -218,12 +218,20 @@
                   done
                   # Claude Code's names (case-sensitive words: AGENTS.md, "Agents may" stay legal)
                   claude_names() {
-                    grep -noE "(^|[^[:alnum:]_])(mcp__[a-z_]*|subagent_type|SendMessage|run_in_background|Agent|Skill|superpowers|claude-obsidian|wiki-query|wiki-ingest|consult-codex|Auto memory|[.]claude/)([^[:alnum:]_]|\$)" "$1" || true
+                    grep -noE "(^|[^[:alnum:]_])(mcp__[a-z_]*|subagent_type|SendMessage|run_in_background|Agent|Skill|superpowers|claude-obsidian|wiki-query|wiki-ingest|consult-codex|grill-me|brainstorming|advisor|Auto memory|[.]claude/[[:alnum:]_./-]*)([^[:alnum:]_]|\$)" "$1" || true
                   }
                   names=$(claude_names $codex)
                   [ -z "$names" ] || { echo "Claude Code names in codex/AGENTS.md: $names"; exit 1; }
                   cat $codex >codex-mutant && echo 'Use the Agent tool with run_in_background.' >>codex-mutant
                   [ -n "$(claude_names codex-mutant)" ] || { echo "claude_names misses the Agent tool"; exit 1; }
+                  # each mutant line, then the names it must yield
+                  for m in 'plan with grill-me; ask the advisor|grill-me advisor' 'read ~/.claude/skills/x/SKILL.md|.claude/'; do
+                    cat $codex >codex-mutant && echo "''${m%|*}" >>codex-mutant
+                    found=$(claude_names codex-mutant)
+                    for n in ''${m#*|}; do
+                      [[ $found == *"$n"* ]] || { echo "claude_names misses $n in: ''${m%|*}"; exit 1; }
+                    done
+                  done
                   # the scan itself: a js fence is exempt in ux-reviewer.md only, a missing file fails
                   cp -r dir mutant
                   printf '\n```js\nnpm test\n```\n' >>mutant/skills/consult-codex/SKILL.md

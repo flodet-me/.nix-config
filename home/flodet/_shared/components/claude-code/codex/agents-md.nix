@@ -64,7 +64,7 @@ let
       " Read a module's interface first.";
     " other than the authorized Codex consultation for personal coding" = "";
     " Auto memory only for what the repo can't hold; a standing project rule goes into the project's CLAUDE.md instead." =
-      " A standing project rule goes into the project's CLAUDE.md.";
+      " A standing project rule goes into the project's CLAUDE.md or AGENTS.md.";
     "To add to the brain, write" =
       "To add to the brain (`~/brain`, what is true on any project), write";
     " Never call `/claude-obsidian:save` or `wiki-ingest` yourself." = "";
@@ -76,10 +76,16 @@ let
       from = lib.lists.findFirstIndex (l: l == "## ${name}") null personal;
       rest = lib.drop (from + 1) personal;
       to = lib.lists.findFirstIndex (lib.hasPrefix "#") (lib.length rest) rest;
-      found = lib.filter (lib.hasPrefix "- ") (lib.take to rest);
+      lines = lib.filter (l: l != "") (lib.take to rest);
+      # wrapped lines are joined, so anything else (a paragraph, a nested
+      # bullet) would be dropped unseen
+      other = lib.filter (l: !lib.hasPrefix "- " l) lines;
+      found = lib.subtractLists other lines;
     in
     if from == null then
       throw "codex: personal.md has no section `## ${name}`"
+    else if other != [ ] then
+      throw "codex: personal.md's `## ${name}` has lines that are not bullets: ${toString other}"
     else if found == [ ] then
       throw "codex: personal.md's `## ${name}` has no bullets"
     else
