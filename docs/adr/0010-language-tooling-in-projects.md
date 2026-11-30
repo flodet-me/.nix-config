@@ -93,5 +93,9 @@ assumption says.
   in nix-config, the servers come from the projects' dev shells. The
   alternative, each project installing its own with `--scope project`, is a
   step outside the project's files for every clone.
-- Base features that know languages (build markers, F5's build, the neotest
-  adapters) move to the packs in P3; until then both exist.
+- Base features that knew languages (the Cargo and .NET build markers,
+  F5's builds and debug adapters, the neotest adapters, rustaceanvim,
+  crates.nvim, easy-dotnet.nvim and `pkgs/easydotnet`) moved to the packs
+  in P3a. The base keeps a generic server list (enabled when the binary is on
+  `PATH`) without the packs' languages; the hooks the packs use are tested
+  with language-free fakes (flake check `neovim`), not with a toolchain.

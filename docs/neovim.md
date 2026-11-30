@@ -2,28 +2,28 @@
 
 `home/flodet/_shared/components/neovim/` (imported by `home/flodet/_shared/global.nix`)
 sets up Neovim on every home-manager host. All plugins come from nixpkgs;
-nothing is downloaded at runtime (easy-dotnet's server asks nuget.org for
-updates, see Limits). The config is `init.lua` next to the module.
+nothing is downloaded at runtime. The config is `init.lua` next to the module.
+It names no programming language's plugins, debuggers or test adapters: a
+project brings those itself (below, [ADR 0010](adr/0010-language-tooling-in-projects.md));
+the templates in `~/Projects/templates` (`rust`, `dotnet`, `web`) carry
+language packs to copy.
 
 ## What is in the base
 
 - **LSP:** Neovim's built-in client with the server definitions of
   `nvim-lspconfig`. A server from the list in `init.lua` is enabled as soon as
-  its binary is on `PATH`: `nixd`, `lua_ls`, `bashls`,
-  `roslyn_ls` (C#), `ts_ls`, `basedpyright`, `ruff`, `clangd`, `gopls`,
-  `jsonls`, `yamlls`, `taplo`, `marksman`, `typos_lsp` (spelling, with the
-  project's `_typos.toml`). `rust-analyzer` is started by rustaceanvim
-  (below), not by nvim-lspconfig's `rust_analyzer`.
+  its binary is on `PATH`: `nixd`, `lua_ls`, `bashls`, `basedpyright`,
+  `ruff`, `clangd`, `gopls`, `jsonls`, `yamlls`, `taplo`, `marksman`,
+  `typos_lsp` (spelling, with the project's `_typos.toml`). Any other server
+  a project enables in its `.nvim.lua` (below).
 - **Code lenses** (Neovim 0.12's `vim.lsp.codelens`, every server that has
-  them): a line above functions and tests, e.g. rust-analyzer's `▶ Run`,
-  `Debug`, implementations and references; `Space c l` runs the one of the
+  them): a line above functions and tests, e.g. `▶ Run`, `Debug`,
+  implementations and references; `Space c l` runs the one of the
   line (asks when there are several).
 - **Always available** (on nvim's own `PATH`, after the project's):
   `nixd` + `nixfmt`, `lua-language-server`, `bash-language-server` +
   `shellcheck`, and `ripgrep`, `fd`, `fzf`, `wl-clipboard` for the pickers and
-  the clipboard. Claude Code's `home.packages` also put `rust-analyzer`,
-  `typescript-language-server` and `csharp-ls` on the user `PATH` on
-  workstations.
+  the clipboard.
 - **Treesitter** with all grammars (highlighting, folds), **gitsigns**,
   **which-key**, `mini.nvim` (statusline, pairs, surround, text objects, file
   explorer, icons; stylix's colors use `mini.base16`), **direnv.vim**.
@@ -97,87 +97,38 @@ updates, see Limits). The config is `init.lua` next to the module.
   (`winborder`).
 - **Debugging:** `nvim-dap` with `nvim-dap-view` (the panel: scopes,
   watches, breakpoints, threads, exceptions, REPL; values inline in the code).
-  `F5` in a Rust or C# file builds the project (`cargo build` or
-  `cargo test --no-run`, `dotnet build`), picks the program it built (asks when there are
-  several) and starts it under `lldb-dap` or `netcoredbg`. A failed build or a
-  missing tool is reported, nothing starts. The debugger comes from the
-  project's dev shell like its language server: `lldb` (Rust) or `netcoredbg`
-  (C#). `.vscode/launch.json` entries are offered too, except those that need
-  VS Code (`preLaunchTask`, `pipeTransport`, e.g. from `winvm vscode setup`). The panel opens with the session and stays
-  after it on the REPL tab, which has the program's output; `Space d v` hides
-  it. No terminal for the program, so it can't read input (lldb stops on each
-  `SIGWINCH` of one).
-- **Rust** (`rustaceanvim`): rust-analyzer with the client commands its
-  lenses need. `Run` opens a terminal split (`Esc` closes it), `Debug` builds
-  and starts the target under `lldb-dap` like `F5`; a test lens runs through
-  neotest. `Space r` (in Rust files): runnables, testables, debuggables (pick
-  a target), expand a macro, explain an error (`rustc --explain`), an error
-  as cargo prints it, open `Cargo.toml`, the parent module; `:RustLsp` has
-  more. rustaceanvim adds no entries to `F5`'s list (its
-  `autoload_configurations` would `cargo build` every target for that) and
-  uses `lldb-dap`, never codelldb or mason, without a terminal for the
-  program (as `F5`).
-- **Cargo.toml** (`crates.nvim`): the newest version of each dependency at
-  the end of its line, fetched from crates.io; completion of names, versions
-  and features (its in-process language server, so blink.cmp's LSP source
-  lists them), `K` for the crate's details, code actions, `Space r u` /
-  `Space r U` update the crate within its version range or to the newest
-  version, `Space r v` lists its versions. Offline every dependency stays
-  at `Loading`, without errors.
+  `F5` offers the configurations of the file type: the project's
+  (`.nvim.lua`, a language pack's, e.g. "build and debug") and
+  `.vscode/launch.json`'s, except those that need VS Code (`preLaunchTask`,
+  `pipeTransport`, e.g. from `winvm vscode setup`); the base has none. The
+  debugger comes from the project's dev shell like its language server. The
+  panel opens with the session and stays after it on the REPL tab, which has
+  the program's output; `Space d v` hides it.
 - **Tests** (`neotest`): run the nearest test, the file's or all, debug the
   nearest (nvim-dap), a summary of all tests with their results, a test's
   output, the output panel, stop. Results show as signs and failures as
-  diagnostics. One adapter per language in `init.lua`; Rust's comes from
-  rustaceanvim (rust-analyzer finds the tests, cargo runs them), C#'s from
-  easy-dotnet (below).
-- **C#** (`easy-dotnet.nvim`): a test runner and the `dotnet` commands of a
-  solution through its server, EasyDotnet, which nix-config packages
-  (`pkgs/easydotnet`, on Neovim's `PATH`): nothing runs
-  `dotnet tool install`. It brings about 341 MiB onto every workstation (its
-  own .NET 10 runtime and ICU, for when no project `dotnet` is on `PATH`). Nix patches out the plugin's self-install (at
-  startup and in `:Dotnet _server update`, which says where the server comes
-  from instead) and the server's "update available" notice that points
-  there. The server runs on the project's `dotnet` (its dev shell's SDK
-  builds and runs the tests), so it starts at first use, after direnv loaded
-  the shell. `Space n t` (in C# and project files) opens the runner: the
-  first time it asks for the solution when there are several and remembers
-  it per directory; `r` runs the test, class or project under the cursor,
-  `R` all, `d` debugs (with the netcoredbg EasyDotnet brings), `p` the
-  stack trace, `gf` the file, `e` the build
-  errors, `o` expands and `q` closes it. neotest's `Space t r` / `t f` /
-  `t d` run C# tests too once the solution is chosen. `Space n r` runs a
-  project, `n a` adds a NuGet package, `n s` the user secrets, `n n` every
-  `:Dotnet` command (build, restore, new, EF, outdated packages, ...).
-  roslyn_ls stays the C# language server: easy-dotnet's own Roslyn client
-  (which would download roslyn-language-server) and its `.csproj` language
-  server are off, and so is its filling of a new, empty `.cs` file with a
-  namespace and a class. Its own keys stay: `Space a r` in a `.csproj`
-  adds a project reference, `Space p u` / `p a` in `:Dotnet outdated`
-  upgrade a package / all.
+  diagnostics. The base has no adapter: a project adds its own
+  (`setup_project`, below).
 - **Build, check, terminal** (own Lua on Neovim's built-ins, no plugin:
   `overseer.nvim` and `toggleterm.nvim` are unmaintained by G-15's rule).
   `Space m b` builds the project in the background (`vim.system`) and puts
   the output, parsed with an errorformat, into the quickfix list: it opens
   (the cursor stays in the code) when the build fails and closes when it
   succeeds; a notification says that it started and how it ended, with the
-  duration. A failed build without an error at a file position (dotnet's
-  restore, MSBuild, a missing tool) puts its output as it is into the list. `Space m b` during a build stops it and starts again, `Space m s`
-  stops it (the whole process group: `sh`, cargo, rustc); quitting Neovim
+  duration. A failed build without an error at a file position (a failed
+  restore, a missing tool) puts its output as it is into the list. `Space m b` during a build stops it and starts again, `Space m s`
+  stops it (the whole process group: `sh` and what it started); quitting Neovim
   stops it too. `Space m c` runs the project's check in a terminal split at
   the bottom (tests and linters print long, coloured output in their own
   formats, which an errorformat would mangle), the cursor stays in the code,
   a notification gives the result (`Space m s` stops it: "Check stopped");
   running it again replaces the split. The command comes from `.nvim.lua`
-  (below), else from the nearest marker above the file, in one directory
-  the first of: `Cargo.toml` (`cargo build` / `cargo test` in the
-  workspace root `cargo locate-project --workspace` names, else the
-  `Cargo.toml`'s directory, with the errorformat of `:compiler cargo` and
-  `CARGO_TERM_COLOR=never`), `*.sln` / `*.slnx` / `*.csproj`
-  (`dotnet build -nologo -tl:off -consoleloggerparameters:NoSummary` with
-  `:compiler dotnet` / `dotnet test`), `Makefile` (`make` / `make check`),
-  `flake.nix` (`nix build` / `nix flake check`; after the Makefile, as a
-  flake next to one is often only its dev shell); without a compiler the
-  global `errorformat`. Paths in the output count from the directory the command
+  (below; a language pack sets them), else from the nearest marker above
+  the file, in one directory the first of: `Makefile` (`make` /
+  `make check`), `flake.nix` (`nix build` / `nix flake check`; after the
+  Makefile, as a flake next to one is often only its dev shell). The
+  errorformat is `vim.g.build_efm`, else the global `errorformat`. Paths in
+  the output count from the directory the command
   ran in. `Space m t` or `Ctrl-/` (also inside it) shows or hides one
   terminal for all tabs (a bottom split, 30 % of the height, in Terminal
   mode); its shell keeps running while it is hidden and starts in the
@@ -199,22 +150,17 @@ updates, see Limits). The config is `init.lua` next to the module.
   `treefmt.toml` without the binary gives one notice: add `treefmt` to the
   dev shell. treefmt formats a copy of the buffer next to the file,
   `.conform.<n>.<name>`, so it sees the project's config (`.editorconfig`,
-  `dotnet format --folder`), git or not; the copy is gone when the save ends,
+  a formatter's own config files), git or not; the copy is gone when the save ends,
   also after a timeout and `:wq` (treefmt runs under `timeout`, whose process
-  group is stopped with it, and Neovim removes its own copies at exit). Two
-  exceptions:
-  - **Rust** goes to rust-analyzer, else to rustfmt on the buffer (stdin,
-    the edition from `Cargo.toml`), not to treefmt: rustfmt on the copy
-    follows `mod x;`, fails for a file whose child modules sit in its own
-    directory (`src/m.rs` with `src/m/inner.rs`) and rewrites the child
-    module files on disk. rustfmt's settings belong in `rustfmt.toml` or
-    `Cargo.toml`, not in options in `treefmt.toml` (keep the edition there
-    the same as in `Cargo.toml`).
-  - Includes that name a whole file (`{,**/}.envrc`, `.gitignore`,
-    `Makefile`) don't match the copy's name: those files are left alone on
-    save (`nix fmt` still formats them).
+  group is stopped with it, and Neovim removes its own copies at exit).
+  Includes that name a whole file (`{,**/}.envrc`, `.gitignore`,
+  `Makefile`) don't match the copy's name: those files are left alone on
+  save (`nix fmt` still formats them). A formatter that must not run on a
+  copy (rustfmt follows `mod x;` from it) gets its own entry from the
+  project: `require('conform').formatters_by_ft.<filetype>` in `.nvim.lua`
+  (the rust template's does that).
 
-  Format on save waits up to 5 s (`dotnet format` alone takes over 1 s), then
+  Format on save waits up to 5 s (some formatters take over 1 s), then
   saves the file as it is.
 
 - **Lint inline:** `typos-lsp` (spelling) and `markdownlint-cli2` for
@@ -235,7 +181,7 @@ without a file shows `start.txt` instead of its intro, the first steps
 52 columns, so it fits an 80×24 terminal. It is drawn into the empty buffer
 (virtual lines; the buffer stays empty) until you type or open a file.
 `Space ?` or `:Cheatsheet` opens `cheatsheet.txt`, the longer page (modes,
-files, moving, search, editing, code, git, debugging, tests, Rust, build and
+files, moving, search, editing, code, git, debugging, tests, build and
 terminal, windows); `q` goes back. Their format: `# ` a
 heading, two spaces and a key in 13 columns then its meaning, other lines
 plain. The flake check `neovim` drives both in tmux. Longer lessons:
@@ -268,10 +214,6 @@ Keys (leader is Space; `which-key` shows the rest):
 | `<leader>dr`, `<leader>dl`, `<leader>dw`, `<leader>dv`             | run to the cursor, run the last again, watch the word, panel                                                         |
 | `<leader>tr` / `tf` / `ta`, `<leader>td`, `<leader>tq`             | tests: run the nearest, the file's, all; debug the nearest; stop                                                     |
 | `<leader>ts` / `to` / `tp`                                         | tests: summary, output of the nearest, output panel                                                                  |
-| `<leader>nt` / `nr` / `na` / `ns` / `nn` (C#)                      | test runner, run a project, add a NuGet package, user secrets, every `:Dotnet` command                               |
-| `<leader>rr` / `rt` / `rd` (Rust)                                  | runnables, testables (neotest), debuggables                                                                          |
-| `<leader>rm` / `re` / `rx` / `rc` / `rp` (Rust)                    | expand macro, explain error, the error as cargo prints it, open `Cargo.toml`, parent module                          |
-| `<leader>ru` / `rU` / `rv` (`Cargo.toml`)                          | update the crate, upgrade it, its versions                                                                           |
 | `<leader>mb` / `mc` / `ms`                                         | build into the quickfix list, check in a terminal, stop the build and the check                                      |
 | `<leader>mt`, `<C-/>` (also in the terminal)                       | show / hide the terminal                                                                                             |
 
@@ -287,15 +229,13 @@ locked version):
 | `nvim-treesitter-context`      | 1.0.0-unstable-2026-10-09                                     | 2026-10-09  |
 | `conform.nvim`                 | 9.1.0-unstable-2026-08-11 (commit `016802d`)                  | 2026-08-11  |
 | `nvim-lint`                    | 05-unstable-2026-10-29 (commit `52107ce`, Codeberg)           | 2026-10-29  |
-| `rustaceanvim`                 | 9.2.2 (tag `v9.2.2`; upstream's last commit 2026-11-27)       | 2026-10-26  |
-| `crates.nvim`                  | 0.7.1-unstable-2026-09-12 (commit `7039bc1`, upstream's last) | 2026-09-12  |
 | `neotest`                      | 5.20.0 (commit `1c529a1`; upstream's last commit 2026-08-16)  | 2026-07-24  |
 | `nvim-nio` (neotest's library) | 1.10.1 (commit `21f5324`; upstream's last commit 2026-07-15)  | 2025-01-20  |
 | `neogit`                       | 3.0.0-unstable-2026-11-17 (upstream's last commit 2026-11-24) | 2026-11-17  |
 | `codediff.nvim`                | 4.0.6 (tag `v4.0.6`, upstream's last commit)                  | 2026-11-13  |
-| `easy-dotnet.nvim`             | 0-unstable-2026-11-09 (commit `b44a867`, upstream's last)     | 2026-11-09  |
 
-Not used, though common: `trouble.nvim` (last commit 2025-10), `snacks.nvim`,
+`rustaceanvim`, `crates.nvim` and `easy-dotnet.nvim` (G-15) moved to the
+templates' language packs (G-20). Not used, though common: `trouble.nvim` (last commit 2025-10), `snacks.nvim`,
 `overseer.nvim` (2026-05), `toggleterm.nvim` (2025-03), `diffview.nvim`
 (2024); see G-15's assumptions in `docs/goals.md`.
 
@@ -305,9 +245,8 @@ Every project brings its own tools through its flake and direnv
 (`.envrc`: `use flake`):
 
 1. **Server and formatter in the dev shell.** Add the language server to the
-   flake's `devShells.default` packages, e.g. `roslyn-ls` and `dotnet-sdk_10`,
-   `rust-analyzer` and `cargo`, `basedpyright` and `ruff`. With a server from
-   the list above that is all: Neovim started in the project (or `:cd` into
+   flake's `devShells.default` packages, e.g. `basedpyright` and `ruff`.
+   With a server from the list above that is all: Neovim started in the project (or `:cd` into
    it, direnv.vim loads the environment) enables it, and the project's version
    wins over a global one. For formatting and lint the dev shell adds
    `treefmt` with the formatters its `treefmt.toml` names (the flake's
@@ -323,13 +262,13 @@ Every project brings its own tools through its flake and direnv
    associated with a file". Example:
 
    ```lua
-   vim.lsp.config('rust-analyzer', {   -- rustaceanvim's name; 'rust_analyzer' works too
-     settings = { ['rust-analyzer'] = { check = { command = 'clippy' } } },
+   vim.lsp.config('basedpyright', {   -- a server's settings (nvim-lspconfig's names)
+     settings = { basedpyright = { analysis = { typeCheckingMode = 'strict' } } },
    })
-   vim.lsp.enable('csharp_ls')    -- a server outside the default list
+   vim.lsp.enable('some_ls')      -- a server outside the default list
    vim.g.format_on_save = true    -- LSP format on save; with treefmt.toml on by default, false turns it off
-   vim.g.build_cmd = 'cargo build --workspace --all-targets'  -- Space m b (a shell command, in the project root)
-   vim.g.build_efm = '%f:%l:%c: %m'   -- its errorformat (:help errorformat), else the detected compiler's
+   vim.g.build_cmd = 'make -j8'   -- Space m b (a shell command, in the project root)
+   vim.g.build_efm = '%f:%l:%c: %m'   -- its errorformat (:help errorformat), else the global 'errorformat'
    vim.g.check_cmd = 'nix flake check' -- Space m c, in a terminal
    require('lint').linters_by_ft.yaml = { 'yamllint' }   -- more linters (nvim-lint's names)
    ```
@@ -341,30 +280,20 @@ Every project brings its own tools through its flake and direnv
    the LaTeX template's `BufWritePre` autocmd that runs `tex-fmt`, together
    with its `vim.g.format_on_save = true`).
 
-   rust-analyzer's settings: `vim.lsp.config('rust-analyzer', ...)`, or
-   nvim-lspconfig's name `rust_analyzer` as the templates' `.nvim.lua` have
-   it: rustaceanvim reads only the first, the base merges the second's
-   settings in (with nvim-lspconfig's own: every lens on), the first wins.
-   Without a `check` setting rustaceanvim runs `cargo clippy --no-deps` when
-   `cargo-clippy` is on `PATH`. `vim.g.rustaceanvim` in `.nvim.lua` doesn't
-   take effect: the base reads it at startup (neotest's adapter loads it).
-
    More debug configurations: `.vscode/launch.json` (nvim-dap reads it), or
-   `require('dap').configurations.rust` / `.cs` in `.nvim.lua`. For `F5` the
-   dev shell adds `lldb` (Rust) or `netcoredbg` (C#).
+   `require('dap').adapters` / `.configurations.<filetype>` in `.nvim.lua`.
 
-   A Rust project's dev shell: `rust-analyzer`, `cargo`, `rustc`, `lldb`
-   (debugging), `clippy` (rust-analyzer's check) and
-   `RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}"` (the standard
-   library's sources for rust-analyzer), as the rust template has it.
-   `cargo-nextest` is optional: on `PATH`, rustaceanvim and neotest run the
-   tests with it instead of `cargo test`.
+   Rust, C# and TypeScript: the templates (`~/Projects/templates/rust`,
+   `dotnet`, `web`) carry each language's pack and `.nvim.lua` (rustaceanvim
+   and crates.nvim with lldb; easy-dotnet.nvim with EasyDotnet, roslyn_ls and
+   netcoredbg; the TypeScript server), their keys, limits and tests; their
+   `AGENTS.md` describes them.
 
    Larger configs can live in `.nvim/lsp/<name>.lua` with
    `vim.opt.runtimepath:append('.nvim')` in `.nvim.lua` (`:help 'exrc'`).
 
    The commands run with `sh -c` in the directory of the marker found
-   (`Cargo.toml`, ...), else the working directory; `vim.b.build_cmd` and
+   (`Makefile`, `flake.nix`), else the working directory; `vim.b.build_cmd` and
    the other `vim.b.*` win over `vim.g.*`, e.g. for one file type in a
    `FileType` autocmd. A build's file paths count from that directory.
    Every build's end, a stopped one's too, fires `User BuildFinished`.
@@ -448,7 +377,14 @@ Every project brings its own tools through its flake and direnv
    from a trusted `.nvim.lua`, an opt plugin added by it, start plugins
    sourced once, also when direnv loads after startup, the resolved path on
    `packpath`, a warning for a missing directory or one with a comma or glob
-   characters, and an untrusted `.nvim.lua` doesn't run.
+   characters, and an untrusted `.nvim.lua` doesn't run. The flake check
+   `neovim` (`test.sh`) proves the hooks a pack's `.nvim.lua` uses, with
+   language-free fakes: a language server (in-process) attaches and gets the
+   base's keys, a debug adapter (a fake DAP server run by `nvim -l`) stops at
+   `F9`'s breakpoint from `F5` and ends with its output in the REPL, a neotest
+   adapter (`setup_project`) runs a passing and a failing test, a conform
+   formatter formats on save, and `vim.g.build_cmd` / `build_efm` put the
+   build's error into the quickfix list.
 
 This repository's own `.nvim.lua` points `nixd` at the flake for NixOS and
 home-manager option completion, turns on format on save and makes
@@ -463,19 +399,6 @@ jumps) and `Space m c` run `nix run .#check`.
   picks up the project's version.
 - Neovim 0.12.6 may draw `lua_ls`'s inlay hints only after the first edit
   of the buffer (upstream; they are enabled from the start).
-- nixpkgs' `netcoredbg` 3.1.3 debugs .NET 10 but crashes (SIGSEGV) on .NET
-  11: no C# debugging for .NET 11 projects until a newer version lands.
-- easy-dotnet: neotest's `Space t a` (all tests) in a solution whose
-  directory has no project of its own fails (`Node <dir> not found`) and
-  leaves C# runs through neotest waiting until Neovim restarts (upstream);
-  `R` in the runner (`Space n t`) runs them all. The server asks nuget.org
-  whether a newer EasyDotnet exists (no option turns that off); its answer
-  is not shown. A server started outside the dev shell runs on the .NET 10
-  runtime from Nix and finds no SDK (`Failed to initialize server`):
-  `:Dotnet _server restart` after direnv loaded it. A `dotnet` on `PATH`
-  that is a wrapper script rather than a symlink into an SDK's
-  `share/dotnet` (nixpkgs' SDK is fine) makes the server's wrapper set a
-  wrong `DOTNET_ROOT`: it exits with 131 (`.NET location: Not found`).
 - A project's packs stay loaded after you leave it (`:cd`, direnv
   unloads): plugins cannot be unloaded; restart Neovim.
 - `.nvim.lua` and `.envrc` are code that runs in your editor and shell, outside
