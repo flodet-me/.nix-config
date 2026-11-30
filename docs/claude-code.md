@@ -318,8 +318,7 @@ factory skill, agents and rules are generated from these same files
     `.playwright-mcp/` (a relative filename resolves against the project root,
     so the agent saves there and copies). The global git ignore
     (`.playwright-mcp/`) keeps that out of `git status`, in a jail too: its
-    home links home-manager's `~/.config/git/ignore`. Proven only by G-18 U1's
-    manual smoke (a page with planted faults); no automated test.
+    home links home-manager's `~/.config/git/ignore`. Proven only by G-18 U1's manual smoke (a page with planted faults) of the agent's earlier, web-only text; no automated test, and no web smoke of the current text.
   - A TUI or CLI: `ux-drive term` (below); test `pkgs/ux-drive/test.nix` (in
     `checks.<system>.scripts`).
   - A Linux desktop app: `ux-drive desktop` (below); test the NixOS VM test

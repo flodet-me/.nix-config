@@ -167,6 +167,18 @@
                 path = pkgs.callPackage ./pkgs/winvm/test.nix { inherit (import ./pkgs { inherit pkgs; }) winvm; };
               }
               {
+                # Claude Code's agents and skills: the frontmatter must parse as YAML
+                # (a plain description with `: ` in it does not)
+                name = "claude-frontmatter-test";
+                path = pkgs.runCommand "claude-frontmatter" { nativeBuildInputs = [ pkgs.yq-go ]; } ''
+                  for f in ${./home/flodet/_shared/components/claude-code}/{agents/*.md,skills/*/SKILL.md}; do
+                    sed -n '2,/^---$/p' "$f" | sed '$d' | yq -e '.name and .description' >/dev/null \
+                      || { echo "$f: frontmatter is not valid YAML with a name and a description"; exit 1; }
+                  done
+                  touch $out
+                '';
+              }
+              {
                 name = "ux-drive-test";
                 path = pkgs.callPackage ./pkgs/ux-drive/test.nix {
                   inherit (import ./pkgs { inherit pkgs; }) ux-drive;

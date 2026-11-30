@@ -35,7 +35,8 @@ The project's `CLAUDE.md` needs a `## Factory` section; if it is missing, write 
   Run every Check and Gate with `run_in_background`, output to `$logs/<item>-<step>.log`
   (`logs="$(git rev-parse --path-format=absolute --git-common-dir)/factory/logs"; mkdir -p "$logs"`), read its last 30 lines. Never a
   foreground call: those die at 10 minutes.
-- **UI**: a goal with UI items and no `UI:` line: write one from the project's README, `run` skill or code.
+- **UI**: a goal with UI items and no `UI:` line: write one from the project's README, `run` skill or code, and say so
+  in the report.
 - **Main**: find the checkout of `main` and use it for every merge, branch deletion and goals-file commit; stop if it
   is dirty (report the files):
   `main=$(git worktree list --porcelain | awk '/^worktree /{w=$2} /^branch refs\/heads\/main$/{print w}')`,
