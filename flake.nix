@@ -179,6 +179,37 @@
                 '';
               }
               {
+                # G-21 Generic: Claude Code's and Codex's shared rules, agents, skills and
+                # settings name no programming language or language tool (a project names
+                # its own); the word list is checks.opencode's, the one exemption too
+                # (ux-reviewer's ```js snippets run in the browser, ADR 0011)
+                name = "claude-generic-test";
+                path = pkgs.runCommand "claude-generic" { } ''
+                  dir=${./home/flodet/_shared/components/claude-code}
+                  languages=$(sed -n "s/^languages='\(.*\)'$/\1/p" ${./home/flodet/_shared/components/opencode/test.sh})
+                  [ -n "$languages" ] || { echo "no languages= line in opencode/test.sh"; exit 1; }
+                  # the language names in the shared texts under $1; a missing file (or a
+                  # glob that matches nothing) fails
+                  scan() {
+                    for f in "$1"/{personal,machine,jail}.md "$1"/agents/*.md "$1"/skills/*/SKILL.md \
+                      "$1"/codex/AGENTS.md "$1"/settings.json; do
+                      [ -r "$f" ] || { echo "missing $f" >&2; return 1; }
+                      if [ "$f" = "$1/agents/ux-reviewer.md" ]; then sed '/^```js$/,/^```$/d' "$f"; else cat "$f"; fi |
+                        grep -noiE "(^|[^[:alnum:]_])($languages)([^[:alnum:]_]|\$)" | sed "s|^|''${f#"$1"/}:|" || true
+                    done
+                  }
+                  named=$(scan $dir) || exit 1
+                  [ -z "$named" ] || { echo "language names in the shared texts: $named"; exit 1; }
+                  # the scan itself: a js fence is exempt in ux-reviewer.md only, a missing file fails
+                  cp -r $dir mutant && chmod -R u+w mutant
+                  printf '\n```js\nnpm test\n```\n' >>mutant/skills/consult-codex/SKILL.md
+                  [ -n "$(scan mutant)" ] || { echo "scan misses a js fence outside ux-reviewer.md"; exit 1; }
+                  rm mutant/jail.md
+                  ! scan mutant >/dev/null 2>&1 || { echo "scan passes with a file missing"; exit 1; }
+                  touch $out
+                '';
+              }
+              {
                 name = "ux-drive-test";
                 path = pkgs.callPackage ./pkgs/ux-drive/test.nix {
                   inherit (import ./pkgs { inherit pkgs; }) ux-drive;

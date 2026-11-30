@@ -10,7 +10,7 @@
 # ./settings.json and the plugin keys below into it, so those keys are owned
 # by Nix: changes made in Claude Code (/model, /permissions) to them are
 # reverted on the next switch. Other keys stay Claude's.
-# The system half (claude-code itself, nix-ld libs for npm-downloaded
+# The system half (claude-code itself, nix-ld libs for downloaded
 # browsers) is hosts/_shared/components/claude-code.nix.
 let
   # Marketplaces: name -> GitHub repo. The name must match the marketplace's
@@ -30,10 +30,6 @@ let
     "superpowers@claude-plugins-official" # plan -> TDD -> debug -> verify, used by /factory
     "claude-obsidian@agricidaniel-claude-obsidian" # the shared brain: ~/brain, see `brain` below
     "frontend-slides@frontend-slides"
-    # Language servers for what ~/Projects is written in; binaries in home.packages.
-    "rust-analyzer-lsp@claude-plugins-official"
-    "typescript-lsp@claude-plugins-official"
-    "csharp-lsp@claude-plugins-official"
   ];
 
   # Installed but off by default; a project turns one on in its own
@@ -43,6 +39,11 @@ let
     # run on every edit and turn end and download its engine on first use, so only
     # in UI projects.
     "impeccable@impeccable"
+    # Language servers (G-20's named exception): a project enables its own and
+    # brings the server binary in its dev shell (docs/claude-code.md).
+    "rust-analyzer-lsp@claude-plugins-official"
+    "typescript-lsp@claude-plugins-official"
+    "csharp-lsp@claude-plugins-official"
   ];
 
   # Non-sensitive plugin options (what /plugin configure stores).
@@ -196,6 +197,7 @@ let
       pkgs.git
       pkgs.gnugrep
       pkgs.gnused
+      pkgs.jq
       pkgs.uv
       python
     ];
@@ -216,8 +218,12 @@ let
       ${lib.concatMapStrings (p: ''
         try claude plugin install ${p}
       '') (plugins ++ optInPlugins)}
+      # an install may turn an opt-in plugin on; only one that is on is disabled
+      # (disabling one that is off fails), so a failure here is a real one
       ${lib.concatMapStrings (p: ''
-        claude plugin disable -s user ${p} >/dev/null 2>&1 || true # already off is fine
+        if [ "$(jq -r '.enabledPlugins["${p}"] // false' "$HOME/.claude/settings.json" 2>/dev/null)" != false ]; then
+          try claude plugin disable -s user ${p}
+        fi
       '') optInPlugins}
       ${lib.concatStrings (
         lib.mapAttrsToList (name: server: ''
@@ -256,9 +262,6 @@ in
     pkgs.nodejs # ponytail hooks, frontend-slides PDF export, npx-based MCP servers
     pkgs.uv # graphify
     pkgs.gh # your CLI, not Claude's: personal.md keeps Claude on local git
-    pkgs.rust-analyzer # rust-analyzer-lsp plugin
-    pkgs.typescript-language-server # typescript-lsp plugin
-    pkgs.csharp-ls # csharp-lsp plugin
     pkgs.nixd # Nix LSP
     # Token tools (docs/claude-code.md, "Token tools")
     pkgs.ccusage

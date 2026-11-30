@@ -28,7 +28,7 @@ The project's `CLAUDE.md` needs a `## Factory` section; if it is missing, write 
 - Skills: <project skills and when they run, scoped to one item, e.g. "`/security-audit <site>` when an item touches
   the security core", or "none">
 - UI: <optional, a project with a UI: what it is, how to start it and reach its screens, the driver (`ux-reviewer`'s
-  Drivers), e.g. "web app, `npm run dev`, http://localhost:5173; Playwright MCP">
+  Drivers), e.g. "web app, `<start command>`, http://localhost:<port>; Playwright MCP">
 ```
 
 - **Check and Gate**: take the project's existing commands. None: the first item of the first goal creates them.

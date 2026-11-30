@@ -101,7 +101,9 @@ The dev shell also has `claude-code`, but not the plugins.
   language, stack (every project: flake dev shell with its language servers,
   `.nvim.lua` for editor settings, [neovim.md](neovim.md)), local first, what Claude decides and what it asks,
   knowledge (project, brain, personal vault), done. Edit the file in the repo and switch; keep it short,
-  it costs tokens in every session. `/memory` shows which files are loaded.
+  it costs tokens in every session. It, the other rules, agents, skills and `settings.json` name no
+  programming language or language tool: a project names its own (`checks.scripts`,
+  `claude-generic-test`, fails on one, with `checks.opencode`'s word list). `/memory` shows which files are loaded.
 - **Machine** (`machine.md` in the module, `~/.claude/rules/machine.md`; also
   appended to `~/.codex/AGENTS.md` and opencode's `AGENTS.md`): NixOS
   declared by this flake, nothing imperative, one-off tools through
@@ -262,8 +264,8 @@ from impeccable.style (see [impeccable](#impeccable-impeccableimpeccable)).
 Not added on purpose: GitHub MCP and `gh` (local git only), more review
 toolkits (`code-review`, `pr-review-toolkit`, `feature-dev` plugins duplicate
 the above), Linear/Notion/Figma/Sentry (add one when you use that service:
-each is a `…@claude-plugins-official` line), and language servers for languages
-not in `~/Projects` yet (see [Language servers](#language-servers-rust-analyzer-lsp-typescript-lsp-csharp-lsp)).
+each is a `…@claude-plugins-official` line), and language servers globally
+(projects enable them, see [Language servers](#language-servers-opt-in-per-project)).
 
 ## Factory
 
@@ -623,25 +625,23 @@ form works". Check it's connected with `/mcp`. Its browsing tools run without
 a prompt; running code in the page and uploading files are not on the allow
 list, so the prompt or auto mode classifier decides (see Permissions above).
 
-### Language servers (`rust-analyzer-lsp`, `typescript-lsp`, `csharp-lsp`)
+### Language servers (opt-in per project)
 
-From Anthropic's official marketplace, chosen by what `~/Projects` is written
-in (C#, TypeScript/JavaScript, Rust). Claude gets compiler diagnostics after
-each edit and exact go-to-definition/references instead of grepping: fewer
-wrong edits and fewer tokens. The servers (`rust-analyzer`,
-`typescript-language-server`, `csharp-ls`) are in `home.packages`; the
-project's own toolchain (`dotnet` SDK, `node_modules/typescript`, `cargo`)
-comes from its dev shell, so start Claude inside it (direnv). For another
-language add its `…-lsp@claude-plugins-official` plugin and server binary
-(`pyright-lsp` + `pyright`, `gopls-lsp` + `gopls`, ...).
-
-**Per project** ([ADR 0010](adr/0010-language-tooling-in-projects.md)): a
-project turns a language-server plugin on or off in its committed
-`.claude/settings.json`, and the server binary comes from its dev shell
-(start Claude inside it):
+Language-server plugins from Anthropic's official marketplace give Claude
+compiler diagnostics after each edit and exact go-to-definition/references
+instead of grepping: fewer wrong edits and fewer tokens. nix-config names no
+language (G-20, [ADR 0010](adr/0010-language-tooling-in-projects.md)) with
+one exception: `rust-analyzer-lsp`, `typescript-lsp` and `csharp-lsp` are in
+`optInPlugins`, installed but off, because a project can enable only an
+installed plugin (below); their servers are not in `home.packages`. A
+project that wants one enables it in its committed `.claude/settings.json`,
+and its dev shell brings the server binary and the toolchain (start Claude
+inside it, direnv); the templates (`~/Projects/templates`) do both. For
+another language add its `…-lsp@claude-plugins-official` plugin to
+`optInPlugins`; the project brings the server.
 
 ```json
-{ "enabledPlugins": { "pyright-lsp@claude-plugins-official": true } }
+{ "enabledPlugins": { "rust-analyzer-lsp@claude-plugins-official": true } }
 ```
 
 Project settings win over `~/.claude/settings.json` in both directions

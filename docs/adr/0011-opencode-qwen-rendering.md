@@ -47,8 +47,9 @@ with its wrapped lines joined, so a key does not depend on line wrapping);
 name or phrase. Claude-only blocks and phrases are removed, not negated; the
 note keeps only what still applies (opencode's tool names) and appears once,
 at the end of `AGENTS.md`, which every session and subagent gets. The two
-bullets that named languages and their tools are replaced by a generic
-version (the project's own toolchain, dev shell and commands). Procedures in
+bullets that named languages and their tools were first replaced by a
+generic version here; since G-20 P3b `personal.md` itself says it (the
+project's own toolchain, dev shell and commands). Procedures in
 `opencode/qwen/` (test first, debugging, verify before reporting) replace the
 superpowers skills Claude Code's agents preload; they are numbered,
 imperative, with stop conditions and an exact report format, appended to the
