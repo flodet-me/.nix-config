@@ -47,8 +47,8 @@ assumption says.
   project later (`User DirenvLoaded`, where it also sources the start
   plugins' `plugin/` files, which Neovim does only at startup). Each
   directory must pass `vim.secure.read` first: the same trust prompt and
-  database as `.nvim.lua` (directories are trusted by name; a Nix store path
-  changes its name with its content). The project's trusted `.nvim.lua` sets
+  database as `.nvim.lua` (directories are trusted by resolved path; a Nix
+  store path changes it with its content). The project's trusted `.nvim.lua` sets
   the plugins up with Neovim's and the plugins' own APIs (`vim.lsp.config` /
   `vim.lsp.enable` with `root_markers`, `vim.g.build_cmd` / `check_cmd` /
   `build_efm`, `require('dap').adapters` / `.configurations`,
