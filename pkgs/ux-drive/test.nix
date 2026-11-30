@@ -36,7 +36,7 @@ runCommand "ux-drive-test" { nativeBuildInputs = [ ux-drive ]; } ''
   # The TUI: its size and env, a red READY, the last key; redraws on resize.
   cat >tui <<'EOF'
   #!/usr/bin/env bash
-  draw() { printf '\033[H\033[2J'; echo "size $(stty size)"; echo "env NO_COLOR=''${NO_COLOR-} TERM=$TERM"; printf '\033[31mREADY\033[0m\n'; echo "got: ''${key-}"; }
+  draw() { printf '\033[H\033[2J'; echo "size $(stty size)"; echo "env NO_COLOR=''${NO_COLOR-} TERM=$TERM"; printf '\033[31mREADY\033[0m \033[38;5;196mA\033[38;2;1;2;3mB\033[44mC\033[0m\n'; echo "got: ''${key-}"; }
   trap draw WINCH
   trap 'echo bye; exit 130' INT
   draw
@@ -66,11 +66,13 @@ runCommand "ux-drive-test" { nativeBuildInputs = [ ux-drive ]; } ''
   check "-e sets the env, TERM defaults to xterm-256color" grep -q 'env NO_COLOR=1 TERM=xterm-256color' cap.txt
   check "the plain capture has no escapes" bash -c "grep -q READY cap.txt && ! grep -q $'\e' cap.txt"
   check "the escape capture keeps the red" grep -qF $'\e[31mREADY' cap.ansi
+  check "and 256 colours, truecolor, backgrounds" grep -qF $'\e[38;5;196mA\e[38;2;1;2;3mB\e[44mC' cap.ansi
   check "wait times out on a pattern that never shows" fails 1 'not on the screen after 1 s' u term wait t NEVER 1
   check "keys" u term keys t x
   check "the key reached the program" u term wait t '^got: x'
   check "resize to 60x20" u term resize t 60x20
   check "the program redrew at 60x20" u term wait t '^size 20 60'
+  check "the capture is the screen now, not old frames" bash -c "ux-drive term capture t narrow >/dev/null && ! grep -q 'size 24 80' narrow.txt"
   check "status of a running command" fails 1 '^running$' u term status t 0
   check "Ctrl-C" u term keys t C-c
   check "status after Ctrl-C is 130" has '^130$' u term status t 5
@@ -81,6 +83,10 @@ runCommand "ux-drive-test" { nativeBuildInputs = [ ux-drive ]; } ''
   check "start again right after stop (no server race)" \
     bash -c 'for _ in 1 2 3 4 5; do ux-drive term start r -- sleep 9 && ux-drive term stop r || exit 1; done'
   check "a command killed by a signal" bash -c 'ux-drive term start k -- sh -c "kill -TERM \$\$" && ux-drive term status k 5 | grep -qx 143; rc=$?; ux-drive term stop k; exit $rc'
+
+  check "the first line survives the exit note" bash -c 'ux-drive term start l -s 40x4 -- sh -c "echo l1; echo l2" && ux-drive term status l 5 && ux-drive term capture l l >/dev/null; rc=$?; ux-drive term stop l; [ $rc = 0 ] && grep -qx l1 l.txt'
+  check "status names a TUI that left the alternate screen on" bash -c 'ux-drive term start a -- sh -c "printf \"\\033[?1049hX\"; exit 1" && ux-drive term status a 5 >a.out; ux-drive term stop a; grep -qx 1 a.out && grep -q "alternate screen" a.out'
+  check "a restoring TUI: no alternate screen note" bash -c 'ux-drive term start b -- sh -c "printf \"\\033[?1049hX\\033[?1049l\"; exit 0" && ux-drive term status b 5 >b.out; ux-drive term stop b; [ "$(cat b.out)" = 0 ]'
 
   check "run piped" has '^status 3' u term run piped -e NO_COLOR=1 -- ./cli
   check "piped: stdout is not a tty" grep -qx pipe piped/stdout

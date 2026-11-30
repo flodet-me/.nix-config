@@ -12,15 +12,15 @@ usage: ux-drive term start NAME [-s COLSxROWS] [-e VAR=VALUE]... -- COMMAND [ARG
        ux-drive term wait NAME REGEX [SECONDS]
          until a line of the screen matches the extended REGEX (10 s); fails with the screen
        ux-drive term capture NAME FILE
-         scrollback and screen: FILE.txt plain (also printed), FILE.ansi with the colour escapes
+         the screen: FILE.txt plain (also printed), FILE.ansi with the colour escapes
        ux-drive term resize NAME COLSxROWS
        ux-drive term status NAME [SECONDS]
-         the command's exit status once it ended (waits up to 5 s; 128+N after signal N);
-         prints "running" and exits 1 while it still runs
+         the command's exit status once it ended (waits up to 5 s; 128+N after signal N), and a
+         line if it left the alternate screen on; prints "running" and exits 1 while it runs
        ux-drive term stop NAME
        ux-drive term run DIR [--tty] [-s COLSxROWS] [-e VAR=VALUE]... -- COMMAND [ARG]...
          run COMMAND to its end (60 s at most), stdin /dev/null, stdout a pipe (--tty: a
-         terminal); writes DIR/stdout, DIR/stderr (always a file), DIR/status
+         terminal, lines end in \r\n); writes DIR/stdout, DIR/stderr (always a file), DIR/status
 Kinds: term (a TUI or CLI in tmux). Linux desktop and Windows come later.
 EOF
 }
@@ -86,7 +86,12 @@ options() {
   [ $# -gt 0 ] || bad "missing -- COMMAND"
   cmd=("$@")
 }
-screen() { tm capture-pane -p -t "$session"; }
+# [-e]: the screen now; after the exit one line more: tmux's "Pane is dead" note scrolled it up
+screen() {
+  local from=0
+  [ "$(tm display-message -p -t "$session" '#{pane_dead}')" != 1 ] || from=-1
+  tm capture-pane -p "$@" -S "$from" -t "$session"
+}
 deadline() { until=$((SECONDS + $1)); }
 
 case $verb in
@@ -123,8 +128,8 @@ case $verb in
     name "${1-}"
     [ -n "${2-}" ] || bad "capture needs NAME FILE"
     need
-    tm capture-pane -p -S - -t "$session" >"$2.txt"
-    tm capture-pane -p -e -S - -t "$session" >"$2.ansi"
+    screen >"$2.txt"
+    screen -e >"$2.ansi"
     cat "$2.txt"
     ;;
   resize)
@@ -144,8 +149,9 @@ case $verb in
       fi
       sleep 0.1
     done
-    IFS=: read -r code sig < <(tm display-message -p -t "$session" '#{pane_dead_status}:#{pane_dead_signal}')
-    if [ -n "${sig-}" ]; then echo $((128 + sig)); else echo "$code"; fi
+    IFS=: read -r code sig alt < <(tm display-message -p -t "$session" '#{pane_dead_status}:#{pane_dead_signal}:#{alternate_on}')
+    if [ -n "$sig" ]; then echo $((128 + sig)); else echo "$code"; fi
+    [ "$alt" != 1 ] || echo "alternate screen still on: the terminal was not restored"
     ;;
   stop)
     name "${1-}"
