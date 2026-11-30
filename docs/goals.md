@@ -153,7 +153,7 @@ workstations' PATH), not from the project's dev shell.
 | U3   | Linux desktop driver (cage, grim, wtype, AT-SPI); VM test                          | done   | 67b0d21 |
 | U4   | `ux-reviewer` agnostic: one check list, drivers as means, project `UI:` line; docs | open   |         |
 
-## G-19 opencode with a self-hosted Qwen 3.8 (status: open)
+## G-19 opencode with a self-hosted Qwen 3.8 (status: done)
 
 Goal: "please think about a way to implement open code with Qwen 3.8 remote Modell. Make the harness and config
 good"; answers: the model runs on an own server (Qwen3.8-27B, OpenAI-compatible); opencode works "Parallel without
@@ -183,7 +183,7 @@ commands and follow-ups to a running subagent, so its factory variant keeps Clau
 | ---- | ------------------------------------------------------------------------ | ------ | ------- |
 | O1   | opencode module: package, config, permissions, rules; sandbox check; ADR | done   | 7c96e33 |
 | O2   | factory skill and agents for opencode, generated from the shared sources | done   | 28de9f9 |
-| O3   | opencode in the jail; jail VM test                                       | open   |         |
+| O3   | opencode in the jail; jail VM test                                       | done   | 28999b7 |
 
 ## G-20 Language tooling lives in the projects (status: open)
 
