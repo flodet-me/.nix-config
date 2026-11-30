@@ -48,7 +48,9 @@ let
     - Playwright MCP tools (`browser_resize`, `browser_take_screenshot`, ...) are called through the `execute` tool
       (Code Mode), by the exact path its tool catalog shows.
     - A project's `CLAUDE.md` (its rules, its `## Factory` section) applies here too: read it, opencode loads only
-      `AGENTS.md` by itself.
+      `AGENTS.md` by itself. Likewise the agents and skills in a project's `.claude` directory (an agent of the same
+      name there replaces the global one; the Skills line of `## Factory` may name a skill there) are not loaded:
+      read such a file and follow it, and give a subagent the text of its override in its prompt.
     - In `opencode run` nobody can answer a question or a permission that asks: it is rejected. Continue without it
       and report it.
   '';

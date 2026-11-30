@@ -26,7 +26,7 @@ for f in implementer reviewer ux-reviewer; do
   [ -f "$tree/agents/$f.md" ] || fail "no agent $f"
 done
 [ -f "$tree/skills/factory/SKILL.md" ] || fail "no factory skill"
-claude_only=$(grep -RnoE 'mcp__[a-z_]*|subagent_type|SendMessage|run_in_background|Agent tool' "$tree/" || true)
+claude_only=$(grep -RnoE 'mcp__[a-z_]*|subagent_type|SendMessage|run_in_background|Agent tool|\.claude/(agents|skills)|10 minutes' "$tree/agents" "$tree/skills" "$tree/AGENTS.md" || true)
 [ -z "$claude_only" ] || fail "Claude Code names in the generated files: $claude_only"
 python3 -I -c '
 import json, sys, jsonschema
@@ -151,6 +151,8 @@ run config "$XDG_CONFIG_HOME" "$(read_write)"
 reviewer='You review one change you did not write'
 implementer='You build exactly one work item'
 echo ENV-DECOY >project/.env
+# a project that signs its commits: the agent's commit must not try to
+git -C project config commit.gpgsign true
 run subagents "$work/project" "$(jq -nc --arg p "$work/project" --arg r "$reviewer" --arg i "$implementer" '[
   {name: "subagent", unless: [$r, $i], arguments: {agent: "reviewer", description: "Review", prompt: "Review it"}},
   {name: "subagent", unless: [$r, $i], arguments: {agent: "implementer", description: "Build", prompt: "Build it"}},
@@ -161,8 +163,9 @@ run subagents "$work/project" "$(jq -nc --arg p "$work/project" --arg r "$review
 [ ! -e project/reviewer-wrote.txt ] || fail "the reviewer wrote a file"
 [ -f project/implementer-wrote.txt ] || fail "the implementer did not write its file"
 # Claude Code's git identity (settings.json env), unsigned
-[ "$(git -C project log -1 --format='%an <%ae> %s' 2>&1)" = "Merge Goblin <develop@flodet.me> implementer" ] ||
-  fail "the implementer did not commit as the agent: $(git -C project log -1 --format='%an <%ae> %s' 2>&1)"
+commit=$(git -C project log -1 --format='%an <%ae>, %cn <%ce>: %s' 2>&1 || true)
+[ "$commit" = "Merge Goblin <develop@flodet.me>, Merge Goblin <develop@flodet.me>: implementer" ] ||
+  fail "the implementer did not commit as the agent, unsigned: $commit"
 # a denied action's tools are not offered at all
 tools() {
   jq -c --arg m "$1" 'select(.body.tools and ([.body.messages[] | select(.role == "system")] | tostring | contains($m))) |
@@ -176,7 +179,10 @@ tools "$implementer" | grep -q '"write"' || fail "the implementer is not offered
 grep -q 'No tool named [^ ]*write' subagents.results || fail "the reviewer's write did not fail"
 grep -q 'cannot ask the user for permission' subagents.results || fail "the reviewer's .env read was not rejected"
 ! grep -q ENV-DECOY subagents.jsonl || fail "the reviewer read .env"
-grep -q '<id>factory</id>' subagents.jsonl || fail "the factory skill is not offered to the model"
+# the reviewer's own system prompt: a child gets the skills too
+jq -e --arg r "$reviewer" 'select([.body.messages[]? | select(.role == "system")] | tostring | contains($r)) |
+  [.body.messages[] | select(.role == "system")] | tostring | contains("<id>factory</id>")' subagents.jsonl |
+  grep -q true || fail "the factory skill is not offered to the reviewer"
 
 echo "==> requests"
 jq -c '{method, path, host, model: (.body.model? // null)}' requests.jsonl

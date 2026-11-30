@@ -64,13 +64,13 @@ project file.
 Some switches only exist as environment variables; the installed `opencode`
 is a wrapper (`wrapper.nix`) that sets them:
 
-| Variable                                     | Effect                                                                                                            |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `OPENCODE_DISABLE_MODELS_FETCH=1`            | no model catalog refresh from models.opencode.ai (the catalog bundled in the binary stays)                        |
-| `OPENCODE_DISABLE_CLAUDE_CODE=1`             | no skills from `~/.claude` or a project's `.claude`                                                               |
-| `OPENCODE_DISABLE_FREE_MODELS=1`             | no hosted free models                                                                                             |
-| `OPENCODE_DISABLE_AUTOUPDATE=true`           | set by nixpkgs' own wrapper: no update check                                                                      |
-| `GIT_*` of `claude-code/settings.json` `env` | the agents' git identity, unsigned (`Merge Goblin`, `commit.gpgsign=false`): opencode commits as Claude Code does |
+| Variable                                     | Effect                                                                                                                                                                                                                              |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPENCODE_DISABLE_MODELS_FETCH=1`            | no model catalog refresh from models.opencode.ai (the catalog bundled in the binary stays)                                                                                                                                          |
+| `OPENCODE_DISABLE_CLAUDE_CODE=1`             | no skills from `~/.claude` or a project's `.claude`                                                                                                                                                                                 |
+| `OPENCODE_DISABLE_FREE_MODELS=1`             | no hosted free models                                                                                                                                                                                                               |
+| `OPENCODE_DISABLE_AUTOUPDATE=true`           | set by nixpkgs' own wrapper: no update check                                                                                                                                                                                        |
+| `GIT_*` of `claude-code/settings.json` `env` | every opencode session (TUI, `!` commands, `run`, the background service) commits as the agent, unsigned (`Merge Goblin`, `commit.gpgsign=false`), as Claude Code does; a running service takes it after `opencode service restart` |
 
 ## Agents and skills
 
@@ -140,7 +140,10 @@ How opencode 2.3 runs them (from its source, `packages/core/src/tool/plugin/`):
 What differs from Claude Code: no Codex consultation; no superpowers,
 claude-obsidian (brain queries), impeccable or `run` skill; no `isolation`
 option (the factory makes its worktrees itself anyway); asks in `opencode
-run` are rejected; one model for everything.
+run` are rejected; one model for everything; a project's `.claude` agents and
+skills (an agent override, a skill the `## Factory` Skills line names) are not
+loaded (`OPENCODE_DISABLE_CLAUDE_CODE`): the note tells the agent to read such
+a file and follow it, and to pass an override's text to the subagent.
 
 ## The server (placeholder)
 

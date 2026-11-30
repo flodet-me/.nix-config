@@ -209,7 +209,9 @@ in
 {
   home.packages = [
     (pkgs.callPackage ./wrapper.nix {
-      # commits as the agent, unsigned: Claude Code's git environment
+      # every opencode session (TUI, `!` commands, run, the background
+      # service) commits as the agent, unsigned, as Claude Code does: its git
+      # environment; a running service takes it after `opencode service restart`
       env =
         lib.filterAttrs (n: _: lib.hasPrefix "GIT_" n)
           (lib.importJSON ../claude-code/settings.json).env;
