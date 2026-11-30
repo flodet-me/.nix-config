@@ -271,7 +271,7 @@ Claude Code and Codex items wait for G-20 P3, which edits the same files.
 | X1   | Codex: rules generated from the shared facts plus terse personal rules      | open   |         |
 | W1   | Skills and agents: token use and clarity, smokes rerun; after-measurement   | open   |         |
 
-## G-22 Optional planning stage: grilling the goal (status: open)
+## G-22 Optional planning stage: grilling the goal (status: done)
 
 Goal: "Also add an optional planning stage based on the skill grill-me by mattpocock. Should be considered"
 
@@ -298,6 +298,6 @@ instead of running it always; the stage is part of the factory, not a separate w
 which edits the same factory and opencode files. "Codex gets it if it has skills": Codex has a skills directory,
 but this repo uses Codex only as a read-only reviewer (consult-codex) and deploys no Codex skills, so it gets none.
 
-| Item | What                                                                          | Status | Commit |
-| ---- | ----------------------------------------------------------------------------- | ------ | ------ |
-| R1   | `grill-me` skill and the factory's optional planning stage, in both harnesses | open   |        |
+| Item | What                                                                          | Status | Commit  |
+| ---- | ----------------------------------------------------------------------------- | ------ | ------- |
+| R1   | `grill-me` skill and the factory's optional planning stage, in both harnesses | done   | 093a688 |
