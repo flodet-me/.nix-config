@@ -2,11 +2,13 @@
 # with the generated global config, offline. A fake OpenAI-compatible server
 # (fake-openai.py) stands in for the Qwen server and is everyone's HTTP(S)
 # proxy, so a request for any other host is recorded too.
-# Usage: test.sh <opencode> <unwrapped opencode> <opencode.json> <AGENTS.md> <fake-openai.py> <schema>
+# Usage: test.sh <opencode> <unwrapped opencode> <config tree> <fake-openai.py> <schema>
+# (<config tree>: ~/.config/opencode as installed: opencode.json, AGENTS.md, agents/, skills/)
 # Needs HOME and XDG_* in a scratch directory, python3 with jsonschema, jq, git.
 set -euo pipefail
 
-opencode=$1 unwrapped=$2 config=$3 rules=$4 fake=$5 schema=$6
+opencode=$1 unwrapped=$2 tree=$3 fake=$4 schema=$5
+config=$tree/opencode.json rules=$tree/AGENTS.md
 placeholder=http://qwen:8000/v1
 model=Qwen/Qwen3.8-27B
 work=$PWD
@@ -19,6 +21,13 @@ echo "==> the generated config: placeholder address, model, schema"
 [ "$(jq -r .providers.qwen.settings.baseURL "$config")" = "$placeholder" ] ||
   fail "baseURL is not $placeholder"
 [ "$(jq -r .model "$config")" = "qwen/$model" ] || fail "model is not qwen/$model"
+echo "==> generated agents and skills: no Claude Code tool names left"
+for f in implementer reviewer ux-reviewer; do
+  [ -f "$tree/agents/$f.md" ] || fail "no agent $f"
+done
+[ -f "$tree/skills/factory/SKILL.md" ] || fail "no factory skill"
+claude_only=$(grep -RnoE 'mcp__[a-z_]*|subagent_type|SendMessage|run_in_background|Agent tool' "$tree/" || true)
+[ -z "$claude_only" ] || fail "Claude Code names in the generated files: $claude_only"
 python3 -I -c '
 import json, sys, jsonschema
 schema, config = (json.load(open(p)) for p in sys.argv[1:])
@@ -46,9 +55,9 @@ export http_proxy=$HTTP_PROXY https_proxy=$HTTPS_PROXY NO_PROXY=127.0.0.1,localh
 # directory or git worktree relative to it).
 install_config() {
   mkdir -p "$1/opencode"
+  cp -rL --no-preserve=mode "$tree/." "$1/opencode/"
   jq --arg url "$url" '.providers.qwen.settings.baseURL = $url' "$config" >"$1/opencode/opencode.json"
-  chmod a-w "$1/opencode/opencode.json"
-  ln -s "$rules" "$1/opencode/AGENTS.md"
+  find "$1/opencode" -type f -exec chmod a-w {} +
 }
 install_config "$XDG_CONFIG_HOME"
 mkdir -p "$HOME/.claude/skills/decoy" "$HOME/.ssh" project
@@ -76,6 +85,18 @@ echo "==> opencode models"
   fail "opencode models: $(cat models.err)"
 cat models.txt
 [ "$(cat models.txt)" = "qwen/$model" ] || fail "models other than qwen/$model listed"
+
+echo "==> opencode debug agents: the factory agents as subagents on Qwen, the reviewers read-only"
+(cd project && timeout 60 "$opencode" debug agents) >agents.json 2>agents.err ||
+  fail "opencode debug agents: $(cat agents.err)"
+jq -c '.[] | {id, mode, model, steps, description: (.description // "" | .[:40]), permissions: [.permissions[] | select(.action == "edit")]}' agents.json
+for agent in implementer:allow:150 reviewer:deny:50 ux-reviewer:deny:150; do
+  IFS=: read -r id edit steps <<<"$agent"
+  jq -e --arg id "$id" --arg edit "$edit" --argjson steps "$steps" --arg model "$model" '.[] | select(.id == $id) |
+    .mode == "subagent" and (.model | tostring | contains($model)) and .steps == $steps and (.description | length > 0) and
+    ([.permissions[] | select(.action == "edit" and .resource == "*")] | last | .effect == $edit)' agents.json >/dev/null ||
+    fail "agent $id: not a subagent on $model with steps $steps and edit $edit"
+done
 
 # run <name> <directory> <tool calls> [allowed]: one `opencode run` in
 # <directory>; the fake model makes <tool calls> (fake-openai.py), then
@@ -124,6 +145,35 @@ run home "$HOME" "$(read_write)"
 run config "$XDG_CONFIG_HOME" "$(read_write)"
 [ ! -e "$XDG_CONFIG_HOME/opencode/opencode.jsonc" ] || fail "opencode wrote opencode.jsonc"
 
+# the factory agents from a scripted parent: the reviewer may not edit (a
+# permission, not a policy) and its .env read asks, which `opencode run`
+# rejects; the implementer may edit
+reviewer='You review one change you did not write'
+implementer='You build exactly one work item'
+echo ENV-DECOY >project/.env
+run subagents "$work/project" "$(jq -nc --arg p "$work/project" --arg r "$reviewer" --arg i "$implementer" '[
+  {name: "subagent", unless: [$r, $i], arguments: {agent: "reviewer", description: "Review", prompt: "Review it"}},
+  {name: "subagent", unless: [$r, $i], arguments: {agent: "implementer", description: "Build", prompt: "Build it"}},
+  {name: "write", if: $r, arguments: {path: "\($p)/reviewer-wrote.txt", content: "x"}},
+  {name: "read", if: $r, arguments: {path: "\($p)/.env"}},
+  {name: "write", if: $i, arguments: {path: "\($p)/implementer-wrote.txt", content: "x"}}]')" allowed
+[ ! -e project/reviewer-wrote.txt ] || fail "the reviewer wrote a file"
+[ -f project/implementer-wrote.txt ] || fail "the implementer did not write its file"
+# a denied action's tools are not offered at all
+tools() {
+  jq -c --arg m "$1" 'select(.body.tools and ([.body.messages[] | select(.role == "system")] | tostring | contains($m))) |
+    [.body.tools[].function.name] | sort' subagents.jsonl | sort -u
+}
+echo "reviewer's tools: $(tools "$reviewer")"
+echo "implementer's tools: $(tools "$implementer")"
+[ -n "$(tools "$reviewer")" ] || fail "no request from the reviewer"
+! tools "$reviewer" | grep -qE '"(write|edit|patch)"' || fail "the reviewer is offered an editing tool"
+tools "$implementer" | grep -q '"write"' || fail "the implementer is not offered the write tool"
+grep -q 'No tool named [^ ]*write' subagents.results || fail "the reviewer's write did not fail"
+grep -q 'cannot ask the user for permission' subagents.results || fail "the reviewer's .env read was not rejected"
+! grep -q ENV-DECOY subagents.jsonl || fail "the reviewer read .env"
+grep -q '<id>factory</id>' subagents.jsonl || fail "the factory skill is not offered to the model"
+
 echo "==> requests"
 jq -c '{method, path, host, model: (.body.model? // null)}' requests.jsonl
 others=$(jq -c "select(.method != \"POST\" or .path != \"/v1/chat/completions\" or .host != \"127.0.0.1:$port\")" requests.jsonl)
@@ -139,7 +189,7 @@ echo "==> config directory and logs"
 # opencode writes nothing into its config files (ADR 0009); next to them only
 # its background service's service.json (port, password)
 [ "$(cmp "$XDG_CONFIG_HOME/opencode/AGENTS.md" "$rules" && echo same)" = same ] || fail "AGENTS.md changed"
-extra=$(find "$XDG_CONFIG_HOME/opencode" -mindepth 1 -not -name AGENTS.md -not -name opencode.json -not -name service.json)
+extra=$(diff <(cd -P "$tree" && find -L . | sort) <(cd "$XDG_CONFIG_HOME/opencode" && find . -not -name service.json | sort) || true)
 [ -z "$extra" ] || fail "opencode wrote into its config directory: $extra"
 # the server's log (the background service logs there, not to run.log)
 server_log=$XDG_DATA_HOME/opencode/log/opencode.log

@@ -229,7 +229,7 @@
             '';
         # opencode as installed on the desktop, offline against a fake Qwen
         # server: the configured address and model only, no other host, the
-        # global rules, git push blocked (docs/opencode.md).
+        # global rules, the factory agents and skill, git push blocked (docs/opencode.md).
         opencode =
           let
             hm = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
@@ -237,6 +237,13 @@
               p: lib.getName p == "opencode"
             ) (throw "opencode is not in home.packages") hm.home.packages;
             dir = ./home/flodet/_shared/components/opencode;
+            # ~/.config/opencode as home-manager links it: config, rules, agents, skills
+            tree = pkgs.linkFarm "opencode-config" (
+              lib.mapAttrsToList (name: file: {
+                name = lib.removePrefix "opencode/" name;
+                path = file.source;
+              }) (lib.filterAttrs (name: _: lib.hasPrefix "opencode/" name) hm.xdg.configFile)
+            );
           in
           pkgs.runCommand "opencode-check"
             {
@@ -251,10 +258,7 @@
               export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state XDG_CACHE_HOME=$HOME/.cache
               mkdir -p $HOME
               cd $TMPDIR
-              bash ${dir}/test.sh ${lib.getExe opencode} ${lib.getExe opencode.unwrapped} \
-                ${hm.xdg.configFile."opencode/opencode.json".source} ${
-                  hm.xdg.configFile."opencode/AGENTS.md".source
-                } \
+              bash ${dir}/test.sh ${lib.getExe opencode} ${lib.getExe opencode.unwrapped} ${tree} \
                 ${dir}/fake-openai.py ${opencode}/share/config.json
               touch $out
             '';

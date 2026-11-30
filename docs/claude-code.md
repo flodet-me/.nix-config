@@ -262,7 +262,9 @@ not in `~/Projects` yet (see [Language servers](#language-servers-rust-analyzer-
 merges verified code into the local `main` (never pushes). Files:
 `components/claude-code/skills/factory/SKILL.md` (the orchestrator) and
 `agents/implementer.md`, `agents/reviewer.md`, `agents/ux-reviewer.md`, linked into `~/.claude/` by
-home-manager; the ownership rules are in `personal.md` ("Deciding").
+home-manager; the ownership rules are in `personal.md` ("Deciding"). opencode's
+factory skill, agents and rules are generated from these same files
+([opencode.md](opencode.md#agents-and-skills)): edit them here, never a copy.
 
 - Per project it keeps a `## Factory` section in `CLAUDE.md` (a fast Check
   per item, the full Gate, goals file, decisions reserved for a human,
