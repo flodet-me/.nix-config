@@ -13,7 +13,8 @@ Use it before every report, and before you say that anything works, passes or is
 6. A claim you cannot check here (no server, no hardware, a permission was rejected): write `not checked: <why>`.
 7. Never write "should work", "probably" or "looks fine". Write what you ran and what it printed.
 
-Add these lines to the report your instructions ask for:
+Put this evidence inside the report format your instructions give, in its place there. A line your instructions
+put last (`verdict: ...`) stays last.
 
 ```
 Check: <command> -> exit <code>

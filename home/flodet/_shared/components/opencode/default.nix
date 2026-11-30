@@ -18,11 +18,11 @@ let
   # Assumed, not sourced: the context the server will run (its vLLM
   # `--max-model-len` must be at least this). 262144 is only the model's
   # maximum in an unverified vLLM recipe; a 27B model on one GPU serves less.
-  # opencode compacts at context - max(15%, 16000) tokens; a reply is at most
-  # `output`. checks.opencode keeps the generated rules, largest agent and
+  # opencode 2.3 compacts at context - max(15%, 16000) tokens (read from its
+  # bundled code, not tried); a reply is at most `output`, so the two fit. checks.opencode keeps the generated rules, largest agent and
   # factory skill within a fifth of it (docs/opencode.md, "The server").
   context = 65536;
-  output = 16384;
+  output = 16000;
 
   home = config.home.homeDirectory;
   # agents, factory skill and rules from Claude Code's files

@@ -297,8 +297,9 @@ let
       src = split file;
       header = lib.head (lib.splitString "\n---\n" (builtins.readFile file));
       body = render src.body;
-      # the factory checklist quotes the skill: each `...` it holds must still
-      # be in the skill's text, unless it is opencode's own
+      # the factory checklist quotes the skill: each `...` it holds (a
+      # command, a heading) must still be in the skill's text, unless it is
+      # opencode's own
       own = [
         "AGENTS.md"
         "subagent"
@@ -308,8 +309,19 @@ let
         "blocking" # the reviewers' mark
         "blocked" # an item's status
       ];
-      quoted = lib.filter lib.isList (builtins.split "`([^`]+)`" (builtins.readFile ./qwen/factory.md));
-      stale = lib.filter (q: !lib.hasInfix "`${q}`" body && !lib.elem q own) (map lib.head quoted);
+      # and the limits it restates, as the skill words them
+      restated = [
+        "last 30 lines"
+        "Two failed rounds, or six Check runs"
+        "two items in a row end blocked"
+        "the same Gate failure returns after a fix"
+      ];
+      checklist = builtins.readFile ./qwen/factory.md;
+      quoted = map lib.head (lib.filter lib.isList (builtins.split "`([^`]+)`" checklist));
+      headings = lib.filter (lib.hasPrefix "## ") (lib.splitString "\n" body);
+      stale =
+        lib.filter (q: !lib.hasInfix "`${q}`" body && !lib.elem q headings && !lib.elem q own) quoted
+        ++ lib.filter (r: !lib.hasInfix r body || !lib.hasInfix r checklist) restated;
     in
     assert lib.assertMsg (
       name != "factory" || stale == [ ]

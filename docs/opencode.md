@@ -186,18 +186,20 @@ key from that variable).
 
 The model is `Qwen/Qwen3.8-27B`; session titles use the same model
 (`agents.title`). Its context in the config, `context` in `default.nix`, is
-an assumption: 65536 tokens, with replies of up to 16384 (`output`). The
+an assumption: 65536 tokens, with replies of up to 16000 (`output`). The
 model's real serving context is not sourced (262144 is the maximum in the
-recipe below, which is unverified, and a 27B model on one GPU is usually
+published recipe, which is unverified, and a 27B model on one GPU is usually
 served with less), so the server's `--max-model-len` must be at least
 `context`; set `context` to the server's value once it exists. opencode
 (2.3, read from its bundled code, not tried) compacts a session at
-`context` minus the larger of 15% and 16000 tokens. `checks.opencode`
+`context` minus the larger of 15% and 16000 tokens, so a prompt at that
+size plus a full reply fits. `checks.opencode`
 keeps `AGENTS.md`, the largest agent and the factory skill together, at
 bytes / 4 as tokens, within a fifth of `context`, which leaves the rest for
 opencode's own prompt and tools and the work.
 
-Server recipe (from recipes.vllm.ai, **unverified**: not run here):
+Server recipe (from recipes.vllm.ai, **unverified**: not run here; its
+`--max-model-len 262144` lowered to `context`):
 
 ```sh
 vllm serve Qwen/Qwen3.8-27B --max-model-len 65536 \

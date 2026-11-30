@@ -63,7 +63,8 @@ logic, and each command it quotes in backticks must occur in the rendered
 skill (or in a short list of opencode's own names), or the evaluation fails.
 
 Context: the provider model's `limit.context` is one binding, `context` in
-`opencode/default.nix`, set to 65536 tokens with `output` 16384. The model's
+`opencode/default.nix`, set to 65536 tokens with `output` 16000 (opencode compacts at 65536 - 16000, so a
+full reply still fits). The model's
 real serving context is not sourced (262144 is only the maximum in an
 unverified vLLM recipe, and the server does not exist yet); 65536 is a
 conservative assumption, and the server's `--max-model-len` must be at least

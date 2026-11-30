@@ -27,3 +27,14 @@ tried: 1. <hypothesis> -> <change> -> <result>
 ruled out: <the hypotheses your experiments disproved>
 next: <what you would try next, or what a person must decide>
 ```
+
+Example:
+
+```
+blocked: the Check fails in tests/parse_test
+error: "expected 3 items, got 2" at tests/parse_test line 41
+tried: 1. the last item is dropped by the loop bound -> loop to the end -> same error
+       2. the fixture has 2 items -> fixture with 3 items -> same error
+ruled out: the parser itself (a direct call returns 3 items)
+next: check how the test runner loads the fixture file
+```
