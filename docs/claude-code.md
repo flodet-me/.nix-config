@@ -258,7 +258,7 @@ not in `~/Projects` yet (see [Language servers](#language-servers-rust-analyzer-
 `/factory <goal>` in a project: you state the goal, Claude owns the rest and
 merges verified code into the local `main` (never pushes). Files:
 `components/claude-code/skills/factory/SKILL.md` (the orchestrator) and
-`agents/implementer.md`, `agents/reviewer.md`, linked into `~/.claude/` by
+`agents/implementer.md`, `agents/reviewer.md`, `agents/ux-reviewer.md`, linked into `~/.claude/` by
 home-manager; the ownership rules are in `personal.md` ("Deciding").
 
 - Per project it keeps a `## Factory` section in `CLAUDE.md` (a fast Check
@@ -278,12 +278,26 @@ home-manager; the ownership rules are in `personal.md` ("Deciding").
   re-merge drop the item). Checks and Gates run in the
   background with logs under `<git dir>/factory/logs/` (a foreground call dies
   at 10 minutes). It stops when `main`'s checkout is dirty.
+- UI items: their Accept lines name each screen, its states (empty, loading,
+  error) and the widths (375 and 1280 px). The implementer builds the states,
+  checks them and leaves screenshots in `<git dir>/factory/logs/<item>-ux/`; next
+  to `reviewer` (which reads the UI code like any other) a read-only
+  `ux-reviewer` starts the app and checks each changed screen and state through
+  Playwright MCP: both widths, light and dark where the app has both, keyboard
+  only (reach, order, visible focus), the accessibility tree, text contrast
+  (WCAG 2.2 AA, computed in the page with `browser_evaluate`, which the
+  permission prompt or auto mode classifier decides on), overflow at 375 px, and
+  impeccable's audit where a project enables it. One `ux-reviewer` at a time (one
+  browser per session); its blocking findings go back like `reviewer`'s, and the
+  final report lists the screenshots. Playwright writes only inside the
+  session's project directory (screenshots there; its own snapshots and logs in
+  `.playwright-mcp/`, ignored in every repository by the global git ignore).
 - It replaces superpowers' `brainstorming`, `writing-plans`,
   `using-git-worktrees`, `subagent-driven-development` and
   `finishing-a-development-branch` (they ask the user, offer PRs, or merge at
   the end by menu); the agents use its TDD, debugging and verification skills.
-- A project's `.claude/agents/implementer.md` or `reviewer.md` replaces the
-  global one (project agents beat user agents by name). Project skills can't
+- A project's `.claude/agents/implementer.md`, `reviewer.md` or `ux-reviewer.md`
+  replaces the global one (project agents beat user agents by name). Project skills can't
   replace `factory` (personal skills win), so the `Skills:` line says which
   project skills run on which items.
 - Lessons go as drafts to `~/brain/inbox/`; you ingest them (see

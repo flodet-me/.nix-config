@@ -43,8 +43,8 @@ The project's `CLAUDE.md` needs a `## Factory` section; if it is missing, write 
 - **Shell variables** (`$main`, `$wt`, `$logs`) don't survive a Bash call: set them again in each call, or write
   the paths out.
 - **Project knowledge and agents**: the project's CLAUDE.md, docs and skills are the source for every brief; name
-  the files that matter. Spawn `implementer` and `reviewer` by name: a project's own `.claude/agents/` version
-  replaces the global one. Other project agents are used where the Skills line or their description fits.
+  the files that matter. Spawn `implementer`, `reviewer` and `ux-reviewer` by name: a project's own `.claude/agents/`
+  version replaces the global one. Other project agents are used where the Skills line or their description fits.
 - **Reserved for a human**: copy every rule that requires a person ("ask the product owner", "needs human review").
   Such an item is built to ready-to-merge, then waits for the user.
 
@@ -58,7 +58,7 @@ main at once, so item worktrees branch from them:
 ## G-<n> <short title>  (status: open | done | blocked)
 
 Goal: <the user's words, verbatim>
-Accept: <observable criteria, each checkable by a command, test or screenshot>
+Accept: <observable criteria, each checkable by a command, test or screenshot; UI: each screen, its states (empty, loading, error), 375 and 1280 px>
 Not in scope: <what the smallest version leaves out>
 Assumptions: <readings you chose where the goal was open>
 
@@ -90,16 +90,20 @@ git worktree list --porcelain | grep -qxF "worktree $wt" \
 
 (Not the subagent `isolation` option: the factory needs its own branch name and path to resume.) Spawn `implementer`
 with: worktree path, goal id, item, acceptance criteria, the files and docs that matter, the Check command, the
-reserved rules, relevant brain lessons. For a resumed branch add `git -C "$wt" log --oneline main..HEAD`.
+reserved rules, relevant brain lessons; for an item that changes UI, how to start the app (the project's `run` skill or
+command) and the screenshots directory `$logs/<item>-ux/`. For a resumed branch add
+`git -C "$wt" log --oneline main..HEAD`.
 
 ## 5. Verify (never trust a report)
 
 1. `git -C "$wt" log main..HEAD` has commits, `git -C "$wt" status --porcelain` is empty, the Check passes (yours).
 2. Spawn `reviewer` with: worktree path, range `main..factory/<item>`, acceptance criteria, the project's rules and
    the project skills the Skills line names for this item (run scoped, inside the review, never a full run). Not the
-   implementer's report.
-3. Blocking findings go back to the same implementer (SendMessage). Two failed rounds, or six Check runs for one
-   item: mark it blocked with the reason and move on.
+   implementer's report. An item that changes UI: spawn `ux-reviewer` at the same time with the same, plus how to
+   start the app and its URL, the screens and how to reach each state, and `$logs/<item>-ux/` (absolute). One
+   `ux-reviewer` at a time: the session has one Playwright browser.
+3. Blocking findings (either reviewer) go back to the same implementer (SendMessage). Two failed rounds, or six Check
+   runs for one item: mark it blocked with the reason and move on.
 
 ## 6. Merge
 
@@ -141,6 +145,7 @@ Final message, nothing else:
 
 - Goal: done / blocked, each Accept line with its evidence (command and result).
 - Merged: commits, one line each.
+- Screenshots: `$logs/<item>-ux/` of each UI item.
 - Decided by you: assumptions and ADRs, linked.
 - For the user: questions, items waiting for a human, ready-to-merge items, brain drafts to ingest.
 - Risks and what was not checked.
