@@ -58,7 +58,7 @@ main at once, so item worktrees branch from them:
 ## G-<n> <short title>  (status: open | done | blocked)
 
 Goal: <the user's words, verbatim>
-Accept: <observable criteria, each checkable by a command, test or screenshot; UI: each screen, its states (empty, loading, error), 375 and 1280 px>
+Accept: <observable criteria, each checkable by a command, test or screenshot; UI: each screen, its states (empty, loading, error), 375 and 1280 px; a TUI or CLI: 80x24 and 60x20, NO_COLOR and piped output>
 Not in scope: <what the smallest version leaves out>
 Assumptions: <readings you chose where the goal was open>
 
@@ -101,7 +101,7 @@ command) and the screenshots directory `$logs/<item>-ux/`. For a resumed branch 
 2. Spawn `reviewer` with: worktree path, range `main..factory/<item>`, acceptance criteria, the project's rules and
    the project skills the Skills line names for this item (run scoped, inside the review, never a full run). Not the
    implementer's report. An item that changes UI: spawn `ux-reviewer` at the same time with the same, plus how to
-   start the app and its URL, the screens and how to reach each state, and `$logs/<item>-ux/` (absolute). Its
+   start the app and its URL (a TUI or CLI: its command), the screens and how to reach each state, and `$logs/<item>-ux/` (absolute). Its
    `not checked:` list goes into the final report.
 3. Blocking findings (either reviewer) go back to the same implementer (SendMessage). Two failed rounds, or six Check
    runs for one item: mark it blocked with the reason and move on.

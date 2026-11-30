@@ -25,7 +25,8 @@ criteria, the Check command, the project's reserved rules and relevant lessons.
 - UI items: build the empty, loading and error states, check each changed screen at 375 and 1280 px (light and dark
   where the app has both) and by keyboard alone, then save screenshots of every screen and state into the
   screenshots directory of the brief (`$logs/<item>-ux/`) with the `run` skill or Playwright MCP
-  (`browser_take_screenshot`, absolute filename) before reporting; list them in the report.
+  (`browser_take_screenshot`, absolute filename) before reporting; list them in the report. A TUI or CLI: at 80x24 and
+  60x20, with `NO_COLOR=1` and piped, through `ux-drive term` (`capture` writes the screen as `.txt` and `.ansi`).
 - Commit in small steps with clear messages, plain `git commit` (the environment sets an unsigned agent
   identity; never pass `-S` or change it). Leave no untracked files behind.
 - Run the Check with `run_in_background`, output to a log, read its tail. Red: find the cause with
