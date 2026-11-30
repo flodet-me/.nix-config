@@ -194,7 +194,9 @@ Accept:
 
 - nix-config holds no language-specific tooling: no Rust, C#/.NET or TypeScript plugins, packages, settings, keys or
   tests in the Neovim, Claude Code and opencode components (`git grep` for the languages' names in `home/` finds only
-  docs that point to the projects); `pkgs/easydotnet` is gone.
+  docs that point to the projects); `pkgs/easydotnet` is gone. One named exception: the three language-server
+  plugins stay installed but off (`optInPlugins`), because Claude Code loads a project-enabled plugin only when it is
+  installed (docs/claude-code.md); their servers leave nix-config.
 - Extension points, language-neutral and documented (ADR): a project's dev shell can bring Neovim plugins (a pack
   directory on an environment variable, added to `packpath` when direnv loads) and its trusted `.nvim.lua` sets them
   up; it lists its language servers, build command and markers, debug configurations and test adapters itself;
@@ -212,13 +214,16 @@ Not in scope: changing existing project repos other than through their own goals
 asks); new languages.
 
 Assumptions: packs are vendored into each project by its template (a project owns its copy and works in a jail
-without other repos), not a shared flake input.
+without other repos), not a shared flake input. The Neovim hooks that stay (dap, neotest `setup_project`, build
+command, formatter) are tested with language-free fakes. `pkgs/winvm` (a Windows VM tool) and cache locations in
+`desktop.nix` are machine facts, not language tooling.
 
-| Item | What                                                                                  | Status | Commit            |
-| ---- | ------------------------------------------------------------------------------------- | ------ | ----------------- |
-| P1   | Extension points in Neovim, Claude Code, opencode; check with a dummy pack; ADR       | done   | 1414dce           |
-| P2   | Language packs in the templates repo (rust, dotnet, web), with their tests            | done   | templates 1a57b8b |
-| P3   | Remove the language tooling from nix-config (plugins, EasyDotnet, LSP plugins, tests) | open   |                   |
+| Item | What                                                                                         | Status | Commit            |
+| ---- | -------------------------------------------------------------------------------------------- | ------ | ----------------- |
+| P1   | Extension points in Neovim, Claude Code, opencode; check with a dummy pack; ADR              | done   | 1414dce           |
+| P2   | Language packs in the templates repo (rust, dotnet, web), with their tests                   | done   | templates 1a57b8b |
+| P3a  | Remove the language tooling from Neovim (plugins, EasyDotnet, init.lua, tests, check inputs) | open   |                   |
+| P3b  | Claude Code LSP plugins opt-in, servers out; language lines out of the shared rules          | open   |                   |
 
 ## G-21 Tune the three coding agents: Claude Code, Codex, opencode with Qwen (status: open)
 
