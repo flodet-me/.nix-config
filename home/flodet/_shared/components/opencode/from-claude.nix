@@ -54,7 +54,7 @@ let
     "the Check command, the project's reserved rules and relevant lessons" =
       "the Check command and the project's reserved rules"; # brain lessons
     "5. Stop everything you started" = "4. Stop everything you started"; # step 4 was impeccable's
-    "with `superpowers:systematic-debugging`" = "with the debugging procedure below";
+    "with the `debugging` skill" = "with the debugging procedure below";
     # the factory one item and one subagent at a time (ADR 0011)
     " Two may be built in parallel only when they touch disjoint directories; merges and Gates still run one at a time." =
       "";
@@ -125,7 +125,7 @@ let
     "ux-reviewer"
   ];
 
-  # Step-by-step procedures in place of the superpowers skills Claude Code's
+  # Step-by-step procedures in place of the test-first, debugging and verify skills Claude Code's
   # agents preload, and the factory's linear checklist (ADR 0011).
   procedures = {
     implementer = [
@@ -235,7 +235,7 @@ let
         "model"
         "maxTurns"
         "disallowedTools"
-        "skills" # superpowers' skills: ./qwen procedures instead (`procedures`)
+        "skills" # test-first, verify: ./qwen procedures instead (`procedures`)
       ] (lib.attrNames f);
       denied = lib.unique (
         map (t: actions.${t} or (throw "opencode: agent ${name}: no opencode action for Claude tool ${t}"))
