@@ -59,17 +59,25 @@ Factory option 2: the parallel-items sentence is removed and ux-reviewer runs
 after the reviewer; `qwen/factory.md` adds a numbered checklist that walks
 sections 1 to 7 and names when to stop and report. It points at the skill's
 own sections and commands rather than restating section 6's merge and undo
-logic, and each command it quotes in backticks must occur in the rendered
-skill (or in a short list of opencode's own names), or the evaluation fails.
+logic, and each heading or command it quotes in backticks, and each limit it
+restates, must occur in the rendered skill (or in a short list of opencode's
+own names), or the evaluation fails.
+
+Generic: the texts name no programming language or language tool; a project
+names its own. Two things in ux-reviewer are driver facts, not a project's
+language, and stay: its `js` snippets, which run in the browser through
+Playwright's `browser_evaluate` (the language check skips exactly those
+fenced blocks), and the UI toolkits its Drivers name (GTK, Qt, Electron,
+...), which describe what `ux-drive` supports.
 
 Context: the provider model's `limit.context` is one binding, `context` in
-`opencode/default.nix`, set to 65536 tokens with `output` 16000 (opencode compacts at 65536 - 16000, so a
-full reply still fits). The model's
-real serving context is not sourced (262144 is only the maximum in an
+`opencode/default.nix`, set to 65536 tokens with `output` 16000 (opencode
+compacts at 65536 - 16000, so a full reply still fits). The model's real
+serving context is not sourced (262144 is only the maximum in an
 unverified vLLM recipe, and the server does not exist yet); 65536 is a
 conservative assumption, and the server's `--max-model-len` must be at least
 that. `checks.opencode` keeps the rules plus the largest agent plus the
-factory skill (bytes / 4 as tokens) within a fifth of it.
+factory skill (bytes / 3 as tokens, conservative) within a fifth of it.
 
 ## Consequences
 

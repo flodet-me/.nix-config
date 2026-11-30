@@ -1,12 +1,15 @@
 # opencode's agents, factory skill and global rules, generated from Claude
 # Code's files (../claude-code): one set of facts, rendered for a 27B model
-# (docs/opencode.md, "Agents and skills"; ADR 0011). The frontmatter is
-# rebuilt in opencode's V2 format; the body is read as Markdown blocks (a
-# bullet, numbered item or paragraph with its wrapped lines joined), blocks
-# that exist only for Claude Code are dropped or rewritten (`blocks`),
-# Claude Code's names and phrases replaced (`mapping`), and step-by-step
-# procedures (./qwen) appended. Every key must match its source, or the
-# evaluation fails: a changed source is noticed, never silently passed.
+# (docs/opencode.md, "Agents and skills"; ADR 0011).
+# Inputs: `lib`; `model`, the opencode model id the agents run on.
+# Output: { agents.<name> = text; skills.factory = text; rules = text; }, the
+# Markdown files for ~/.config/opencode (agents/, skills/, AGENTS.md).
+# The frontmatter is rebuilt in opencode's V2 format; the body is read as
+# Markdown blocks (a bullet, numbered item or paragraph with its wrapped lines
+# joined), blocks that exist only for Claude Code are dropped or rewritten
+# (`blocks`), Claude Code's names and phrases replaced (`mapping`), and
+# step-by-step procedures (./qwen) appended. Every key must match its source,
+# or the evaluation fails: a changed source is noticed, never silently passed.
 { lib, model }:
 let
   claude = ../claude-code;
@@ -18,8 +21,9 @@ let
     "`run_in_background`" = "`background: true` (shell tool)";
     "SendMessage" = "the `subagent` tool with its `sessionID`";
     "die at 10 minutes" = "die at their timeout (2 minutes)";
-    ".claude/agents/" = ".opencode/agents/";
-    ".claude/skills/" = ".opencode/skills/";
+    # a project's .claude files are read by hand (`note`), .opencode's load
+    ".claude/agents/`" = ".claude/agents/` or `.opencode/agents/`";
+    ".claude/skills/`" = ".claude/skills/` or `.opencode/skills/`";
     # Codex, the brain (claude-obsidian), superpowers, impeccable and the
     # `run` skill exist only in Claude Code: their phrases go
     " The user has authorized Claude to consult Codex using the user's OpenAI subscription; this does not require another confirmation." =
@@ -42,6 +46,8 @@ let
     "; in a project that enables impeccable, UI work goes through `/impeccable:impeccable` (keep `\"telemetry\": false` in its `.impeccable/config.json`)" =
       "";
     " and runs impeccable's audit" = "";
+    "the Check command, the project's reserved rules and relevant lessons" =
+      "the Check command and the project's reserved rules"; # brain lessons
     "5. Stop everything you started" = "4. Stop everything you started"; # step 4 was impeccable's
     "with `superpowers:systematic-debugging`" = "with the debugging procedure below";
     # the factory one item and one subagent at a time (ADR 0011)
@@ -70,7 +76,8 @@ let
 
   # Markdown -> lines: a bullet, numbered item or paragraph becomes one line
   # (its wrapped lines joined), so a key matches however the source wraps;
-  # blank lines, headings, table rows and fenced code stay as they are.
+  # blank lines, headings, table rows, quotes, fenced or indented code stay
+  # as they are; HTML comments (notes for maintainers) are dropped.
   joined =
     text:
     (lib.foldl'
@@ -78,27 +85,43 @@ let
         acc: line:
         let
           fence = builtins.match " *```.*" line != null;
-          verbatim = acc.fenced || fence || line == "" || builtins.match "(#|\\||<!--).*" line != null;
           start = builtins.match " *([-*]|[0-9]+\\.) .*" line != null;
+          comment = acc.comment || (!acc.fenced && lib.hasPrefix "<!--" (lib.trim line));
+          verbatim =
+            acc.fenced
+            || fence
+            || line == ""
+            || builtins.match " *(#|\\||>).*" line != null
+            || (!acc.open && !start && lib.hasPrefix "    " line);
         in
-        {
-          fenced = if fence then !acc.fenced else acc.fenced;
-          open = !verbatim;
-          lines =
-            if acc.open && !verbatim && !start then
-              lib.init acc.lines ++ [ "${lib.last acc.lines} ${lib.trim line}" ]
-            else
-              acc.lines ++ [ line ];
-        }
+        if comment then
+          acc
+          // {
+            comment = !lib.hasInfix "-->" line;
+            open = false;
+          }
+        else
+          {
+            comment = false;
+            fenced = if fence then !acc.fenced else acc.fenced;
+            open = !verbatim;
+            lines =
+              if acc.open && !verbatim && !start then
+                lib.init acc.lines ++ [ "${lib.last acc.lines} ${lib.trim line}" ]
+              else
+                acc.lines ++ [ line ];
+          }
       )
       {
+        comment = false;
         fenced = false;
         open = false;
         lines = [ ];
       }
       (lib.splitString "\n" text)
     ).lines;
-  # `blocks` applied, no two blank lines in a row
+  # `blocks` applied (a line that two keys hit is an error), no two blank
+  # lines in a row
   kept =
     text:
     lib.foldl'
@@ -112,13 +135,21 @@ let
           in
           if hit == [ ] then
             [ line ]
+          else if lib.length hit > 1 then
+            throw "opencode: blocks keys ${toString hit} all hit one block: ${line}"
           else if blocks.${lib.head hit} == null then
             [ ]
           else
             [ blocks.${lib.head hit} ]
         ) (joined text)
       );
-  render = text: replace (lib.concatStringsSep "\n" (kept text));
+  # no trailing spaces (a phrase that `mapping` removes can leave one)
+  rstrip = line: lib.head (builtins.match "(.*[^ ]|) *" line);
+  render =
+    text:
+    lib.concatMapStringsSep "\n" rstrip (
+      lib.splitString "\n" (replace (lib.concatStringsSep "\n" (kept text)))
+    );
 
   files = [
     (claude + "/personal.md")
@@ -219,10 +250,7 @@ let
             key = null;
             fields = { };
           } (lib.sublist 0 end (lib.tail lines))).fields;
-        # a maintainer's one-line HTML comment is not for the model
-        body = lib.concatStringsSep "\n" (
-          lib.filter (l: !(lib.hasPrefix "<!--" l && lib.hasSuffix "-->" l)) (lib.drop (end + 2) lines)
-        );
+        body = lib.concatStringsSep "\n" (lib.drop (end + 2) lines);
       };
 
   # Claude Code's tool names -> opencode's permission actions
@@ -306,6 +334,7 @@ let
         "sessionID"
         "$logs/gate-main.log"
         "$logs/<item>-check.log"
+        "git -C \"$wt\" merge-base --is-ancestor main HEAD"
         "blocking" # the reviewers' mark
         "blocked" # an item's status
       ];
@@ -317,11 +346,18 @@ let
         "the same Gate failure returns after a fix"
       ];
       checklist = builtins.readFile ./qwen/factory.md;
-      quoted = map lib.head (lib.filter lib.isList (builtins.split "`([^`]+)`" checklist));
-      headings = lib.filter (lib.hasPrefix "## ") (lib.splitString "\n" body);
+      # a span wrapped over two lines is one span
+      oneLine =
+        q:
+        lib.concatStringsSep " " (
+          lib.filter (w: lib.isString w && w != "") (builtins.split "[[:space:]]+" q)
+        );
+      quoted = map (m: oneLine (lib.head m)) (
+        lib.filter lib.isList (builtins.split "`([^`]+)`" checklist)
+      );
       stale =
-        lib.filter (q: !lib.hasInfix "`${q}`" body && !lib.elem q headings && !lib.elem q own) quoted
-        ++ lib.filter (r: !lib.hasInfix r body || !lib.hasInfix r checklist) restated;
+        lib.filter (q: !lib.hasInfix q body && !lib.elem q own) quoted
+        ++ lib.filter (r: !lib.hasInfix r body || !lib.hasInfix r (oneLine checklist)) restated;
     in
     assert lib.assertMsg (
       name != "factory" || stale == [ ]

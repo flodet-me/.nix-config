@@ -108,20 +108,25 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
   note is only here: every session and subagent gets `AGENTS.md`.
 - **Rendering** (every generated text): the body is read as Markdown blocks,
   each bullet, numbered item or paragraph with its wrapped lines joined into
-  one line (blank lines, headings, table rows and fenced code stay as they
-  are), so a key does not depend on how the source wraps. Then:
+  one line (blank lines, headings, table rows, quotes, fenced and indented
+  code stay as they are), so a key does not depend on how the source wraps.
+  Then:
   - `blocks` drops a block that contains a key (Codex consultation, the
     brain and its drafts, the superpowers paragraph of the factory,
-    impeccable's audit step) or replaces it (the two bullets of
+    impeccable's audit step) or replaces it; a block that two keys hit
+    fails the evaluation (the two bullets of
     `personal.md` that named languages and their tools become the project's
     own dev shell, toolchain and commands);
   - `mapping` rewrites names and phrases: `run_in_background` → the shell
     tool's `background: true`; `SendMessage` → the `subagent` tool with the
     agent's `sessionID`; "die at 10 minutes" → their timeout (2 minutes);
-    `.claude/agents/`, `.claude/skills/` → `.opencode/...`; the Codex,
-    brain, superpowers, impeccable and `run` skill phrases inside kept
-    bullets; the factory's parallel items; the `npm run dev` example;
-  - a one-line HTML comment (a note for maintainers) is dropped.
+    `.claude/agents/` → `.claude/agents/` or `.opencode/agents/` (skills
+    likewise: opencode loads a project's `.opencode` ones, the note says to
+    read the `.claude` ones by hand); the Codex, brain ("relevant lessons"),
+    superpowers, impeccable and `run` skill phrases inside kept bullets; the
+    factory's parallel items; the `npm run dev` example;
+  - HTML comments (notes for maintainers) are dropped, and no line ends in
+    a space.
 
   A key of `blocks` or `mapping` that its sources no longer contain fails
   the evaluation: a changed Claude Code file is noticed, and its rule is
@@ -138,10 +143,12 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
   `factory`.
 - **Factory, linear**: one item and one subagent at a time (the parallel
   sentence is removed, ux-reviewer runs after the reviewer), and
-  `qwen/factory.md` walks sections 1 to 7 as a numbered checklist with the
-  stop-and-report points. It refers to the skill's sections and quotes its
-  commands; a command it quotes that the skill no longer contains fails the
-  evaluation.
+  `qwen/factory.md` walks sections 1 to 7 as a numbered checklist (resume
+  and status included) with the stop-and-report points: a failed round is
+  counted before the item goes back to its implementer, an aborted rebase
+  sends it back without a merge. It refers to the skill's sections and
+  quotes their headings and commands; a heading, command or restated limit
+  the skill no longer contains fails the evaluation.
 
 How opencode 2.3 runs them (from its source, `packages/core/src/tool/plugin/`):
 
@@ -195,7 +202,7 @@ served with less), so the server's `--max-model-len` must be at least
 `context` minus the larger of 15% and 16000 tokens, so a prompt at that
 size plus a full reply fits. `checks.opencode`
 keeps `AGENTS.md`, the largest agent and the factory skill together, at
-bytes / 4 as tokens, within a fifth of `context`, which leaves the rest for
+bytes / 3 as tokens (conservative), within a fifth of `context`, which leaves the rest for
 opencode's own prompt and tools and the work.
 
 Server recipe (from recipes.vllm.ai, **unverified**: not run here; its
@@ -391,7 +398,10 @@ subagents on the Qwen model with their steps and `edit` rule, that the
 generated files hold no Claude Code tool name, no Claude-only name (Codex,
 superpowers, obsidian, impeccable, brain, the `run` skill, ...) and no
 programming language or language tool (a word list, whole words, any case;
-Nix is the machine and allowed), that each procedure is in the texts it
+Nix is the machine and allowed; the one exemption is ux-reviewer's `js`
+snippets, which run in the browser through Playwright's `browser_evaluate`;
+the UI toolkits its Drivers name, GTK, Qt, Electron and others, are what
+`ux-drive` supports, so they are driver facts and not on the list), that each procedure is in the texts it
 belongs to and in no other, that `AGENTS.md`, the largest agent and the
 factory skill stay within a fifth of the configured context, that a scripted parent's
 `subagent` calls reach the reviewer (offered no editing tool, its write

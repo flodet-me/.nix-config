@@ -13,7 +13,8 @@ Use it for every new behavior and every bug fix. One behavior at a time.
    - The test passes: it does not test the new behavior. Change the test. Go to step 4.
    - It fails for another reason (a typo, a wrong path, a missing fixture): fix the test. Go to step 4.
 6. Write the smallest code that makes this test pass. No extra options. No code for later.
-7. Run the test again. It must pass. It fails: fix the code, not the test. Repeat step 7.
+7. Run the test again. It must pass. It fails: fix the code, not the test, and repeat step 7. Still failing after 2
+   fixes: follow the debugging procedure.
 8. Run the whole test suite or the Check. Everything must pass. Another test fails: follow the debugging procedure.
 9. Clean up names and duplication. Run the suite again. It must still pass.
 10. Commit. Next behavior: go to step 1.
@@ -21,7 +22,7 @@ Use it for every new behavior and every bug fix. One behavior at a time.
 Stop and report when the test does not fail for the right reason after 3 tries, or when the behavior cannot be tested
 here. Say why, and how you checked it instead.
 
-Put one line per behavior into your report:
+Put one line per behavior inside your report; these lines count toward its line limit:
 
 ```
 test: <file> <test name> | red: <the failure you saw> | green: <the pass line>

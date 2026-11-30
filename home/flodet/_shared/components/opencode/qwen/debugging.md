@@ -11,13 +11,13 @@ Use it when a test, the Check or a command fails and you do not know why.
 6. Test the hypothesis with the smallest experiment: one log line, one assertion, one changed input. Do not fix
    anything yet.
 7. The experiment disproves the hypothesis: note it as ruled out. Go to step 5.
-8. The experiment confirms it: write a test that fails because of the cause (the test-first procedure). Fix the cause,
-   not the symptom. Make one change.
+8. The experiment confirms it. Behavior was wrong: write a test that fails because of the cause (the test-first
+   procedure). A formatting or lint failure needs no test. Fix the cause, not the symptom. Make one change.
 9. Run the command from step 1 again. Then run the Check.
 10. Count your fixes. A fix after which the command still fails is a failed fix. Undo it before the next one. After 2
     failed fixes: stop. Do not try a third fix. Report.
 
-When you stop, report exactly this:
+When you stop, put exactly this inside your report; it counts toward its line limit:
 
 ```
 blocked: <the command> fails
