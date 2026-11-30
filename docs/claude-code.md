@@ -632,6 +632,31 @@ comes from its dev shell, so start Claude inside it (direnv). For another
 language add its `…-lsp@claude-plugins-official` plugin and server binary
 (`pyright-lsp` + `pyright`, `gopls-lsp` + `gopls`, ...).
 
+**Per project** ([ADR 0010](adr/0010-language-tooling-in-projects.md)): a
+project turns a language-server plugin on or off in its committed
+`.claude/settings.json`, and the server binary comes from its dev shell
+(start Claude inside it):
+
+```json
+{ "enabledPlugins": { "pyright-lsp@claude-plugins-official": true } }
+```
+
+Project settings win over `~/.claude/settings.json` in both directions
+(checked with Claude Code 2.1.329: `claude plugin list --json` in such a
+project shows a user-disabled plugin `projectEnabled` with the note
+"project settings enable it, which overrides your user setting", and a
+user-enabled one set to `false` as disabled). Project settings count only
+after you trust the folder (Claude Code's trust dialog). The plugin must be
+installed on the machine: one that is enabled but not installed doesn't
+load, and Claude Code says so and names
+`claude plugin install <plugin> --scope project` (its message in 2.1.329).
+Nix installs plugins for every project through `plugins` or, off unless a
+project enables them, `optInPlugins` (as `impeccable`). A plugin from a
+marketplace that isn't declared here also needs the marketplace in the
+project's `extraKnownMarketplaces`; prefer `claude-plugins-official`, which
+is built in. Nothing on the Nix side blocks this: activation owns only the
+user file's keys.
+
 ### impeccable (`impeccable@impeccable`)
 
 Source: <https://github.com/pbakaus/impeccable> · docs: <https://impeccable.style>.

@@ -369,6 +369,63 @@ Every project brings its own tools through its flake and direnv
    `FileType` autocmd. A build's file paths count from that directory.
    Every build's end, a stopped one's too, fires `User BuildFinished`.
 
+3. **Plugins: a pack from the dev shell** ([ADR 0010](adr/0010-language-tooling-in-projects.md)).
+   The dev shell exports `NVIM_PROJECT_PACKS`, a colon-separated list of
+   directories laid out as Vim packages (`pack/<name>/start/<plugin>`,
+   `pack/<name>/opt/<plugin>`); nixpkgs' `vimUtils.packDir` builds one from
+   `vimPlugins`. Neovim appends each directory to `packpath` once you trust
+   it: the same prompt as for `.nvim.lua`, where `a` (allow) trusts it, or
+   `:trust <dir>`. A directory is trusted by its name; a store path gets a
+   new name, and so a new prompt, when its content changes. Started inside
+   the dev shell, the packs are there before the project's `.nvim.lua` runs:
+   it can `require` the start plugins' modules (their `plugin/` files run
+   after it, as for every start plugin) and `vim.cmd.packadd` the opt ones.
+   When direnv.vim loads the project after startup (`User DirenvLoaded`),
+   the packs come then and their start plugins' `plugin/` files are sourced;
+   `.nvim.lua` ran at startup only, so quit and start Neovim in the project
+   for its setup. The project's `.nvim.lua` sets the plugins up with their
+   own and Neovim's APIs, nothing from the base:
+
+   - language servers and their markers: `vim.lsp.config(name, { ... })`
+     with `cmd`, `filetypes` and `root_markers`, then `vim.lsp.enable(name)`
+     (a server outside the base's list, or one the pack's plugin starts
+     itself);
+   - build and check: `vim.g.build_cmd`, `vim.g.build_efm`,
+     `vim.g.check_cmd` (above);
+   - debugging: `require('dap').adapters.<name>` and
+     `require('dap').configurations.<filetype>` (or `.vscode/launch.json`);
+   - tests: neotest's `require('neotest').setup_project(root, config)`,
+     with `config.adapters` from the pack (example below);
+   - keys: `vim.keymap.set` (with `buffer = true` in a `FileType`
+     autocmd for one language).
+
+   Worked example, a project's `flake.nix` and `.nvim.lua`:
+
+   ```nix
+   devShells.default = pkgs.mkShell {
+     packages = [ pkgs.some-language-server ];
+     env.NVIM_PROJECT_PACKS = "${pkgs.vimUtils.packDir {
+       project = {
+         start = [ pkgs.vimPlugins.some-plugin ];   # loaded by itself
+         opt = [ pkgs.vimPlugins.neotest-some ];    # packadd'ed by .nvim.lua
+       };
+     }}";
+   };
+   ```
+
+   ```lua
+   require('some-plugin').setup({})
+   vim.cmd.packadd('neotest-some')
+   require('neotest').setup_project(vim.fn.getcwd(), { adapters = { require('neotest-some') } })
+   vim.g.build_cmd = 'make'
+   ```
+
+   The flake check `neovim-packs` (`packs-test.sh`) proves it with a dummy
+   pack: loaded only with the variable and a trusted directory, required
+   from a trusted `.nvim.lua`, an opt plugin added by it, start plugins
+   sourced once, also when direnv loads after startup, and an untrusted
+   `.nvim.lua` doesn't run.
+
 This repository's own `.nvim.lua` points `nixd` at the flake for NixOS and
 home-manager option completion, turns on format on save and makes
 `Space m b` evaluate every output (`nix flake check --no-build`: the flake
@@ -395,6 +452,8 @@ jumps) and `Space m c` run `nix run .#check`.
   that is a wrapper script rather than a symlink into an SDK's
   `share/dotnet` (nixpkgs' SDK is fine) makes the server's wrapper set a
   wrong `DOTNET_ROOT`: it exits with 131 (`.NET location: Not found`).
+- A project's packs stay loaded after you leave it (`:cd`, direnv
+  unloads): plugins cannot be unloaded; restart Neovim.
 - `.nvim.lua` and `.envrc` are code that runs in your editor and shell, outside
   any agent sandbox. Review changes an agent made to them before `:trust` or
   `direnv allow`.

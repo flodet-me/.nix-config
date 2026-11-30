@@ -214,6 +214,39 @@ opencode 2 runs no language servers (its LSP config is kept but unused) and
 formatters are off by default: a project's checks and its dev shell's tools
 do that job, as for Neovim.
 
+**Per project** ([ADR 0010](adr/0010-language-tooling-in-projects.md)): a
+project's own `opencode.json` (or `.opencode/`) adds what it needs on top of
+the global config, and the global policies still win (above). Checked in
+the source of opencode 2.3.0:
+
+- **Language servers:** a project cannot add one yet. The `lsp` key is
+  parsed (`packages/core/src/config/normalize.ts`, schema
+  `packages/schema/src/config/lsp.ts`: `command`, `extensions`, `env`,
+  `initialization`), but nothing runs it: the edit and write tools still
+  carry "TODO: Notify LSP and collect diagnostics after LSP runtime exists"
+  (`packages/core/src/file-mutation.ts`, `tool/plugin/edit.ts`). Once a
+  release runs them, the same `lsp` entry in the project's file is the
+  place; the binary comes from the dev shell's `PATH`.
+- **Formatters:** work per project. Config files apply from the lowest
+  priority (global) to the highest (the project's), and a project's
+  `formatter` object merges over the earlier ones
+  (`packages/core/src/config/plugin/formatter.ts`, `resolve`). A formatter
+  runs after opencode writes a file with a matching extension, `$FILE`
+  replaced by its path, in the session's directory, with `environment`
+  added (`packages/core/src/formatter.ts`). For example, the same bytes as
+  `nix fmt` (treefmt from the dev shell):
+
+  ```json
+  {
+    "formatter": {
+      "treefmt": {
+        "command": ["treefmt", "$FILE"],
+        "extensions": [".nix", ".md", ".toml"]
+      }
+    }
+  }
+  ```
+
 MCP: Playwright from nixpkgs, as for Claude Code (`mcp.servers.playwright`).
 
 ## What still leaves the machine
