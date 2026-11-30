@@ -5,9 +5,9 @@
   ...
 }:
 # opencode, a second coding agent next to Claude Code, on a self-hosted Qwen
-# (docs/opencode.md, ADR 0009). Nix owns its global config: read-only links in
-# ~/.config/opencode (the directory itself stays opencode's; agents/ and
-# skills/ go next to them the same way). The checks.opencode flake check runs
+# (docs/opencode.md, ADR 0009; its rules and agents: ADR 0011). Nix owns its
+# global config: read-only links in ~/.config/opencode (the directory itself
+# stays opencode's; agents/ and skills/ go next to them the same way). The checks.opencode flake check runs
 # exactly this package and config against a fake server.
 let
   # Placeholder: the Qwen server's OpenAI-compatible endpoint. The only place
@@ -15,6 +15,15 @@ let
   qwenURL = "http://qwen:8000/v1";
   model = "Qwen/Qwen3.8-27B";
   qwen = "qwen/${model}";
+  # Assumed, not sourced: the context the server will run (its vLLM
+  # `--max-model-len` must be at least this). 262144 is only the model's
+  # maximum in an unverified vLLM recipe; a 27B model on one GPU serves less.
+  # opencode 2.3 compacts at context - max(15%, 16000) tokens (read from its
+  # bundled code, not tried); a reply is at most `output`, so the two fit.
+  # checks.opencode keeps the generated rules, largest agent and factory
+  # skill within a fifth of it (docs/opencode.md, "The server"; ADR 0011).
+  context = 65536;
+  output = 16000;
 
   home = config.home.homeDirectory;
   # agents, factory skill and rules from Claude Code's files
@@ -121,10 +130,7 @@ let
       settings.baseURL = qwenURL;
       models.${model} = {
         name = "Qwen3.8 27B";
-        limit = {
-          context = 262144;
-          output = 32768;
-        };
+        limit = { inherit context output; };
         capabilities = {
           tools = true;
           reasoning.supported = true;
