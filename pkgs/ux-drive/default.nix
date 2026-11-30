@@ -5,6 +5,7 @@
 {
   writeShellApplication,
   coreutils,
+  gnugrep,
   tmux,
   util-linux,
 }:
@@ -13,6 +14,7 @@ writeShellApplication {
   runtimeInputs = [
     coreutils
     tmux
+    gnugrep
     util-linux # script: `term run --tty`
   ];
   text = builtins.readFile ./ux-drive.sh;

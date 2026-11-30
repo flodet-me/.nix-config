@@ -8,18 +8,21 @@ usage() {
 usage: ux-drive term start NAME [-s COLSxROWS] [-e VAR=VALUE]... -- COMMAND [ARG]...
          run COMMAND in a new terminal (80x24, TERM=xterm-256color unless -e TERM=...)
        ux-drive term keys NAME KEY...
-         tmux key names (Enter, Escape, Tab, Up, C-c, F1, ...) or -l TEXT for literal text
+         tmux key names (Enter, Escape, Tab, Up, C-c, F1, ...); after -l every argument is literal
+         text, so send Enter in its own keys call
        ux-drive term wait NAME REGEX [SECONDS]
-         until a line of the screen matches the extended REGEX (10 s); fails with the screen
+         until a line of the screen matches the extended REGEX (at least SECONDS, 10; 0.5 works);
+         fails with the screen
        ux-drive term capture NAME FILE
          the screen: FILE.txt plain (also printed), FILE.ansi with the colour escapes
        ux-drive term resize NAME COLSxROWS
        ux-drive term status NAME [SECONDS]
-         the command's exit status once it ended (waits up to 5 s; 128+N after signal N), and a
+         the command's exit status once it ended (waits at least 5 s; 128+N after signal N), and a
          line if it left the alternate screen on; prints "running" and exits 1 while it runs
        ux-drive term stop NAME
+         kills the command's process group and the session's tmux server
        ux-drive term run DIR [--tty] [-s COLSxROWS] [-e VAR=VALUE]... -- COMMAND [ARG]...
-         run COMMAND to its end (60 s at most), stdin /dev/null, stdout a pipe (--tty: a
+         run COMMAND to its end (60 s at most), stdin /dev/null, stdout a real pipe (--tty: a
          terminal, lines end in \r\n); writes DIR/stdout, DIR/stderr (always a file), DIR/status
 Kinds: term (a TUI or CLI in tmux). Linux desktop and Windows come later.
 EOF
@@ -45,7 +48,8 @@ esac
 verb=${1-}
 [ $# -gt 0 ] && shift
 
-sockdir=${XDG_RUNTIME_DIR:-/tmp}/ux-drive
+# private: the sockets give control of the sessions
+if [ -n "${XDG_RUNTIME_DIR-}" ]; then sockdir=$XDG_RUNTIME_DIR/ux-drive; else sockdir=${TMUX_TMPDIR:-/tmp}/ux-drive-$UID; fi
 name() { # NAME: checked, then the session's tmux
   [[ ${1-} =~ ^[A-Za-z0-9_-]{1,40}$ ]] || bad "NAME must be 1-40 letters, digits, - or _: '${1-}'"
   session=$1
@@ -92,7 +96,22 @@ screen() {
   [ "$(tm display-message -p -t "$session" '#{pane_dead}')" != 1 ] || from=-1
   tm capture-pane -p "$@" -S "$from" -t "$session"
 }
-deadline() { until=$((SECONDS + $1)); }
+now() { echo "${EPOCHREALTIME//[!0-9]/}"; } # microseconds
+# SECONDS (whole or decimal) -> until, in microseconds from now
+deadline() {
+  [[ $1 =~ ^([0-9]{1,5})(\.([0-9]{1,6}))?$ ]] || bad "SECONDS must be a number like 10 or 0.5: '$1'"
+  local frac=${BASH_REMATCH[3]}000000
+  until=$(($(now) + 10#${BASH_REMATCH[1]} * 1000000 + 10#${frac:0:6}))
+}
+# tmux takes an argument ending in ";" as a command separator: escape it as "\;"
+esc() {
+  escaped=()
+  local a
+  for a in "$@"; do
+    [[ $a != *';' ]] || a=${a%;}'\;'
+    escaped+=("$a")
+  done
+}
 
 case $verb in
   start)
@@ -100,25 +119,32 @@ case $verb in
     shift
     options "$@"
     ! exists || die 1 "session '$session' is already running (ux-drive term stop $session)"
-    mkdir -p "$sockdir"
+    mkdir -m 700 "$sockdir" 2>/dev/null || [ -d "$sockdir" ] || die 1 "cannot create the socket directory $sockdir"
+    [ -O "$sockdir" ] && [ "$(stat -c %a "$sockdir")" = 700 ] ||
+      die 1 "the socket directory $sockdir must be yours with mode 700 (remove it or fix it)"
+    esc "$PWD" env -u TMUX -u TMUX_PANE "${envs[@]}" "${cmd[@]}"
     # remain-on-exit: the screen and the exit status stay readable after the end
     tm start-server \; set-option -g remain-on-exit on \; set-option -g history-limit 10000 \; \
-      new-session -d -s "$session" -c "$PWD" -x "$cols" -y "$rows" -- env -u TMUX -u TMUX_PANE "${envs[@]}" "${cmd[@]}"
+      new-session -d -s "$session" -x "$cols" -y "$rows" -c "${escaped[@]:0:1}" -- "${escaped[@]:1}"
     ;;
   keys)
     name "${1-}"
     [ $# -gt 1 ] || bad "keys needs NAME KEY..."
     need
-    tm send-keys -t "$session" "${@:2}"
+    esc "${@:2}"
+    tm send-keys -t "$session" "${escaped[@]}"
     ;;
   wait)
     name "${1-}"
     [ -n "${2-}" ] || bad "wait needs NAME REGEX [SECONDS]"
-    need
+    rc=0
+    grep -qE -- "$2" </dev/null 2>/dev/null || rc=$?
+    [ "$rc" != 2 ] || bad "REGEX is not a valid extended regular expression: '$2'"
     deadline "${3:-10}"
+    need
     while :; do
       screen | grep -qE -- "$2" && exit 0
-      [ "$SECONDS" -lt "$until" ] || break
+      [ "$(now)" -lt "$until" ] || break
       sleep 0.1
     done
     screen >&2
@@ -140,10 +166,10 @@ case $verb in
     ;;
   status)
     name "${1-}"
-    need
     deadline "${2:-5}"
+    need
     while [ "$(tm display-message -p -t "$session" '#{pane_dead}')" != 1 ]; do
-      if [ "$SECONDS" -ge "$until" ]; then
+      if [ "$(now)" -ge "$until" ]; then
         echo running
         exit 1
       fi
@@ -156,6 +182,9 @@ case $verb in
   stop)
     name "${1-}"
     need
+    # kill-server only hangs up: a command that ignores SIGHUP would outlive it
+    IFS=: read -r dead pid < <(tm display-message -p -t "$session" '#{pane_dead}:#{pane_pid}')
+    if [ "$dead" != 1 ]; then kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true; fi
     tm kill-server
     for _ in $(seq 50); do
       tm list-sessions >/dev/null 2>&1 || {
@@ -179,10 +208,15 @@ case $verb in
       printf -v setup 'stty cols %d rows %d; export %s; exec timeout --foreground 60 %s 2>%q' \
         "$cols" "$rows" "$(printf '%q ' "${envs[@]}")" "$line" "$dir/stderr"
       SHELL=$BASH script -q -e -c "$setup" /dev/null </dev/null >"$dir/stdout" || code=$?
+      echo "$code" >"$dir/status"
     else
-      env "${envs[@]}" timeout --foreground 60 "${cmd[@]}" </dev/null >"$dir/stdout" 2>"$dir/stderr" || code=$?
+      # a real pipe (some programs check for a FIFO, not only for "not a tty")
+      {
+        env "${envs[@]}" timeout --foreground 60 "${cmd[@]}" </dev/null 2>"$dir/stderr" || code=$?
+        echo "$code" >"$dir/status"
+      } | cat >"$dir/stdout"
+      code=$(<"$dir/status")
     fi
-    echo "$code" >"$dir/status"
     note=
     [ "$code" != 124 ] || note=" (timed out after 60 s)"
     echo "status $code$note; stdout $(wc -c <"$dir/stdout") bytes, stderr $(wc -c <"$dir/stderr") bytes in $dir"
