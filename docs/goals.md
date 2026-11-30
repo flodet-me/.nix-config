@@ -105,7 +105,7 @@ transfer serves as the offline test remote.
 | K2   | `jail push` carries LFS objects (ADR); VM test                          | done   | e01042d |
 | K3   | docs: LFS on these machines, Nix flakes (`self.lfs`), treefmt excludes  | done   | d33bc20 |
 
-## G-18 UI/UX in the factory (status: open)
+## G-18 UI/UX in the factory (status: done)
 
 Goal: "add skills / agents for ui ux to the factory"; then: "the ux-reviwer does not only review browser but even
 other tooling that had an ui, like it coud be a desktop app a terminal or even more"
@@ -151,7 +151,7 @@ workstations' PATH), not from the project's dev shell.
 | U1   | `ux-reviewer` agent, factory/implementer/reviewer UI rules, smoke test             | done   | e3cf2fc |
 | U2   | `ux-drive` with the terminal driver; `ux-reviewer` for TUIs and CLIs; check        | done   | 65b462f |
 | U3   | Linux desktop driver (cage, grim, wtype, AT-SPI); VM test                          | done   | 67b0d21 |
-| U4   | `ux-reviewer` agnostic: one check list, drivers as means, project `UI:` line; docs | open   |         |
+| U4   | `ux-reviewer` agnostic: one check list, drivers as means, project `UI:` line; docs | done   | cb9cdc0 |
 
 ## G-19 opencode with a self-hosted Qwen 3.8 (status: done)
 
