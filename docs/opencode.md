@@ -37,12 +37,12 @@ service ([In a jail](#in-a-jail)).
 
 Nix writes the global config; every file is a read-only link into the store:
 
-| File                                         | From                                                                                                                         |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `~/.config/opencode/opencode.json`           | `settings` in `default.nix` (provider, model, policies, permissions, MCP)                                                    |
-| `~/.config/opencode/AGENTS.md`               | the personal rules and the machine, `claude-code/{personal,machine}.md` (the files Claude Code reads), plus an opencode note |
-| `~/.config/opencode/agents/*.md`             | `implementer`, `reviewer`, `ux-reviewer` from `claude-code/agents/` ([Agents and skills](#agents-and-skills))                |
-| `~/.config/opencode/skills/factory/SKILL.md` | `claude-code/skills/factory/SKILL.md`                                                                                        |
+| File                                         | From                                                                                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `~/.config/opencode/opencode.json`           | `settings` in `default.nix` (provider, model, policies, permissions, MCP)                                                                         |
+| `~/.config/opencode/AGENTS.md`               | the personal rules, the machine and the jail lines, `claude-code/{personal,machine,jail}.md` (the files Claude Code reads), plus an opencode note |
+| `~/.config/opencode/agents/*.md`             | `implementer`, `reviewer`, `ux-reviewer` from `claude-code/agents/` ([Agents and skills](#agents-and-skills))                                     |
+| `~/.config/opencode/skills/factory/SKILL.md` | `claude-code/skills/factory/SKILL.md`                                                                                                             |
 
 opencode never writes these files in normal use (the only thing it writes into
 its config is a changed default shell, which then fails). The directory itself
@@ -98,7 +98,7 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
 - **Skill**: `skills/factory/SKILL.md`, frontmatter as is (`name`,
   `description`), body mapped. `consult-codex` is Claude Code's only (Codex
   is authorized for Claude), so opencode has no copy.
-- **Rules**: `AGENTS.md` is `personal.md` and `machine.md`, mapped, plus the note.
+- **Rules**: `AGENTS.md` is `personal.md`, `machine.md` and `jail.md`, mapped, plus the note.
 - **Mapping** (every generated text): `run_in_background` → the shell tool's
   `background: true`; `SendMessage` → the `subagent` tool with the agent's
   `sessionID`; "die at 10 minutes" → their timeout (2 minutes);
@@ -238,7 +238,10 @@ the jail's shell, with these differences:
   as `~/.claude` is: neither opencode nor a shell inside can write, remove
   or replace them. The directory around them is the jail home's, so a file
   written next to them (an `opencode.jsonc`) stays in that jail; it cannot
-  lift a policy, as on the host.
+  lift a policy, as on the host. The agent inside can still sidestep the
+  whole config (`OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME`, `--standalone`):
+  that stays within the jail, its home and its network namespace; the
+  policies were never the jail's boundary.
 - **State per jail**: sessions database, logs and snapshots
   (`~/.local/share/opencode`), `~/.local/state/opencode` and
   `~/.cache/opencode` are the jail's own. Another jail never sees its
@@ -259,7 +262,7 @@ the jail's shell, with these differences:
   replaced (`cli/src/services/service-registration.ts`, checked every 5 s),
   so they would stop each other, and `opencode service stop` would signal
   a PID of another namespace. `opencode service start` fails inside (it
-  cannot store its password).
+  cannot store its password) and leaves no registration.
 - **Network**: the jail's own namespace ([jail.md](jail.md#network-and-d-bus)):
   the host's service on `127.0.0.1:49374` is out of reach, and a server in
   the jail on that port is not reachable from the host (the VM test runs
@@ -279,7 +282,8 @@ on another test machine, named `qwen` in the host's `/etc/hosts`, with the
 generated config unchanged (`http://qwen:8000/v1`): the reply arrives, the
 request goes to `qwen:8000` for `Qwen/Qwen3.8-27B` with the personal rules
 and the jail lines, writing, removing and renaming the config files fail,
-no service registration appears, a `git push` tool call is blocked by
+a command that starts the service on the host (`session list`) leaves no
+registration and `opencode service start` fails, a `git push` tool call is blocked by
 policy, a second one-off of the same jail lists its sessions while the jail
 of a clone and the host list none, the host's service (running on its port
 meanwhile) is unreachable inside and keeps its PID, and once it stops, the

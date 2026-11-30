@@ -113,8 +113,8 @@ private server: the shared jail and its one-offs would otherwise stop each
 other's); the model server must be reachable as outbound traffic, not on
 the host's loopback. Details: [opencode.md](opencode.md#in-a-jail).
 
-Both agents carry a few lines for jails (`~/.claude/rules/jail.md`, the end
-of `~/.codex/AGENTS.md`, from `home/flodet/_shared/components/claude-code/`):
+The three agents carry a few lines for jails (`~/.claude/rules/jail.md`, the
+end of `~/.codex/AGENTS.md` and of `~/.config/opencode/AGENTS.md`, from `home/flodet/_shared/components/claude-code/`):
 when a port or a path outside the repository is unreachable and `$JAIL` is
 set, edit `.jail`, check it with `jail config`, and tell you that it applies
 only after your approval at the next start. They are loaded in every session,
