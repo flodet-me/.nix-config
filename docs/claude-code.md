@@ -233,20 +233,20 @@ opencode ([opencode.md](opencode.md)).
 
 Several plugins can do the same thing. Use this one, ignore the others:
 
-| Job                                    | Use                                                                                                         | Not                                  |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Deliver a goal end to end, unattended  | `/factory <goal>` (see [Factory](#factory))                                                                 | —                                    |
-| Sharpen a rough idea with me           | superpowers `brainstorming` (only when you ask)                                                             | —                                    |
-| Record a decision                      | ADR by hand, format in `personal.md`                                                                        | —                                    |
-| Understand an unfamiliar or large repo | `/graphify .`, then ask                                                                                     | —                                    |
-| Plan and implement by hand             | superpowers `writing-plans` → `subagent-driven-development` (or `executing-plans`, cheaper)                 | built-in plan mode for small things  |
-| Tests first, bug hunts                 | superpowers `test-driven-development`, `systematic-debugging`                                               | —                                    |
-| Library/API docs                       | built-in web search/fetch ("check the current docs of X")                                                   | —                                    |
-| UI                                     | `/impeccable:impeccable` (craft, polish, audit, critique; enable per project), check it with Playwright MCP | —                                    |
-| Review before commit                   | `/ponytail-review`                                                                                          | superpowers `requesting-code-review` |
-| Deep review of a branch                | built-in `/code-review`, `/security-review`                                                                 | —                                    |
-| Whole repo health                      | `/ponytail-audit`                                                                                           | —                                    |
-| Talk/demo deck                         | `/frontend-slides:frontend-slides`                                                                          | —                                    |
+| Job                                    | Use                                                                                                            | Not                                  |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Deliver a goal end to end, unattended  | `/factory <goal>` (see [Factory](#factory))                                                                    | —                                    |
+| Settle a goal's open decisions with me | `/grill-me`, or "grill" / "plan it with me" in `/factory` (only when you ask; offered when decisions are open) | superpowers `brainstorming`          |
+| Record a decision                      | ADR by hand, format in `personal.md`                                                                           | —                                    |
+| Understand an unfamiliar or large repo | `/graphify .`, then ask                                                                                        | —                                    |
+| Plan and implement by hand             | superpowers `writing-plans` → `subagent-driven-development` (or `executing-plans`, cheaper)                    | built-in plan mode for small things  |
+| Tests first, bug hunts                 | superpowers `test-driven-development`, `systematic-debugging`                                                  | —                                    |
+| Library/API docs                       | built-in web search/fetch ("check the current docs of X")                                                      | —                                    |
+| UI                                     | `/impeccable:impeccable` (craft, polish, audit, critique; enable per project), check it with Playwright MCP    | —                                    |
+| Review before commit                   | `/ponytail-review`                                                                                             | superpowers `requesting-code-review` |
+| Deep review of a branch                | built-in `/code-review`, `/security-review`                                                                    | —                                    |
+| Whole repo health                      | `/ponytail-audit`                                                                                              | —                                    |
+| Talk/demo deck                         | `/frontend-slides:frontend-slides`                                                                             | —                                    |
 
 A goal: `/factory <goal>`. A small fix: just ask, then `/ponytail-review`.
 
@@ -367,6 +367,22 @@ term` (`pkgs/ux-drive`, on the workstations' PATH; `ux-drive --help`): tmux
   these tests; GTK 3, libadwaita, Qt, Avalonia and Electron are best effort
   (`ux-reviewer` reports their dark, large text and accessibility results as
   `not checked` unless the captures show them).
+- **Planning stage** (section 2, optional): on "grill", "grill-me" or "plan
+  it with me" the factory runs `skills/grill-me/SKILL.md`, adapted from Matt
+  Pocock's `grill-me`/`grilling` (MIT, pinned commit and `LICENSE` next to
+  it): the open decisions as a design tree, asked in rounds of numbered
+  questions with a recommended answer, facts looked up by subagents, until
+  nothing is open and you confirm; the answers go into the goal's entry as
+  `Decisions:` instead of Assumptions. Two readings that lead to
+  different products are still asked, as one round in that format (only what
+  they decide waits); other open product or hard-to-reverse decisions get the
+  stage offered in one line while the factory goes on with the smallest
+  reading. Outside the factory, `/grill-me` or plain words ("grill me", "plan
+  it with me": `personal.md` names the file to read). The skill has
+  `disable-model-invocation: true`: no listing line in any session, `/grill-me`
+  for you, and the factory reads it by path. Codex gets no copy: Codex has a
+  skills directory (`~/.codex/skills`), but this repo deploys no Codex skill
+  and uses Codex only as a read-only reviewer.
 - It replaces superpowers' `brainstorming`, `writing-plans`,
   `using-git-worktrees`, `subagent-driven-development` and
   `finishing-a-development-branch` (they ask the user, offer PRs, or merge at

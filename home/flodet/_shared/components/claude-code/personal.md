@@ -47,11 +47,14 @@ merging into the local main branch.
 - Ask me only about: what a goal means when readings lead to different
   results; destroying data or history; external actions other than the
   authorized Codex consultation for personal coding; credentials and secrets;
-  whatever the project reserves for a human. Ask all open questions at once
-  and keep working on what they don't block.
+  whatever the project reserves for a human. Ask all open questions at once,
+  each with your recommended answer, and keep working on what they don't block.
 - A change that needs more than one mergeable step goes through the `factory`
-  skill; a small fix is done directly. A goal I state is already agreed: run
-  superpowers' `brainstorming` only when I ask for it.
+  skill; a small fix is done directly. A goal I state is already agreed: plan
+  it with me only when I ask ("grill me", "plan it with me": follow
+  `~/.claude/skills/grill-me/SKILL.md`, not superpowers' `brainstorming`), or
+  offer that in one line when it leaves product or hard-to-reverse decisions
+  open, and go on if I don't take it up.
 
 ## Knowledge
 

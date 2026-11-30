@@ -228,6 +228,8 @@ in
     "opencode/opencode.json".text = builtins.toJSON settings;
     # The personal rules, from the same file as Claude Code's.
     "opencode/AGENTS.md".text = generated.rules;
+    # grill-me is adapted from MIT-licensed text: its notice goes along
+    "opencode/skills/grill-me/LICENSE".source = ../claude-code/skills/grill-me/LICENSE;
   }
   // lib.mapAttrs' (
     name: text: lib.nameValuePair "opencode/agents/${name}.md" { inherit text; }

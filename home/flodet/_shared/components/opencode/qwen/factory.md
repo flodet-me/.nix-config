@@ -21,8 +21,10 @@ nothing, stop.
 
 5. Append the goal to `"$main/docs/goals.md"` with the template of section 2. The `## Factory` section was missing:
    write it into `"$main/CLAUDE.md"` now. Commit both with the command of section 2.
-6. Two readings of the goal lead to different products: ask all questions at once, then wait. Otherwise write your
-   reading under Assumptions.
+6. The planning stage of section 2. The user asked for it: load the `grill-me` skill and follow it to its end. Two
+   readings lead to different products: ask them in one `question` call (`Q<n>`, `Recommended:`) and wait. Other
+   open decisions: offer the stage in one line, do not wait. Each reading you chose goes under Assumptions; a
+   rejected question (`opencode run`) too, and the final message says so.
 
 `## 3. Plan`:
 
