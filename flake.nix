@@ -264,6 +264,8 @@
             '';
         # VM test: what a repository jail can see and do (docs/jail.md).
         jail = pkgs.testers.runNixOSTest (import ./pkgs/jail/test.nix { inherit home-manager; });
+        # VM test: ux-drive drives a GTK window in a headless compositor (pkgs/ux-drive).
+        ux-drive-desktop = pkgs.testers.runNixOSTest ./pkgs/ux-drive/desktop-test.nix;
       });
       # Machines. `user` adds home-manager (home/<username>/<host>).
       nixosConfigurations = {
