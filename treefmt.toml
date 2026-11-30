@@ -146,4 +146,6 @@ includes = [
   "{,**/}.conform.*..editorconfig",
   "{,.conform.*.}.actrc",
   "{,.conform.*.}.git-blame-ignore-revs",
+  "{,**/}LICENSE",
+  "{,**/}.conform.*.LICENSE",
 ]

@@ -284,6 +284,8 @@ in
   # Goal -> merged code: the factory skill and its agents (docs/claude-code.md, "Factory").
   home.file.".claude/skills/factory/SKILL.md".source = ./skills/factory/SKILL.md;
   home.file.".claude/skills/consult-codex/SKILL.md".source = ./skills/consult-codex/SKILL.md;
+  # The factory's planning stage, /grill-me (MIT: its LICENSE goes along).
+  home.file.".claude/skills/grill-me".source = ./skills/grill-me;
   home.file.".claude/agents/implementer.md".source = ./agents/implementer.md;
   home.file.".claude/agents/reviewer.md".source = ./agents/reviewer.md;
   home.file.".claude/agents/ux-reviewer.md".source = ./agents/ux-reviewer.md;
