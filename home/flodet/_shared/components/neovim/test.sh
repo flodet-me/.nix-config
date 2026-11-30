@@ -1,9 +1,8 @@
 # The cheat sheets and debugging (flake check `neovim`): Neovim with the
 # home-manager config in tmux, driven by keys, its state read over --listen.
-# Args: NVIM INIT_LUA RUST_ANALYZER_DIR (a bin directory, on PATH only in the
-# Rust project). HOME and XDG_* point at a scratch home with the plugins.
+# Args: NVIM INIT_LUA. HOME and XDG_* point at a scratch home with the plugins.
 set -euo pipefail
-nvim=$1 init=$2 ra=$3
+nvim=$1 init=$2
 sock=$PWD/nvim.sock tsock=$PWD/tmux.sock
 tm() { tmux -S "$tsock" -f /dev/null "$@"; }
 ex() { timeout 2 "$nvim" --server "$sock" --remote-expr "$1"; }
@@ -385,13 +384,12 @@ settle() {
   ex "luaeval(\"(function() vim.schedule(function() vim.g.settled = $settled end); return 0 end)()\")" >/dev/null
   want 'get(g:, "settled")' "$settled" "Neovim settles"
 }
-mkdir -p fmt/skip fmt/crate/src/a nofmt
+mkdir -p fmt/skip nofmt
 # keep.lua: excluded by name, which the copy conform formats doesn't have;
 # slow: a formatter that outlasts the timeout (instant on the empty probe input)
 printf '%s\n' 'tree-root-file = "treefmt.toml"' 'on-unmatched = "fatal"' 'excludes = ["skip/**", "keep.lua"]' \
   '[formatter.stylua]' 'command = "stylua"' 'includes = ["*.lua"]' \
   '[formatter.nixfmt]' 'command = "nixfmt"' 'includes = ["*.nix"]' \
-  '[formatter.rustfmt]' 'command = "rustfmt"' 'options = ["--edition", "2021"]' 'includes = ["*.rs"]' \
   '[formatter.slow]' 'command = "sh"' "options = [\"-c\", \"[ -s \\\"\$1\\\" ] || exit 0; sleep 7; echo slow >\\\"\$1\\\"\", \"--\"]" \
   'includes = ["*.slow"]' >fmt/treefmt.toml
 for d in fmt nofmt; do
@@ -406,18 +404,12 @@ printf 'plain  text  \n' >fmt/notes.txt
 printf 'a teh typo\n' >fmt/typo.txt
 printf '# Title\n## Next\n' >fmt/bad.md
 printf 'orig\n' >fmt/a.slow
-# a crate: main.rs has `mod a;`, a.rs `mod inner;`
-printf '[package]\nname = "c"\nversion = "0.1.0"\nedition = "2021"\n' >fmt/crate/Cargo.toml
-printf 'mod a;\nfn main(){a::f( );}\n' >fmt/crate/src/main.rs
-printf 'mod inner;\npub fn f(){inner::g( );}\n' >fmt/crate/src/a.rs
-printf 'pub fn g(){let  x=1;}\n' >fmt/crate/src/a/inner.rs
 cp nofmt/m.lua nofmt/s.lua
 cp fmt/typo.txt fmt/bad.md nofmt/
 for d in fmt nofmt; do git -C $d init -q; done
 cp -r fmt fmt-orig
 cp -r fmt fmt-ref
 (cd fmt-ref && treefmt -q m.lua f.nix)
-for f in main a; do rustfmt --edition 2021 --emit stdout <fmt/crate/src/$f.rs >fmt-ref/crate/src/$f.rs; done
 tm new-session -d -s fmt -c "$PWD/fmt" -x 120 -y 40 "$nvim" --listen "$sock.f" -u "$init" m.lua
 sock=$sock.f
 wait=60 want "$lsp" 1 "lua_ls attaches (it formats too, treefmt wins)"
@@ -453,27 +445,6 @@ for f in keep.lua skip/m.lua; do
   }
 done
 want 'luaeval("#_G.notes")' 0 "without a notification"
-# Rust: rustfmt on the buffer (no rust-analyzer here), not on a copy that
-# follows `mod a;` and rewrites a.rs on disk
-want 'executable("rust-analyzer")' 0 "no rust-analyzer"
-tm send-keys ':e crate/src/main.rs' Enter
-want '&filetype' rust "a Rust file"
-tm send-keys ':w' Enter
-same fmt/crate/src/main.rs fmt-ref/crate/src/main.rs "saving the crate root gives rustfmt's bytes"
-tm send-keys ':e crate/src/a.rs' Enter
-want 'expand("%:t")' a.rs "a module with a child module"
-cmp -s fmt/crate/src/a.rs fmt-orig/crate/src/a.rs || {
-  echo "FAIL: saving main.rs rewrote a.rs" >&2
-  exit 1
-}
-tm send-keys ':w' Enter
-same fmt/crate/src/a.rs fmt-ref/crate/src/a.rs "saving a nested module gives rustfmt's bytes"
-cmp -s fmt/crate/src/a/inner.rs fmt-orig/crate/src/a/inner.rs || {
-  echo "FAIL: saving a.rs rewrote a/inner.rs" >&2
-  exit 1
-}
-settle
-want 'luaeval("#_G.notes")' 0 "without an error"
 tm send-keys ':let g:format_on_save = v:false' Enter ':e off.lua' Enter ':w | let g:saved = 2' Enter
 want 'get(g:, "saved")' 2 "saved with format on save off"
 cmp -s fmt/off.lua fmt-ref/off.lua || {
@@ -578,53 +549,213 @@ cmp -s fmt/off.lua nofmt/off.lua || {
 ex 'execute("qa!")' >/dev/null 2>&1 || true
 sock=${sock%.b}
 
-# Rust: rust-analyzer (rustaceanvim), code lenses, neotest, debugging, crates.nvim.
-# rust-analyzer, cargo, lldb-dap on PATH and RUST_SRC_PATH set, as a dev shell
-# would; crates.io is offline here.
-mkdir -p crate/src deps
-printf '[package]\nname = "crate"\nversion = "0.1.0"\nedition = "2021"\n' >crate/Cargo.toml
+# A project's hooks, language-free (as a language pack's .nvim.lua uses them,
+# docs/neovim.md "Projects extend it"): its trusted .nvim.lua enables a
+# language server (in-process), configures a debug adapter (fakedap.lua, a
+# Debug Adapter Protocol server without a debugger) and F5's entry, a neotest
+# adapter (setup_project), a formatter and the build command with its
+# errorformat. Then the tasks: Space m b builds into the quickfix list,
+# Space m c runs the check in a terminal, Space m t / Ctrl-/ toggles a terminal.
+mkdir -p proj/.vscode
+# 3: the build's error and the breakpoint; tests on 6 (passes) and 8 (fails)
+printf '%s\n' start 'answer = 42' 'answer * nope' end '' 'test passes' '' 'test fails' >proj/main.fake
+echo quiet >proj/shout.txt
+cat >proj/fakedap.lua <<'EOF'
+-- the debug adapter: answers nvim-dap, "stops" at the first breakpoint, continue ends the program
+local seq, program, line = 0, nil, nil
+local function send(msg)
+  seq = seq + 1
+  msg.seq = seq
+  local body = vim.json.encode(msg)
+  io.stdout:write('Content-Length: ' .. #body .. '\r\n\r\n' .. body)
+  io.stdout:flush()
+end
+local function event(name, body)
+  send({ type = 'event', event = name, body = body or vim.empty_dict() })
+end
+while true do
+  local len
+  repeat
+    local header = io.stdin:read('l')
+    if not header then
+      os.exit(0)
+    end
+    len = tonumber(header:match('Content%-Length: *(%d+)')) or len
+  until header:gsub('\r$', '') == ''
+  local req = vim.json.decode(io.stdin:read(len))
+  local c, args = req.command, req.arguments or {}
+  local function reply(body)
+    send({ type = 'response', request_seq = req.seq, success = true, command = c, body = body or vim.empty_dict() })
+  end
+  if c == 'initialize' then
+    reply({ supportsConfigurationDoneRequest = true })
+    event('initialized')
+  elseif c == 'launch' then
+    program = args.program
+    reply()
+  elseif c == 'setBreakpoints' then
+    local bps = {}
+    for _, b in ipairs(args.breakpoints or {}) do
+      line = line or b.line
+      table.insert(bps, { verified = true, line = b.line })
+    end
+    reply({ breakpoints = bps })
+  elseif c == 'configurationDone' then
+    reply()
+    event('stopped', { reason = 'breakpoint', threadId = 1, allThreadsStopped = true })
+  elseif c == 'threads' then
+    reply({ threads = { { id = 1, name = 'main' } } })
+  elseif c == 'stackTrace' then
+    local source = { path = program, name = vim.fs.basename(program) }
+    reply({ stackFrames = { { id = 1, name = 'main', line = line or 1, column = 1, source = source } }, totalFrames = 1 })
+  elseif c == 'scopes' then
+    reply({ scopes = { { name = 'Locals', variablesReference = 1, expensive = false } } })
+  elseif c == 'variables' then
+    reply({ variables = { { name = 'hidden', value = '1337', variablesReference = 0 } } })
+  elseif c == 'continue' then
+    reply({ allThreadsContinued = true })
+    event('output', { category = 'stdout', output = 'the program said bye\n' })
+    event('exited', { exitCode = 0 })
+    event('terminated')
+  elseif c == 'disconnect' then
+    reply()
+    os.exit(0)
+  else
+    reply()
+  end
+end
+EOF
+cat >proj/.nvim.lua <<'EOF'
+vim.g.project_setup = 1
+vim.filetype.add({ extension = { fake = 'fake' } })
+local root = vim.fn.getcwd()
+-- a language server for *.fake, in-process: it answers initialize, a code
+-- lens on line 3 whose command sets g:lens_ran, every other request with an empty list
+local caps = {
+  definitionProvider = true,
+  documentSymbolProvider = true,
+  codeLensProvider = {},
+  executeCommandProvider = { commands = { 'fake.shout' } },
+}
+local lens = { range = { start = { line = 2, character = 0 }, ['end'] = { line = 2, character = 6 } }, command = { title = 'shout', command = 'fake.shout' } }
+vim.lsp.config('fake', {
+  cmd = function(dispatchers)
+    local closing, id = false, 0
+    return {
+      request = function(method, params, callback)
+        id = id + 1
+        local result = method == 'initialize' and { capabilities = caps } or method == 'textDocument/codeLens' and { lens } or {}
+        if method == 'workspace/executeCommand' then
+          vim.schedule(function()
+            vim.g.lens_ran = params.command
+          end)
+        end
+        vim.schedule(function()
+          callback(nil, result)
+        end)
+        return true, id
+      end,
+      notify = function(method)
+        if method == 'exit' then
+          closing = true
+          dispatchers.on_exit(0, 15)
+        end
+        return true
+      end,
+      is_closing = function()
+        return closing
+      end,
+      terminate = function()
+        closing = true
+      end,
+    }
+  end,
+  filetypes = { 'fake' },
+  root_markers = { '.nvim.lua' },
+})
+vim.lsp.enable('fake')
+-- the debug adapter and F5's entry
+local dap = require('dap')
+dap.adapters.fake = { type = 'executable', command = vim.v.progpath, args = { '--clean', '-l', root .. '/fakedap.lua' } }
+dap.configurations.fake = { { name = 'Fake: launch', type = 'fake', request = 'launch', program = '${file}' } }
+-- a test adapter: "test <name>" lines are tests, the one named passes passes
+local Tree = require('neotest.types').Tree
+require('neotest').setup_project(root, {
+  adapters = {
+    {
+      name = 'fake',
+      root = function(dir)
+        return dir
+      end,
+      filter_dir = function()
+        return false
+      end,
+      is_test_file = function(path)
+        return path:match('%.fake$') ~= nil
+      end,
+      discover_positions = function(path)
+        local list, n = {}, 0
+        for line in io.lines(path) do
+          n = n + 1
+          local name = line:match('^test (%a+)')
+          if name then
+            table.insert(list, { { type = 'test', path = path, name = name, id = path .. '::' .. name, range = { n - 1, 0, n - 1, #line } } })
+          end
+        end
+        table.insert(list, 1, { type = 'file', path = path, name = vim.fs.basename(path), id = path, range = { 0, 0, n, 0 } })
+        return Tree.from_list(list, function(pos)
+          return pos.id
+        end)
+      end,
+      build_spec = function(args)
+        local pos = args.tree:data()
+        if pos.type == 'test' then
+          -- Space t d: the debug adapter runs the file and stops at its breakpoint
+          local strategy = args.strategy == 'dap' and { name = 'Fake: test', type = 'fake', request = 'launch', program = pos.path } or nil
+          return { command = { 'sh', '-c', '[ "$1" = passes ]', 'test', pos.name }, context = { id = pos.id }, strategy = strategy }
+        end
+      end,
+      results = function(spec, result)
+        return { [spec.context.id] = { status = result.code == 0 and 'passed' or 'failed' } }
+      end,
+    },
+  },
+})
+-- a formatter for text files, on save
+require('conform').formatters.upper = { command = 'tr', args = { 'a-z', 'A-Z' } }
+require('conform').formatters_by_ft.text = { 'upper' }
+vim.g.format_on_save = true
+-- Space m b, with the errorformat of the build's messages
+vim.g.build_cmd = "if grep -q nope main.fake; then echo 'error in main.fake at line 3: nope is undefined'; exit 1; fi"
+vim.g.build_efm = 'error in %f at line %l: %m'
+EOF
 # launch.json: a plain entry is offered, one that needs VS Code's tasks is not
-mkdir crate/.vscode
-printf '%s\n' '{ "version": "0.2.0", "configurations": [' \
-  '{ "name": "From launch.json", "type": "lldb", "request": "launch", "program": "/bin/true" },' \
-  '{ "name": "Needs VS Code", "type": "lldb", "request": "launch", "program": "/bin/true", "preLaunchTask": "build" } ] }' \
-  >crate/.vscode/launch.json
-# main on lines 1-5, test `passes` on line 10 (its assert on 11), `fails` on 15
-printf '%s\n' 'fn main() {' '    let answer = 6 * 7;' '    let doubled = answer * 2;' '    println!("answer is {doubled}");' '}' '' \
-  '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn passes() {' '        assert_eq!(6 * 7, 42);' '    }' '' \
-  '    #[test]' '    fn fails() {' '        assert_eq!(6 * 7, 43);' '    }' '}' >crate/src/main.rs
-# the project's .nvim.lua (as the rust template's), trusted: settings under
-# nvim-lspconfig's name rust_analyzer
-printf '%s\n' "vim.lsp.config('rust_analyzer', {" \
-  "  settings = { ['rust-analyzer'] = { check = { command = 'clippy' } } }," '})' >crate/.nvim.lua
+cat >proj/.vscode/launch.json <<'EOF'
+{ "version": "0.2.0", "configurations": [
+  { "name": "From launch.json", "type": "fake", "request": "launch", "program": "${file}" },
+  { "name": "Needs VS Code", "type": "fake", "request": "launch", "program": "${file}", "preLaunchTask": "build" } ] }
+EOF
+git -C proj init -q
 mkdir -p "$XDG_STATE_HOME/nvim"
-echo "$(sha256sum <crate/.nvim.lua | cut -d' ' -f1) $PWD/crate/.nvim.lua" >>"$XDG_STATE_HOME/nvim/trust"
-# a manifest with a crates.io dependency, outside the crate (cargo is offline)
-printf '[package]\nname = "deps"\nversion = "0.1.0"\n\n[dependencies]\nserde = "1.0"\n' >deps/Cargo.toml
+echo "$(sha256sum <proj/.nvim.lua | cut -d' ' -f1) $PWD/proj/.nvim.lua" >>"$XDG_STATE_HOME/nvim/trust"
 record='lua _G.notes = {}; local n = vim.notify; vim.notify = function(m, l, ...) table.insert(_G.notes, { m, l or 0 }); return n(m, l, ...) end'
 # init.lua as the user's config, not -u, which skips the .nvim.lua (exrc)
 mkdir -p "$XDG_CONFIG_HOME/nvim"
 ln -s "$init" "$XDG_CONFIG_HOME/nvim/init.lua"
-tm new-session -d -s debug -c "$PWD/crate" -x 120 -y 40 env PATH="$ra:$PATH" \
-  "$nvim" --listen "$sock.3" --cmd "$record" src/main.rs
+tm new-session -d -s proj -c "$PWD/proj" -x 120 -y 40 "$nvim" --listen "$sock.3" --cmd "$record" main.fake
 sock=$sock.3
-want 'getline(3)' '    let doubled = answer * 2;' "the program is open"
-wait=60 want 'luaeval("#vim.lsp.get_clients({ bufnr = 0, name = [[rust-analyzer]] })")' 1 "rustaceanvim starts rust-analyzer"
-want 'luaeval("#vim.lsp.get_clients({ name = [[rust_analyzer]] })")' 0 "nvim-lspconfig's rust_analyzer doesn't start too"
-want 'executable("cargo-clippy")' 0 "no clippy here (rustaceanvim would pick it by itself)"
-want 'luaeval("vim.tbl_get(vim.lsp.get_clients({ name = [[rust-analyzer]] })[1].settings, [[rust-analyzer]], [[check]], [[command]]) or [[]]")' \
-  clippy "the .nvim.lua settings for rust_analyzer reach it"
-# rust-analyzer has loaded the crate once its code lenses are there
-lens_on() {
-  echo "luaeval(\"vim.iter(vim.lsp.codelens.get({ bufnr = 0 })):any(function(l) return l.lens.range.start.line == $1 end)\")"
-}
-wait=120 want "$(lens_on 0)" true "a code lens above main"
-want "$(lens_on 9)" true "and above a test"
+want 'getline(3)' 'answer * nope' "the project's file is open"
+want 'get(g:, "project_setup")' 1 "the trusted .nvim.lua ran"
+want '&filetype' fake "its file type"
+# the language server .nvim.lua enables; the base's keys when it attaches
+wait=30 want 'luaeval("#vim.lsp.get_clients({ bufnr = 0, name = [[fake]] })")' 1 "the project's language server attaches"
+want 'maparg("gd", "n", 0, 1)->get("desc", "")' 'Go to definition' "with the base's keys (gd)"
+# debugging with the project's adapter: F9, F5 (its entry and launch.json's), the panel, the REPL
 tm send-keys 3G F9
 want 'luaeval("#require([[dap.breakpoints]]).get()[vim.api.nvim_get_current_buf()]")' 1 "F9 sets a breakpoint"
 tm send-keys F5
-screen 'Build and debug the tests' "F5 asks which configuration"
-screen 'From launch.json' "it offers launch.json entries"
+screen 'Fake: launch' "F5 offers the .nvim.lua's configuration"
+screen 'From launch.json' "and launch.json's"
 ! tm capture-pane -p | grep -q 'Needs VS Code' || {
   echo "FAIL: an entry with a VS Code task is offered" >&2
   exit 1
@@ -632,104 +763,63 @@ screen 'From launch.json' "it offers launch.json entries"
 tm send-keys 1 Enter
 frame='luaeval("require([[dap]]).session() and require([[dap]]).session().current_frame and require([[dap]]).session().current_frame.line or 0")'
 nosession='luaeval("require([[dap]]).session() == nil")'
-wait=120 want "$frame" 3 "it builds and stops at the breakpoint"
-screen 'answer = 42' "the panel shows the variables"
+wait=30 want "$frame" 3 "it stops at the breakpoint"
+screen 'hidden = 1337' "the panel shows the variables"
 want "$bars" 1 "breadcrumbs only on the code, not on the panel"
 tm send-keys F5
 want "$nosession" true "F5 runs the program to its end"
-screen 'answer is 84' "the REPL tab shows its output"
-want '&filetype' rust "the cursor is back in the code"
+screen 'the program said bye' "the REPL tab shows its output"
+want '&filetype' fake "the cursor is back in the code"
 tm send-keys F5
-screen 'Build and debug the tests' "F5 there starts again"
+screen 'Fake: launch' "F5 there starts again"
 tm send-keys 1 Enter
-wait=120 want "$frame" 3 "and stops at the breakpoint again"
+wait=30 want "$frame" 3 "and stops at the breakpoint again"
 tm send-keys ' dq'
 want "$nosession" true "Space d q stops it"
-# the lenses above main: Run (rustaceanvim's command, in a terminal) and Debug (our lldb-dap)
-tm send-keys 1G ' cl'
-screen '^[0-9]\+: .*Debug' "Space c l asks which lens of the line"
-tm send-keys "$(tm capture-pane -p | sed -n 's/^\([0-9]\+\): .*Run.*/\1/p' | head -1)" Enter
-term_has() {
-  echo "luaeval(\"vim.iter(vim.api.nvim_list_bufs()):any(function(b) return vim.bo[b].buftype == [[terminal]] and table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), [[ ]]):find([[$1]], 1, true) ~= nil end)\")"
-}
-wait=120 want "$(term_has 'answer is 84')" true "Run runs the program in a terminal"
-tm send-keys ':wincmd p' Enter
-want '&filetype' rust "back in the code"
-tm send-keys 1G ' cl'
-screen '^[0-9]\+: .*Debug' "the lenses again"
-tm send-keys "$(tm capture-pane -p | sed -n 's/^\([0-9]\+\): .*Debug.*/\1/p' | head -1)" Enter
-wait=120 want "$frame" 3 "Debug stops at the breakpoint"
-tm send-keys ' dq'
-want "$nosession" true "and stops"
-# neotest: the test under the cursor, then a failing one, then one under the debugger
-counts='luaeval("(function() local n = require([[neotest]]); local id = n.state.adapter_ids()[1]; local c = id and n.state.status_counts(id, { buffer = vim.fn.bufnr([[src/main.rs]]) }); return c and (c.passed .. [[/]] .. c.failed) or [[none]] end)()")'
-tm send-keys 10G ' tr'
-wait=120 want "$counts" 1/0 "Space t r runs the test: passed"
-tm send-keys 15G ' tr'
-wait=60 want "$counts" 1/1 "a failing test: failed"
-want '&filetype' rust "the cursor stays in the code"
-tm send-keys 11G F9 10G ' td'
-wait=120 want "$frame" 11 "Space t d debugs the test: it stops at the breakpoint"
-tm send-keys ' dq'
-want "$nosession" true "and stops"
-want '&filetype' rust "in the code"
-tm send-keys ' ts'
-want 'luaeval("#vim.tbl_filter(function(w) return vim.bo[vim.api.nvim_win_get_buf(w)].filetype == [[neotest-summary]] end, vim.api.nvim_list_wins())")' \
-  1 "Space t s opens the summary"
-tm send-keys ' ts'
-want 'luaeval("#vim.tbl_filter(function(w) return vim.bo[vim.api.nvim_win_get_buf(w)].filetype == [[neotest-summary]] end, vim.api.nvim_list_wins())")' \
-  0 "and closes it"
-want '&filetype' rust "in the code"
-want 'luaeval("#require([[dap]]).configurations.rust")' 2 "F5 still has its two entries, nothing added"
-# Rust keys
-tm send-keys ' rc'
-want 'expand("%:t")' Cargo.toml "Space r c opens Cargo.toml"
-# crates.nvim offline: its language server attaches, the versions can't load, no messages
-tm send-keys ':e ../deps/Cargo.toml' Enter
-want 'expand("%:p:h:t")' deps "a manifest with a dependency"
-want 'luaeval("#vim.lsp.get_clients({ bufnr = 0, name = [[crates.nvim]], method = [[textDocument/completion]] })")' 1 \
-  "crates.nvim completes in Cargo.toml (an in-process language server)"
-marks='(function() local ms = vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace([[crates.nvim]]), 0, -1, { details = true }); local n = 0; for _, m in ipairs(ms) do local t = vim.iter(m[4].virt_text or {}):map(function(c) return c[1] end):join(); n = n + (t:find([[Loading]]) and not t:find([[rror]]) and 1 or 0) end; return n .. [[/]] .. #ms end)()'
-# a failed fetch never ends the "Loading" (crates.nvim waits for both requests)
-want "luaeval(\"$marks\")" 1/1 "offline the dependency shows Loading, no error"
-want 'luaeval("vim.iter(vim.api.nvim_get_proc_children(vim.fn.getpid())):any(function(p) local f = io.open([[/proc/]] .. p .. [[/comm]]); local c = f and f:read([[l]]); if f then f:close() end; return c == [[curl]] end)")' \
-  false "its fetches have failed"
-settle
-want 'luaeval("#vim.tbl_filter(function(n) return n[2] >= vim.log.levels.WARN end, _G.notes)")' 0 "no warning or error messages"
-want "luaeval(\"$marks\")" 1/1 "and no error in Cargo.toml later"
-want 'luaeval("#vim.diagnostic.get(0)")' 0 "nor diagnostics"
-ex 'execute("qa!")' >/dev/null 2>&1 || true
-sock=${sock%.3}
-
-# Tasks: Space m b builds into the quickfix list, Space m c runs the check in a
-# terminal, Space m t / Ctrl-/ toggles a terminal. A cargo workspace (its
-# members' paths in cargo's output are relative to the workspace), Neovim in a
-# member's src, without rust-analyzer.
-mkdir -p ws/app/src
-printf '[workspace]\nmembers = ["app"]\nresolver = "2"\n' >ws/Cargo.toml
-printf '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n' >ws/app/Cargo.toml
-printf '%s\n' 'fn main() {' '    let answer = 6 * 7;' '    println!("{}", answer * nope);' '}' >ws/app/src/main.rs
-git -C ws init -q
-tm new-session -d -s tasks -c "$PWD/ws/app/src" -x 120 -y 40 "$nvim" --listen "$sock.k" --cmd "$record" -u "$init" main.rs
-sock=$sock.k
-want 'getline(3)' '    println!("{}", answer * nope);' "a program with a compile error"
-# the first two words of the last notification
+tm send-keys 3G F9
+want 'luaeval("#(require([[dap.breakpoints]]).get()[vim.api.nvim_get_current_buf()] or {})")' 0 "F9 removes the breakpoint"
+# tests through the project's neotest adapter
+counts='luaeval("(function() local n = require([[neotest]]); local id = n.state.adapter_ids()[1]; local c = id and n.state.status_counts(id, { buffer = vim.fn.bufnr([[main.fake]]) }); return c and (c.passed .. [[/]] .. c.failed) or [[none]] end)()")'
+tm send-keys 6G ' tr'
+wait=30 want "$counts" 1/0 "Space t r runs the test: passed"
+tm send-keys 8G ' tr'
+wait=30 want "$counts" 1/1 "a failing test: failed"
+want '&filetype' fake "the cursor stays in the code"
+tm send-keys 6G F9 6G ' td'
+wait=30 want "$frame" 6 "Space t d debugs the test: it stops at its breakpoint"
+tm send-keys F5
+want "$nosession" true "F5 runs it to its end"
+tm send-keys ':e main.fake' Enter 6G F9
+want 'luaeval("#(require([[dap.breakpoints]]).get()[vim.fn.bufnr([[main.fake]])] or {})")' 0 "F9 removes the breakpoint"
+# the server's code lens
+tm send-keys 3G
+want 'maparg(" cl", "n", 0, 1)->get("desc", "")' 'Run the code lens of the line' "Space c l where the server has code lenses"
+tm send-keys ' cl'
+want 'get(g:, "lens_ran", "")' fake.shout "it runs the lens of the line"
+# the project's formatter on save
+tm send-keys ':e shout.txt' Enter ':w' Enter
+want 'join(readfile("shout.txt"))' QUIET "saving formats with the .nvim.lua's formatter"
+tm send-keys ':e main.fake' Enter
+want '&filetype' fake "back in the code"
+# the note's first two words
 note='luaeval("(((_G.notes[#_G.notes] or {})[1] or [[]]):match([[^%a+ ?%a*]]) or [[]])")'
 # the quickfix list's entries with a file, as file:line
 qf='luaeval("vim.iter(vim.fn.getqflist()):filter(function(e) return e.valid == 1 and e.bufnr > 0 end):map(function(e) return vim.api.nvim_buf_get_name(e.bufnr) .. [[:]] .. e.lnum end):join([[ ]])")'
 qfwin='luaeval("vim.fn.getqflist({ winid = 0 }).winid ~= 0")'
 tm send-keys ' mb'
-wait=120 want "$note" 'Build failed' "Space m b builds: it fails"
-want "$qf" "$PWD/ws/app/src/main.rs:3" "the quickfix list has the error at its file and line"
+wait=30 want "$note" 'Build failed' "Space m b runs the .nvim.lua's build: it fails"
+want "$qf" "$PWD/proj/main.fake:3" "the error at its file and line (vim.g.build_efm)"
 want "$qfwin" true "the quickfix list opens"
-want '&filetype' rust "the cursor stays in the code"
-sed -i 's/answer \* nope/answer * 2/' ws/app/src/main.rs
+want '&filetype' fake "the cursor stays in the code"
+sed -i 's/answer \* nope/answer * 2/' proj/main.fake
 tm send-keys ' mb'
-wait=120 want "$note" 'Build succeeded' "fixed, the build succeeds"
+wait=30 want "$note" 'Build succeeded' "fixed, the build succeeds"
 want "$qf" '' "the quickfix list has no error"
 want "$qfwin" false "and is closed"
-# the nearest marker picks the command; in one directory a Makefile wins over
-# flake.nix (every project has a flake, for its dev shell)
+# without vim.g.build_cmd the nearest marker picks the command; in one
+# directory a Makefile wins over flake.nix (every project has a flake, for
+# its dev shell)
+tm send-keys ':unlet g:build_cmd g:build_efm' Enter
 mkdir -p fl/sub
 printf 'all:\n\ttouch built\n' >fl/Makefile
 cp fl/Makefile fl/sub/
@@ -742,32 +832,30 @@ want "$note" 'Build succeeded' "it succeeds"
 tm send-keys ":e $PWD/fl/x.txt" Enter ' mb'
 want "filereadable('$PWD/fl/built')" 1 "a Makefile next to a flake.nix: make"
 want "$note" 'Build succeeded' "it succeeds"
-tm send-keys ":e $PWD/ws/app/src/main.rs" Enter
-want '&filetype' rust "back in the code"
-# the project's command (vim.b over vim.g) and errorformat
-tm send-keys ":let g:build_cmd = 'exit 0' | let b:build_cmd = 'echo app/Cargo.toml:3:1: boom; exit 1' | let b:build_efm = '%f:%l:%c: %m'" Enter
+tm send-keys ":e $PWD/proj/main.fake" Enter
+want '&filetype' fake "back in the code"
+# vim.b over vim.g, also for the errorformat; the build runs at the project's
+# marker, and its relative paths are read from there, not from Neovim's directory
+touch proj/Makefile
+mkdir -p proj/sub
+tm send-keys ':cd sub' Enter
+tm send-keys ":let g:build_cmd = 'exit 0' | let b:build_cmd = 'echo main.fake:3:1: boom; exit 1' | let b:build_efm = '%f:%l:%c: %m'" Enter
 tm send-keys ' mb'
 want "$note" 'Build failed' "vim.b.build_cmd wins"
-want "$qf" "$PWD/ws/app/Cargo.toml:3" "parsed with vim.b.build_efm, relative to the root"
+want "$qf" "$PWD/proj/main.fake:3" "parsed with vim.b.build_efm, relative to the directory it ran in"
+tm send-keys ':cd ..' Enter
+rm proj/Makefile
 tm send-keys ':unlet b:build_cmd' Enter ' mb'
 want "$note" 'Build succeeded' "then vim.g.build_cmd"
-# dotnet (an SDK isn't needed): an error at a position is an entry; output
-# without one (restore, MSBuild, no dotnet) goes into the list as it is
-mkdir dn
-touch dn/App.csproj
-echo 'class P {}' >dn/Program.cs
-printf '%s\n' "$PWD/dn/App.csproj : error NU1101: Unable to find package Nope. [$PWD/dn/App.csproj]" \
-  'MSBUILD : error MSB1011: more than one project file' 'sh: dotnet: not found' >dn/raw.txt
-printf '%s\n' "$PWD/dn/Program.cs(3,5): error CS1002: ; expected [$PWD/dn/App.csproj]" >dn/pos.txt
+# output without an error at a position (a missing tool, a failed restore)
+# goes into the list as it is
+printf '%s\n' 'sh: tool: not found' 'error: something went wrong' >proj/raw.txt
 qftext='luaeval("vim.iter(vim.fn.getqflist()):map(function(e) return e.text end):join([[|]])")'
-tm send-keys ":e $PWD/dn/Program.cs" Enter ":let b:build_cmd = 'cat raw.txt; exit 1'" Enter ' mb'
-want "$note" 'Build failed' "a failed dotnet build"
-want "$qftext" "$(paste -sd'|' dn/raw.txt)" "without positions: its output in the quickfix list"
+tm send-keys ":let b:build_cmd = 'cat raw.txt; exit 1'" Enter ' mb'
+want "$note" 'Build failed' "a failed build"
+want "$qftext" "$(paste -sd'|' proj/raw.txt)" "without positions: its output in the quickfix list"
 want "$qfwin" true "which opens"
-tm send-keys ":let b:build_cmd = 'cat pos.txt; exit 1'" Enter ' mb'
-want "$qf" "$PWD/dn/Program.cs:3" "an error at a position: an entry (dotnet's errorformat)"
-tm send-keys ":e $PWD/ws/app/src/main.rs" Enter
-want '&filetype' rust "back in the code"
+tm send-keys ':unlet b:build_cmd b:build_efm' Enter
 # until process $1 is gone (a zombie counts)
 dead() {
   local until=$((SECONDS + 10))
@@ -783,23 +871,26 @@ dead() {
 ex 'luaeval("vim.api.nvim_create_autocmd([[User]], { pattern = [[BuildFinished]], callback = function() vim.g.finished = (vim.g.finished or 0) + 1 end }) and 0")' >/dev/null
 builds_failed='luaeval("#vim.tbl_filter(function(n) return n[1]:find([[Build failed]], 1, true) ~= nil end, _G.notes)")'
 ex "execute('let g:failed = $builds_failed')" >/dev/null
-pids="filereadable('$PWD/ws/sleep.pid') ? len(readfile('$PWD/ws/sleep.pid')) : 0"
+pids="filereadable('$PWD/proj/sleep.pid') ? len(readfile('$PWD/proj/sleep.pid')) : 0"
 tm send-keys ":let g:build_cmd = 'sleep 30 & echo \$! >>sleep.pid; wait'" Enter ' mb'
 want "$pids" 1 "a long build runs"
 want "$note" 'Building' "and says so"
 tm send-keys ' mb'
 want "$pids" 2 "building again starts a new one"
-dead "$(sed -n 1p ws/sleep.pid)" "building again stops the running build"
+dead "$(sed -n 1p proj/sleep.pid)" "building again stops the running build"
 tm send-keys ' ms'
-dead "$(sed -n 2p ws/sleep.pid)" "Space m s stops the build"
+dead "$(sed -n 2p proj/sleep.pid)" "Space m s stops the build"
 want "$note" 'Build stopped' "and says so"
 want 'get(g:, "finished")' 2 "both builds have ended"
 want "$builds_failed - g:failed" 0 "a stopped build reports no failure"
+term_has() {
+  echo "luaeval(\"vim.iter(vim.api.nvim_list_bufs()):any(function(b) return vim.bo[b].buftype == [[terminal]] and table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), [[ ]]):find([[$1]], 1, true) ~= nil end)\")"
+}
 # the check: in a terminal split, the cursor stays in the code
 tm send-keys ":let g:check_cmd = 'echo check \$((6*7))'" Enter ' mc'
 want "$(term_has 'check 42')" true "Space m c runs vim.g.check_cmd in a terminal"
 want "$note" 'Check passed' "and reports the result"
-want '&filetype' rust "the cursor stays in the code"
+want '&filetype' fake "the cursor stays in the code"
 tm send-keys ":let g:check_cmd = 'seq 100; echo again \$((6*7))'" Enter ' mc'
 want "$(term_has 'again 42')" true "Space m c again"
 screen 'again 42' "the split shows the end of the output"
@@ -813,7 +904,7 @@ want "$failed" 0 "no failure"
 tm send-keys ' mt'
 want '&buftype' terminal "Space m t opens the terminal"
 want 'mode()' t "in Terminal mode"
-want 'luaeval("vim.uv.fs_readlink([[/proc/]] .. vim.fn.jobpid(vim.bo.channel) .. [[/cwd]])")' "$PWD/ws" \
+want 'luaeval("vim.uv.fs_readlink([[/proc/]] .. vim.fn.jobpid(vim.bo.channel) .. [[/cwd]])")' "$PWD/proj" \
   "its shell runs in the project"
 ex 'execute("let g:tb = bufnr()")' >/dev/null
 tm send-keys "echo \$((6*7))x" Enter
@@ -836,7 +927,7 @@ want 'bufnr() == g:tb' 1 "open again"
 tm send-keys C-\\ C-n ':only' Enter
 want 'winnr("$") . &buftype' 1terminal "the terminal alone in the tab"
 tm send-keys ' mt'
-want '&filetype' rust "Space m t shows the code in its place"
+want '&filetype' fake "Space m t shows the code in its place"
 want 'jobwait([getbufvar(g:tb, "&channel")], 0)[0]' -1 "the shell still runs"
 tm send-keys ' mt'
 want 'bufnr() == g:tb' 1 "Space m t opens it again"
@@ -846,62 +937,5 @@ want 'len(win_findbuf(g:tb))' 0 "Ctrl-/ closes it"
 tm send-keys ' mb'
 want "$pids" 3 "a long build runs"
 ex 'execute("qa!")' >/dev/null 2>&1 || true
-dead "$(sed -n 3p ws/sleep.pid)" "quitting Neovim stops the build"
-
-# C#: easy-dotnet.nvim with its server EasyDotnet from Nix (pkgs/easydotnet).
-# No .NET SDK here: a dotnet that logs its arguments and fails, as a dotnet
-# too old for the tool would. Nothing installs the tool (dotnet tool install),
-# roslyn_ls stays the one C# language server.
-mkdir -p cs/T stub
-printf '%s\n' '<Solution>' '  <Project Path="T/T.csproj" />' '</Solution>' >cs/app.slnx
-printf '%s\n' '<Project Sdk="Microsoft.NET.Sdk">' '</Project>' >cs/T/T.csproj
-printf '%s\n' 'namespace T;' '' 'public class UnitTest' '{' '}' >cs/T/UnitTest.cs
-printf '#!%s\necho "$*" >>%s\nexit 1\n' "$(command -v bash)" "$PWD/dotnet.log" >stub/dotnet
-printf '#!%s\nexec sleep 300\n' "$(command -v bash)" >stub/roslyn-language-server
-chmod +x stub/*
-marker="$XDG_DATA_HOME/nvim/easy-dotnet/easy_dotnet_installed"
-# the language servers enabled for C# files
-cs_servers='luaeval("vim.iter(vim.tbl_keys(vim.lsp._enabled_configs)):filter(function(n) return vim.tbl_contains(vim.lsp.config[n] and vim.lsp.config[n].filetypes or {}, [[cs]]) end):join([[,]])")'
-loud='luaeval("vim.iter(_G.notes):filter(function(n) return n[2] >= vim.log.levels.WARN end):map(function(n) return n[1] end):join([[ / ]])")'
-tm new-session -d -s cs -c "$PWD/cs" -x 120 -y 40 env PATH="$PWD/stub:$PATH" "$nvim" --listen "$sock.c" --cmd "$record" -u "$init" T/UnitTest.cs
-sock=$sock.c
-want '&filetype' cs "a C# file"
-want 'exists(":Dotnet")' 2 "easy-dotnet's :Dotnet"
-want 'executable("dotnet-easydotnet")' 1 "its server, EasyDotnet, is on nvim's PATH"
-want "$cs_servers" roslyn_ls "roslyn_ls is the one C# language server, not easy-dotnet's"
-want 'luaeval("vim.iter(require([[neotest.config]]).adapters):map(function(a) return a.name end):join([[,]])")' \
-  rustaceanvim,easy-dotnet "neotest runs C# tests through easy-dotnet"
-want 'maparg("<Space>nt", "n", 0, 1)->get("desc", "")' 'Test runner' "Space n t in a C# file"
-want 'luaeval("vim.iter(require([[dap]]).configurations.cs):map(function(c) return c.name end):join([[,]])")' \
-  'Build and debug' "F5 starts its build and debug, no entry of easy-dotnet's to pick"
-want 'luaeval("require([[dap]]).adapters[ [[easy-dotnet]] ] ~= nil")' true "the runner's debug adapter is there"
-want 'luaeval("#vim.api.nvim_get_autocmds({ event = [[BufReadPost]], pattern = [[*.cs]] })")' 0 \
-  "no namespace and class written into a new, empty .cs file"
-tm send-keys ':Dotnet _server update' Enter
-settle
-sleep 2 # the install would follow the failed version check
-! grep -q tool dotnet.log 2>/dev/null || {
-  echo "FAIL: easy-dotnet ran dotnet $(grep tool dotnet.log)" >&2
-  exit 1
-}
-[ ! -e "$marker" ] || {
-  echo "FAIL: easy-dotnet wrote its install marker" >&2
-  exit 1
-}
-want 'luaeval("_G.notes[#_G.notes][1]:find([[from Nix]], 1, true) ~= nil")' true ":Dotnet _server update says where the server comes from"
-ex 'execute("qa!")' >/dev/null 2>&1 || true
-sock=${sock%.c}
-# without any dotnet: silent; the server starts offline on its own runtime
-# (and then reports that it finds no SDK to load the solution with)
-tm new-session -d -s cs2 -c "$PWD/cs" -x 120 -y 40 "$nvim" --listen "$sock.d" --cmd "$record" -u "$init" T/UnitTest.cs
-sock=$sock.d
-want 'executable("dotnet")' 0 "no dotnet"
-want '&filetype' cs "a C# file"
-settle
-want "$loud" '' "no warning or error messages"
-want 'execute("messages")->stridx("Coroutine failed")' -1 "no error from easy-dotnet"
-tm send-keys ':Dotnet _server start' Enter
-wait=60 want 'luaeval("require([[easy-dotnet.rpc.server]]).ready")' true "its server starts"
-ex 'execute("qa!")' >/dev/null 2>&1 || true
-sock=${sock%.d}
+dead "$(sed -n 3p proj/sleep.pid)" "quitting Neovim stops the build"
 echo ok

@@ -76,9 +76,9 @@ Keys run in Normal mode; Esc always gets you there.
   Space c o    there: take ours (c t theirs, c b both)
   :w  q        save the result, back: it is staged
 
-# Debug (needs lldb or netcoredbg in the dev shell)
+# Debug (needs the project's debugger setup)
   F9           breakpoint on this line (Space d B: if ...)
-  F5           build and start; later: run on
+  F5           start (asks which); later: run on
   F10  F11     next line / into the function
   Shift-F11    out of the function
   Space d r    run to the cursor
@@ -87,7 +87,7 @@ Keys run in Normal mode; Esc always gets you there.
   Space d v    show / hide the panel (S W B T E R: tabs)
   Space d      all of these, if the F-keys don't work
 
-# Tests (Rust: rust-analyzer; C#: a solution, Space n t)
+# Tests (needs the project's test setup)
   Space t r    run the test under the cursor
   Space t f    run the tests of the file
   Space t a    run all tests
@@ -96,25 +96,6 @@ Keys run in Normal mode; Esc always gets you there.
   Space t o    the output of the test
   Space t p    the output of every run
   Space t q    stop the tests
-
-# Rust (needs rust-analyzer in the dev shell)
-  Space r r    run: the program, an example
-  Space r t    tests: pick one, run it
-  Space r d    debug: the program, a test
-  Space r m    expand the macro
-  Space r e    explain the error
-  Space r x    the error as cargo prints it
-  Space r c    open Cargo.toml
-  Space r p    the parent module
-  Space r u    in Cargo.toml: update the crate
-  Space r U    in Cargo.toml: newest version
-
-# C# (needs dotnet in the dev shell)
-  Space n t    the test runner: r run, R all, d debug
-  Space n r    run a project
-  Space n a    add a NuGet package
-  Space n s    the user secrets
-  Space n n    every :Dotnet command
 
 # Build and terminal
   Space m b    build; the errors in a list (Enter jumps)
