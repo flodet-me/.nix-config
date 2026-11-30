@@ -14,6 +14,7 @@
       "*.swp"
       "*~"
       ".DS_Store"
+      ".playwright-mcp/" # Playwright MCP's snapshots and logs, in the session's project root
     ];
     includes = [
       {
