@@ -30,6 +30,7 @@ switch-review [HOST]                       # prefetch the tree, build exactly it
 claude-plugins-sync                        # install declared Claude Code plugins now (docs/claude-code.md)
 
 # On the workstations' PATH (home-manager)
+opencode                                   # second coding agent on the self-hosted Qwen (docs/opencode.md)
 winvm help                                 # Windows test VMs on QEMU/KVM (pkgs/winvm/README.md); data in WINVM_HOME
 ```
 
