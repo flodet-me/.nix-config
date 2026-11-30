@@ -8,23 +8,29 @@ let
   claude = ../claude-code;
 
   # Claude Code name -> opencode, in every generated text. checks.opencode
-  # fails on a Claude Code tool name left in the output.
-  replace =
-    lib.replaceStrings
-      [
-        "`run_in_background`"
-        "SendMessage"
-        "die at 10 minutes"
-        ".claude/agents/"
-        ".claude/skills/"
-      ]
-      [
-        "`background: true` (shell tool)"
-        "the `subagent` tool with its `sessionID`"
-        "die at their timeout (2 minutes)"
-        ".opencode/agents/"
-        ".opencode/skills/"
-      ];
+  # fails on a Claude Code tool name left in the output; a name no source
+  # contains any more fails the evaluation (`unused`).
+  mapping = {
+    "`run_in_background`" = "`background: true` (shell tool)";
+    "SendMessage" = "the `subagent` tool with its `sessionID`";
+    "die at 10 minutes" = "die at their timeout (2 minutes)";
+    ".claude/agents/" = ".opencode/agents/";
+    ".claude/skills/" = ".opencode/skills/";
+  };
+  replace = lib.replaceStrings (lib.attrNames mapping) (lib.attrValues mapping);
+  sources = lib.concatMapStrings builtins.readFile (
+    [
+      (claude + "/personal.md")
+      (claude + "/skills/factory/SKILL.md")
+    ]
+    ++ map (a: claude + "/agents/${a}.md") agentNames
+  );
+  unused = lib.filter (from: !lib.hasInfix from sources) (lib.attrNames mapping);
+  agentNames = [
+    "implementer"
+    "reviewer"
+    "ux-reviewer"
+  ];
 
   note = ''
     ## In opencode
@@ -172,8 +178,11 @@ let
       ${note}
       ${replace src.body}'';
 in
+assert lib.assertMsg (
+  unused == [ ]
+) "opencode: mapping for ${toString unused}, which no Claude Code file contains";
 {
-  agents = lib.genAttrs [ "implementer" "reviewer" "ux-reviewer" ] agent;
+  agents = lib.genAttrs agentNames agent;
   # consult-codex is Claude Code's only (Codex is authorized for Claude)
   skills = lib.genAttrs [ "factory" ] skill;
   rules = replace (builtins.readFile (claude + "/personal.md")) + "\n" + note;

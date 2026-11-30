@@ -64,12 +64,13 @@ project file.
 Some switches only exist as environment variables; the installed `opencode`
 is a wrapper (`wrapper.nix`) that sets them:
 
-| Variable                           | Effect                                                                                     |
-| ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| `OPENCODE_DISABLE_MODELS_FETCH=1`  | no model catalog refresh from models.opencode.ai (the catalog bundled in the binary stays) |
-| `OPENCODE_DISABLE_CLAUDE_CODE=1`   | no skills from `~/.claude` or a project's `.claude`                                        |
-| `OPENCODE_DISABLE_FREE_MODELS=1`   | no hosted free models                                                                      |
-| `OPENCODE_DISABLE_AUTOUPDATE=true` | set by nixpkgs' own wrapper: no update check                                               |
+| Variable                                     | Effect                                                                                                            |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `OPENCODE_DISABLE_MODELS_FETCH=1`            | no model catalog refresh from models.opencode.ai (the catalog bundled in the binary stays)                        |
+| `OPENCODE_DISABLE_CLAUDE_CODE=1`             | no skills from `~/.claude` or a project's `.claude`                                                               |
+| `OPENCODE_DISABLE_FREE_MODELS=1`             | no hosted free models                                                                                             |
+| `OPENCODE_DISABLE_AUTOUPDATE=true`           | set by nixpkgs' own wrapper: no update check                                                                      |
+| `GIT_*` of `claude-code/settings.json` `env` | the agents' git identity, unsigned (`Merge Goblin`, `commit.gpgsign=false`): opencode commits as Claude Code does |
 
 ## Agents and skills
 
@@ -100,7 +101,8 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
 - **Mapping** (every generated text): `run_in_background` → the shell tool's
   `background: true`; `SendMessage` → the `subagent` tool with the agent's
   `sessionID`; "die at 10 minutes" → their timeout (2 minutes);
-  `.claude/agents/`, `.claude/skills/` → `.opencode/...`. A one-line HTML
+  `.claude/agents/`, `.claude/skills/` → `.opencode/...`; a mapped name that
+  no source contains any more fails the evaluation. A one-line HTML
   comment (a note for maintainers) is dropped. Everything else is explained
   by a note ("In opencode") above each body and at the end of `AGENTS.md`:
   Bash is `shell`; spawning an agent is the `subagent` tool; skills load

@@ -156,9 +156,13 @@ run subagents "$work/project" "$(jq -nc --arg p "$work/project" --arg r "$review
   {name: "subagent", unless: [$r, $i], arguments: {agent: "implementer", description: "Build", prompt: "Build it"}},
   {name: "write", if: $r, arguments: {path: "\($p)/reviewer-wrote.txt", content: "x"}},
   {name: "read", if: $r, arguments: {path: "\($p)/.env"}},
-  {name: "write", if: $i, arguments: {path: "\($p)/implementer-wrote.txt", content: "x"}}]')" allowed
+  {name: "write", if: $i, arguments: {path: "\($p)/implementer-wrote.txt", content: "x"}},
+  {name: "shell", if: $i, arguments: {command: "git commit --allow-empty -q -m implementer"}}]')" allowed
 [ ! -e project/reviewer-wrote.txt ] || fail "the reviewer wrote a file"
 [ -f project/implementer-wrote.txt ] || fail "the implementer did not write its file"
+# Claude Code's git identity (settings.json env), unsigned
+[ "$(git -C project log -1 --format='%an <%ae> %s' 2>&1)" = "Merge Goblin <develop@flodet.me> implementer" ] ||
+  fail "the implementer did not commit as the agent: $(git -C project log -1 --format='%an <%ae> %s' 2>&1)"
 # a denied action's tools are not offered at all
 tools() {
   jq -c --arg m "$1" 'select(.body.tools and ([.body.messages[] | select(.role == "system")] | tostring | contains($m))) |

@@ -207,7 +207,14 @@ let
   };
 in
 {
-  home.packages = [ (pkgs.callPackage ./wrapper.nix { }) ];
+  home.packages = [
+    (pkgs.callPackage ./wrapper.nix {
+      # commits as the agent, unsigned: Claude Code's git environment
+      env =
+        lib.filterAttrs (n: _: lib.hasPrefix "GIT_" n)
+          (lib.importJSON ../claude-code/settings.json).env;
+    })
+  ];
 
   xdg.configFile = {
     "opencode/opencode.json".text = builtins.toJSON settings;
