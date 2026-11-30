@@ -208,7 +208,7 @@ Keys (leader is Space; `which-key` shows the rest):
 | `<leader>gd`, `<leader>gh`                                         | every change of the work tree and the index (codediff), the history of the file                                      |
 | `<leader>co` / `ct` / `cb` / `cx` (codediff's conflict view)       | take ours, theirs, both, the base (upper case: every conflict of the file); `]x` / `[x` next/previous conflict       |
 | `<leader>u`                                                        | undo tree                                                                                                            |
-| `F5` / `<leader>dc`, `S-F5` / `<leader>dq`                         | debug: build and start or continue, stop                                                                             |
+| `F5` / `<leader>dc`, `S-F5` / `<leader>dq`                         | debug: start (the project's configurations) or continue, stop                                                        |
 | `F9` / `<leader>db`, `<leader>dB`                                  | breakpoint, breakpoint with a condition                                                                              |
 | `F10` / `<leader>dn`, `F11` / `<leader>di`, `S-F11` / `<leader>do` | step over, into, out                                                                                                 |
 | `<leader>dr`, `<leader>dl`, `<leader>dw`, `<leader>dv`             | run to the cursor, run the last again, watch the word, panel                                                         |
