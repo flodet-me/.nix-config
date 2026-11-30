@@ -67,8 +67,11 @@ restart` (its background service keeps the old binary and environment). The
   settings, and a project config can change settings (not policies): the
   shell is as open as Claude Code's.
 - opencode names files inside the session's directory by relative paths, so
-  the path denies are generated in every relative form; they over-deny the
-  same relative paths in projects (opencode.md, Permissions).
+  the path denies also get the relative forms that start at a dot component
+  or at `/`; a project's own dot folders of those names (`.ssh/`,
+  `.config/gh/`, ...) are denied too, plain folders (`agents/`, `secrets/`)
+  are not, and a session started inside a denied directory is not covered
+  (opencode.md, Permissions).
 - The personal rules name Claude Code skills and commands; opencode gets a
   note to follow their intent; O2 brings the factory skill and agents.
 - opencode's bundled model catalog (models.dev snapshot) stays at the

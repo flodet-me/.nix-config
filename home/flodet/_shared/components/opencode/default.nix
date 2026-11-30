@@ -71,22 +71,30 @@ let
   # its own config: an opencode.jsonc next to opencode.json would be loaded
   # too and could change settings (not policies: the first-loaded file's
   # policy wins), as Claude's own Edit denies keep Claude off its settings
-  ownConfig = [ "edit:${config.xdg.configHome}/opencode/*" ];
+  # (and from a session in ~/.config, its config files by name)
+  ownConfig = [
+    "edit:${config.xdg.configHome}/opencode/*"
+    "edit:opencode/opencode.json*"
+    "edit:opencode/service.json"
+  ];
   # opencode matches a file inside the session's directory or its git
   # worktree by its path relative to that directory (core/src/file-access.ts),
-  # so an absolute rule also gets the forms the path takes there: every
-  # suffix (`b/c/*`, `c/*`), each also after `../` (`*../c/*`), and a dotfile's
-  # bare name. They also match the same relative path in any project.
+  # so an absolute rule also gets the forms the path takes there: the whole
+  # path from / (`home/flodet/.ssh/*`) and each suffix that starts at a dot
+  # component (`.ssh/*`, `.config/gh/*`, `.netrc`), each also after `../`
+  # (`*../.ssh/*`). Never a plain suffix (`agents/*`, `secrets/*`): that
+  # would deny ordinary project folders, and a project cannot lift a policy.
   relative =
     rule:
     let
       m = builtins.match "([a-z]+):/(.*)" rule;
       action = builtins.elemAt m 0;
       parts = lib.splitString "/" (builtins.elemAt m 1);
-      name = lib.last parts;
-      suffixes =
-        map (k: lib.concatStringsSep "/" (lib.drop k parts)) (lib.range 0 (builtins.length parts - 2))
-        ++ lib.optional (lib.hasPrefix "." name) name;
+      # the whole path only from 3 components: `etc/*` is a project folder too
+      starts = lib.filter (
+        k: (k == 0 && builtins.length parts >= 3) || lib.hasPrefix "." (builtins.elemAt parts k)
+      ) (lib.range 0 (builtins.length parts - 1));
+      suffixes = map (k: lib.concatStringsSep "/" (lib.drop k parts)) starts;
     in
     if m == null then
       [ rule ]

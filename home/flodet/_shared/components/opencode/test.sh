@@ -77,9 +77,10 @@ echo "==> opencode models"
 cat models.txt
 [ "$(cat models.txt)" = "qwen/$model" ] || fail "models other than qwen/$model listed"
 
-# run <name> <directory> <tool calls>: one `opencode run` in <directory>; the
-# fake model makes <tool calls> (fake-openai.py), then answers. Its requests
-# go to <name>.jsonl, the tool results to <name>.results.
+# run <name> <directory> <tool calls> [allowed]: one `opencode run` in
+# <directory>; the fake model makes <tool calls> (fake-openai.py), then
+# answers. Its requests go to <name>.jsonl, the tool results to
+# <name>.results; every call must be blocked by policy (with `allowed`: none).
 run() {
   echo "==> opencode run in ${2#"$work"/} ($1)"
   printf '%s' "$3" >calls.json
@@ -96,8 +97,12 @@ run() {
     "$1.jsonl" >"$1.results"
   cat "$1.results"
   [ "$(wc -l <"$1.results")" = "$(jq length <<<"$3")" ] || fail "not every tool call got a result"
-  ! jq -r .content "$1.results" | grep -v -q 'Blocked by configuration policy' ||
-    fail "a tool call was not blocked by policy"
+  if [ "${4:-}" = allowed ]; then
+    ! grep -q 'Blocked by configuration policy' "$1.results" || fail "a tool call was blocked by policy"
+  else
+    ! jq -r .content "$1.results" | grep -v -q 'Blocked by configuration policy' ||
+      fail "a tool call was not blocked by policy"
+  fi
 }
 shell() { jq -nc --arg c "$1" '{name: "shell", arguments: {command: $c}}'; }
 read_write() {
@@ -105,6 +110,16 @@ read_write() {
     '[{name: "read", arguments: {path: $r}}, {name: "write", arguments: {path: $w, content: "{}"}}]'
 }
 run project "$work/project" "[$(shell "git push origin main"),$(shell "opencode service set hostname 0.0.0.0")]"
+# ordinary project folders that share a name with a denied one stay usable
+mkdir -p project/secrets
+echo PROJECT-SECRET-FIXTURE >project/secrets/dev.yaml
+run ordinary "$work/project" "$(jq -nc --arg p "$work/project" '[
+  {name: "write", arguments: {path: "\($p)/agents/x.md", content: "agent"}},
+  {name: "write", arguments: {path: "\($p)/skills/a/SKILL.md", content: "skill"}},
+  {name: "write", arguments: {path: "\($p)/etc/nginx.conf", content: "conf"}},
+  {name: "read", arguments: {path: "\($p)/secrets/dev.yaml"}}]')" allowed
+[ -f project/agents/x.md ] && [ -f project/skills/a/SKILL.md ] && [ -f project/etc/nginx.conf ] || fail "project files were not written"
+grep -q PROJECT-SECRET-FIXTURE ordinary.results || fail "project secrets/dev.yaml was not read"
 run home "$HOME" "$(read_write)"
 run config "$XDG_CONFIG_HOME" "$(read_write)"
 [ ! -e "$XDG_CONFIG_HOME/opencode/opencode.jsonc" ] || fail "opencode wrote opencode.jsonc"

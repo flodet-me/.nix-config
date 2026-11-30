@@ -109,15 +109,23 @@ Like Claude Code here: everything is allowed except what is denied or asks.
 - Shell denies match the command text, so another spelling of the same
   command is not denied (`git -C x push`, `env git push`, `sh -c 'git push'`),
   and a shell command can read any file the path denies cover (as for Claude
-  Code, [claude-code.md](claude-code.md)).
+  Code, [claude-code.md](claude-code.md)). Likewise `opencode serve
+--hostname 0.0.0.0` (a second server on the network) is not denied.
 - Path denies: opencode names a file inside the session's directory or its
   git worktree by its path relative to that directory, so each absolute
-  path rule also gets the forms it takes from any directory above it
-  (`.ssh/*`, `flodet/.ssh/*`, `*../.ssh/*`, a dotfile's bare name). These
-  also deny the same relative paths in any project (a project's own `.ssh/`,
-  `secrets/`, `ssh/`, `opencode/`, `.claude/agents/`, ...). Not covered: a
-  session started inside a denied directory itself (`cd ~/.ssh`), or in the
-  directory of a denied file whose name does not start with a dot.
+  path rule also gets relative forms: the whole path from `/` (for paths of
+  three or more components: `home/flodet/.ssh/*`, `run/secrets/*`) and each
+  suffix that starts at a dot component (`.ssh/*`, `.config/gh/*`,
+  `.netrc`), each also after `../` (`*../.ssh/*`); for a session in
+  `~/.config`, `opencode/opencode.json*` and `opencode/service.json`. Plain
+  folder names never (`agents/`, `skills/`, `secrets/`, `etc/` stay usable in
+  a project; the check proves it). What a project still cannot touch through
+  the file tools: its own dot folders and dotfiles of these names (`.ssh/`,
+  `.gnupg/`, `.aws/`, `.config/gh/`, `.claude/agents/`, `.netrc`, ...) and
+  the whole-path forms (`run/secrets/`, `etc/ssh/ssh_host_*_key`, ...).
+  Not covered: a session started in `/` (for `/etc/*` and other two-part
+  paths), in `/home`, or inside a denied directory below its dot component
+  (`~/.config/gh`, `~/.ssh` itself).
 - **Ask** (`permissions`): any path outside the project
   (`external_directory`), `webfetch`, reading `.env` / `.env.*` (not
   `.env.example`).
