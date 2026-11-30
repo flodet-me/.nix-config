@@ -295,7 +295,8 @@ a plugin (one vendored, pinned skill instead).
 
 Assumptions: "should be considered" means the factory weighs it for every goal and proposes it when it pays off,
 instead of running it always; the stage is part of the factory, not a separate workflow; it waits for G-20 P3b,
-which edits the same factory and opencode files.
+which edits the same factory and opencode files. "Codex gets it if it has skills": Codex has a skills directory,
+but this repo uses Codex only as a read-only reviewer (consult-codex) and deploys no Codex skills, so it gets none.
 
 | Item | What                                                                          | Status | Commit |
 | ---- | ----------------------------------------------------------------------------- | ------ | ------ |
