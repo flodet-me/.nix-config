@@ -629,14 +629,27 @@ cat >proj/.nvim.lua <<'EOF'
 vim.g.project_setup = 1
 vim.filetype.add({ extension = { fake = 'fake' } })
 local root = vim.fn.getcwd()
--- a language server for *.fake, in-process: it answers initialize, every other request with an empty list
+-- a language server for *.fake, in-process: it answers initialize, a code
+-- lens on line 3 whose command sets g:lens_ran, every other request with an empty list
+local caps = {
+  definitionProvider = true,
+  documentSymbolProvider = true,
+  codeLensProvider = {},
+  executeCommandProvider = { commands = { 'fake.shout' } },
+}
+local lens = { range = { start = { line = 2, character = 0 }, ['end'] = { line = 2, character = 6 } }, command = { title = 'shout', command = 'fake.shout' } }
 vim.lsp.config('fake', {
   cmd = function(dispatchers)
     local closing, id = false, 0
     return {
-      request = function(method, _, callback)
+      request = function(method, params, callback)
         id = id + 1
-        local result = method == 'initialize' and { capabilities = { definitionProvider = true, documentSymbolProvider = true } } or {}
+        local result = method == 'initialize' and { capabilities = caps } or method == 'textDocument/codeLens' and { lens } or {}
+        if method == 'workspace/executeCommand' then
+          vim.schedule(function()
+            vim.g.lens_ran = params.command
+          end)
+        end
         vim.schedule(function()
           callback(nil, result)
         end)
@@ -697,7 +710,9 @@ require('neotest').setup_project(root, {
       build_spec = function(args)
         local pos = args.tree:data()
         if pos.type == 'test' then
-          return { command = { 'sh', '-c', '[ "$1" = passes ]', 'test', pos.name }, context = { id = pos.id } }
+          -- Space t d: the debug adapter runs the file and stops at its breakpoint
+          local strategy = args.strategy == 'dap' and { name = 'Fake: test', type = 'fake', request = 'launch', program = pos.path } or nil
+          return { command = { 'sh', '-c', '[ "$1" = passes ]', 'test', pos.name }, context = { id = pos.id }, strategy = strategy }
         end
       end,
       results = function(spec, result)
@@ -770,6 +785,17 @@ wait=30 want "$counts" 1/0 "Space t r runs the test: passed"
 tm send-keys 8G ' tr'
 wait=30 want "$counts" 1/1 "a failing test: failed"
 want '&filetype' fake "the cursor stays in the code"
+tm send-keys 6G F9 6G ' td'
+wait=30 want "$frame" 6 "Space t d debugs the test: it stops at its breakpoint"
+tm send-keys F5
+want "$nosession" true "F5 runs it to its end"
+tm send-keys ':e main.fake' Enter 6G F9
+want 'luaeval("#(require([[dap.breakpoints]]).get()[vim.fn.bufnr([[main.fake]])] or {})")' 0 "F9 removes the breakpoint"
+# the server's code lens
+tm send-keys 3G
+want 'maparg(" cl", "n", 0, 1)->get("desc", "")' 'Run the code lens of the line' "Space c l where the server has code lenses"
+tm send-keys ' cl'
+want 'get(g:, "lens_ran", "")' fake.shout "it runs the lens of the line"
 # the project's formatter on save
 tm send-keys ':e shout.txt' Enter ':w' Enter
 want 'join(readfile("shout.txt"))' QUIET "saving formats with the .nvim.lua's formatter"
@@ -808,11 +834,17 @@ want "filereadable('$PWD/fl/built')" 1 "a Makefile next to a flake.nix: make"
 want "$note" 'Build succeeded' "it succeeds"
 tm send-keys ":e $PWD/proj/main.fake" Enter
 want '&filetype' fake "back in the code"
-# vim.b over vim.g, also for the errorformat
+# vim.b over vim.g, also for the errorformat; the build runs at the project's
+# marker, and its relative paths are read from there, not from Neovim's directory
+touch proj/Makefile
+mkdir -p proj/sub
+tm send-keys ':cd sub' Enter
 tm send-keys ":let g:build_cmd = 'exit 0' | let b:build_cmd = 'echo main.fake:3:1: boom; exit 1' | let b:build_efm = '%f:%l:%c: %m'" Enter
 tm send-keys ' mb'
 want "$note" 'Build failed' "vim.b.build_cmd wins"
 want "$qf" "$PWD/proj/main.fake:3" "parsed with vim.b.build_efm, relative to the directory it ran in"
+tm send-keys ':cd ..' Enter
+rm proj/Makefile
 tm send-keys ':unlet b:build_cmd' Enter ' mb'
 want "$note" 'Build succeeded' "then vim.g.build_cmd"
 # output without an error at a position (a missing tool, a failed restore)
