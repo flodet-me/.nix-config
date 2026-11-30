@@ -1,6 +1,6 @@
 ## Procedure: grilling, step by step
 
-Ask questions only in step 3 and step 5. Never ask the user for a fact you can look up.
+Ask the user only in steps 3, 5 and 6. Never ask the user for a fact you can look up.
 
 1. List the goal's open decisions: what it does, for whom, its limits, choices that are hard to undo. Write each as
    a question. A fact (what the code, files or tools hold) is not a question: look it up now.

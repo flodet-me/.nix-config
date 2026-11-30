@@ -30,7 +30,8 @@ let
       "";
     "external actions other than the authorized Codex consultation for personal coding" =
       "external actions";
-    " (`grill-me`, not superpowers' `brainstorming`)" = " (the `grill-me` skill)";
+    " (\"grill me\", \"plan it with me\": follow `~/.claude/skills/grill-me/SKILL.md`, not superpowers' `brainstorming`)" =
+      " (the `grill-me` skill)";
     # grill-me is Claude Code's user-only skill, read by path; opencode loads it
     "read `~/.claude/skills/grill-me/SKILL.md` and follow it" =
       "load the `grill-me` skill and follow it";
