@@ -21,8 +21,10 @@ nothing, stop.
 
 5. Append the goal to `"$main/docs/goals.md"` with the template of section 2. The `## Factory` section was missing:
    write it into `"$main/CLAUDE.md"` now. Commit both with the command of section 2.
-6. Two readings of the goal lead to different products: ask all questions at once, then wait. Otherwise write your
-   reading under Assumptions.
+6. The planning stage of section 2. The user asked for it: load the `grill-me` skill and follow it to its end; its
+   result is the entry's `Decisions:`. Otherwise, open product decisions or hard-to-reverse choices the user did not
+   make: offer it in one line, do not wait, and write your reading under Assumptions. In `opencode run` nobody can
+   answer: skip the stage and say in the final message that it was skipped.
 
 `## 3. Plan`:
 

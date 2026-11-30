@@ -26,13 +26,14 @@ for f in implementer reviewer ux-reviewer; do
   [ -f "$tree/agents/$f.md" ] || fail "no agent $f"
 done
 [ -f "$tree/skills/factory/SKILL.md" ] || fail "no factory skill"
+[ -f "$tree/skills/grill-me/SKILL.md" ] || fail "no grill-me skill"
 claude_only=$(grep -RnoE 'mcp__[a-z_]*|subagent_type|SendMessage|run_in_background|Agent tool|10 minutes' "$tree/agents" "$tree/skills" "$tree/AGENTS.md" || true)
 [ -z "$claude_only" ] || fail "Claude Code names in the generated files: $claude_only"
 
 # from-claude.nix: what exists only in Claude Code is dropped, not negated in
 # a note; language details come from each project (a rule whose key no
 # longer matches its source fails the evaluation, before this check runs)
-texts=("$rules" "$tree"/agents/*.md "$tree/skills/factory/SKILL.md")
+texts=("$rules" "$tree"/agents/*.md "$tree"/skills/*/SKILL.md)
 echo "==> generated texts: no Claude-only names, no language names"
 # shellcheck disable=SC2016 # literal backticks
 plugins=$(grep -noiE 'codex|superpowers|obsidian|impeccable|brain|auto memory|`run` skill|`isolation` option' "${texts[@]}" || true)
@@ -54,11 +55,12 @@ rendering=$(grep -nE '<!--| $' "${texts[@]}" || true)
 
 echo "==> step-by-step procedures (opencode/qwen) in the right texts"
 for want in \
-  "agents/implementer.md:test first;debugging;verify before reporting:the factory, step by step" \
-  "agents/reviewer.md:verify before reporting:test first;debugging;the factory, step by step" \
-  "agents/ux-reviewer.md::test first;debugging;verify before reporting;the factory, step by step" \
-  "skills/factory/SKILL.md:verify before reporting;the factory, step by step:test first;debugging" \
-  "AGENTS.md::test first;debugging;verify before reporting;the factory, step by step"; do
+  "agents/implementer.md:test first;debugging;verify before reporting:the factory, step by step;grilling, step by step" \
+  "agents/reviewer.md:verify before reporting:test first;debugging;the factory, step by step;grilling, step by step" \
+  "agents/ux-reviewer.md::test first;debugging;verify before reporting;the factory, step by step;grilling, step by step" \
+  "skills/factory/SKILL.md:verify before reporting;the factory, step by step:test first;debugging;grilling, step by step" \
+  "skills/grill-me/SKILL.md:grilling, step by step:test first;debugging;verify before reporting;the factory, step by step" \
+  "AGENTS.md::test first;debugging;verify before reporting;the factory, step by step;grilling, step by step"; do
   IFS=: read -r file present absent <<<"$want"
   IFS=";" read -ra list <<<"$present"
   for p in "${list[@]}"; do
@@ -236,6 +238,9 @@ grep -q 'cannot ask the user for permission' subagents.results || fail "the revi
 jq -e --arg r "$reviewer" 'select([.body.messages[]? | select(.role == "system")] | tostring | contains($r)) |
   [.body.messages[] | select(.role == "system")] | tostring | contains("<id>factory</id>")' subagents.jsonl |
   grep -q true || fail "the factory skill is not offered to the reviewer"
+# grill-me too: Claude Code's copy is user-invocable only, opencode's factory loads it
+jq -e '[.body.messages[]? | select(.role == "system")] | tostring | contains("<id>grill-me</id>")' requests.jsonl |
+  grep -q true || fail "the grill-me skill is not offered"
 
 echo "==> requests"
 jq -c '{method, path, host, model: (.body.model? // null)}' requests.jsonl

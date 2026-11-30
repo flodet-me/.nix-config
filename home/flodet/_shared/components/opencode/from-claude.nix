@@ -2,7 +2,7 @@
 # Code's files (../claude-code): one set of facts, rendered for a 27B model
 # (docs/opencode.md, "Agents and skills"; ADR 0011).
 # Inputs: `lib`; `model`, the opencode model id the agents run on.
-# Output: { agents.<name> = text; skills.factory = text; rules = text; }, the
+# Output: { agents.<name> = text; skills.<name> = text; rules = text; }, the
 # Markdown files for ~/.config/opencode (agents/, skills/, AGENTS.md).
 # The frontmatter is rebuilt in opencode's V2 format; the body is read as
 # Markdown blocks (a bullet, numbered item or paragraph with its wrapped lines
@@ -30,7 +30,11 @@ let
       "";
     "external actions other than the authorized Codex consultation for personal coding" =
       "external actions";
-    ": run superpowers' `brainstorming` only when I ask for it." = ".";
+    " (`grill-me`, not superpowers' `brainstorming`)" = " (the `grill-me` skill)";
+    # grill-me is Claude Code's user-only skill, read by path; opencode loads it
+    "read `~/.claude/skills/grill-me/SKILL.md` and follow it" =
+      "load the `grill-me` skill and follow it";
+    "up with subagents (`Explore` for code)" = "up yourself (read files, run read-only commands)";
     "Auto memory only for what the repo can't hold; a standing project rule goes into the project's CLAUDE.md instead." =
       "A standing project rule goes into the project's CLAUDE.md.";
     "open questions, brain drafts, risks" = "open questions, risks";
@@ -149,6 +153,7 @@ let
     (claude + "/machine.md")
     (claude + "/jail.md")
     (claude + "/skills/factory/SKILL.md")
+    (claude + "/skills/grill-me/SKILL.md")
   ]
   ++ map (a: claude + "/agents/${a}.md") agentNames;
   unusedBlocks = lib.filter (
@@ -177,6 +182,7 @@ let
       "verify"
       "factory"
     ];
+    grill-me = [ "grill" ];
   };
   supplement =
     name: lib.concatMapStrings (p: "\n" + builtins.readFile (./qwen + "/${p}.md")) procedures.${name};
@@ -192,7 +198,7 @@ let
     - Spawning an agent by name (`implementer`, `reviewer`, `ux-reviewer`) is the `subagent` tool with `agent` set to
       that name and the whole brief in `prompt`. It runs in the background and reports each time it goes idle; a
       follow-up to it is the `subagent` tool again with its `sessionID`. A subagent cannot spawn subagents.
-    - Skills are loaded with the `skill` tool (`factory`).
+    - Skills are loaded with the `skill` tool (`factory`, `grill-me`).
     - Playwright MCP tools (`browser_resize`, `browser_take_screenshot`, ...) are called through the `execute` tool
       (Code Mode), by the exact path its tool catalog shows.
     - A project's `CLAUDE.md` (its rules, its `## Factory` section) applies here too: read it, opencode loads only
@@ -213,7 +219,7 @@ let
       field =
         acc: line:
         let
-          kv = builtins.match "([A-Za-z]+): ?(.*)" line;
+          kv = builtins.match "([A-Za-z-]+): ?(.*)" line;
           item = builtins.match "  - (.*)" line;
           prev = acc.fields.${acc.key} or "";
         in
@@ -316,9 +322,15 @@ let
     let
       file = claude + "/skills/${name}/SKILL.md";
       src = split file;
-      header = lib.head (lib.splitString "\n---\n" (builtins.readFile file));
+      # disable-model-invocation (Claude Code's user-only grill-me) dropped:
+      # opencode's factory loads the skill itself
+      header = lib.concatStringsSep "\n" (
+        lib.filter (l: !lib.hasPrefix "disable-model-invocation:" l) (
+          lib.splitString "\n" (lib.head (lib.splitString "\n---\n" (builtins.readFile file)))
+        )
+      );
       body = render src.body;
-      # the factory checklist quotes the skill: each `...` it holds (a
+      # a skill's checklist quotes the skill: each `...` it holds (a
       # command, a heading) must still be in the skill's text, unless it is
       # opencode's own
       own = [
@@ -330,15 +342,26 @@ let
         "git -C \"$wt\" merge-base --is-ancestor main HEAD"
         "blocking" # the reviewers' mark
         "blocked" # an item's status
+        "opencode run"
       ];
       # and the limits it restates, as the skill words them
-      restated = [
-        "last 30 lines"
-        "Two failed rounds, or six Check runs"
-        "two items in a row end blocked"
-        "the same Gate failure returns after a fix"
-      ];
-      checklist = builtins.readFile ./qwen/factory.md;
+      restated =
+        {
+          factory = [
+            "last 30 lines"
+            "Two failed rounds, or six Check runs"
+            "two items in a row end blocked"
+            "the same Gate failure returns after a fix"
+          ];
+        }
+        .${name} or [ ];
+      checklist = builtins.readFile (
+        {
+          factory = ./qwen/factory.md;
+          grill-me = ./qwen/grill.md;
+        }
+        .${name}
+      );
       # a span wrapped over two lines is one span
       oneLine =
         q:
@@ -352,9 +375,8 @@ let
         lib.filter (q: !lib.hasInfix q body && !lib.elem q own) quoted
         ++ lib.filter (r: !lib.hasInfix r body || !lib.hasInfix r (oneLine checklist)) restated;
     in
-    assert lib.assertMsg (
-      name != "factory" || stale == [ ]
-    ) "opencode: qwen/factory.md quotes ${toString stale}, which the factory skill no longer contains";
+    assert lib.assertMsg (stale == [ ])
+      "opencode: the qwen checklist of ${name} quotes ${toString stale}, which the skill no longer contains";
     ''
       ${replace header}
       ---
@@ -371,7 +393,10 @@ assert lib.assertMsg (
 {
   agents = lib.genAttrs agentNames agent;
   # consult-codex is Claude Code's only (Codex is authorized for Claude)
-  skills = lib.genAttrs [ "factory" ] skill;
+  skills = lib.genAttrs [
+    "factory"
+    "grill-me"
+  ] skill;
   # personal, this machine, what to do in a repository jail (Claude Code's rules)
   rules =
     lib.concatMapStrings (f: render (builtins.readFile (claude + "/${f}")) + "\n") [
