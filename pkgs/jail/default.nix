@@ -265,6 +265,10 @@ let
           jailUserns
           ;
         jailPush = jail-push;
+        # ~/.config/opencode/service.json in a jail: no background service
+        opencodeService = builtins.toFile "opencode-jail-service.json" (
+          builtins.toJSON { disabled = true; }
+        );
         # jail rdp (docs/jail.md, Windows VMs): X11 FreeRDP, the one winvm rdp
         # runs, through Xwayland on GNOME
         xfreerdp = lib.getExe' freerdp "xfreerdp";
