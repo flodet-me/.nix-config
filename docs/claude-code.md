@@ -653,7 +653,10 @@ started with. The plugin must be installed on the machine: one that is
 enabled but not installed doesn't load, and Claude Code says so and names
 `claude plugin install <plugin> --scope project` (its message in 2.1.329,
 not run here). Nix installs plugins for every project through `plugins` or,
-off unless a project enables them, `optInPlugins` (as `impeccable`). Prefer
+off unless a project enables them, `optInPlugins` (as `impeccable`); so a
+cloned repository's `enabledPlugins` can turn such a plugin on too, with
+its hooks (impeccable's download its engine): read a foreign project's
+`.claude/settings.json` first. Prefer
 `claude-plugins-official`, which is built in; a plugin from another
 marketplace would also need it in the project's `extraKnownMarketplaces`
 (not checked what that prompts). Nothing on the Nix side blocks this:

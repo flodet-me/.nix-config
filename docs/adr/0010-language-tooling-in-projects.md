@@ -71,15 +71,25 @@ assumption says.
   the project's setup needs Neovim restarted in the project.
 - Plugins cannot be unloaded: after leaving a project its packs stay until
   Neovim restarts.
-- A pack directory is code that runs in the editor: it is trusted like a
-  `.nvim.lua` (prompt, `:trust`), once per resolved path, not per content:
-  safe for store paths, while a writable directory stays trusted whatever
-  is put into it later.
+- The real trust boundary is `direnv allow`: the project's `.envrc` and
+  shell hook already run code, and direnv.vim sources the environment's
+  `DIRENV_EXTRA_VIMRC` unchecked. The pack prompt is a second layer, against
+  a variable inherited from another shell and against a store path that
+  changed: a pack is trusted like a `.nvim.lua` (prompt, `:trust`), once per
+  resolved path, not per content, so every rebuild of a pack asks again,
+  while a writable directory stays trusted whatever is put into it later.
+  A path with `,` or glob characters is skipped with a warning (`packpath`
+  and the `plugin/` glob would read it as something else).
+- `vimUtils.packDir` puts the dependencies of opt plugins into `start` too;
+  a dependency the base already has would load twice (both `plugin/` files
+  run), so packs drop those dependencies
+  (`overrideAttrs { dependencies = [ ]; }`) and list only what the base
+  lacks (docs/neovim.md).
 - A project-enabled Claude Code plugin must be installed on the machine; if
   it is not, Claude Code reports it and names
   `claude plugin install <plugin> --scope project`. When P3 removes the
   globally enabled language-server plugins, either nix-config keeps them
   installed but off (like `impeccable`, `optInPlugins`) or each project
-  installs its own.
+  installs its own; this stays open for P3 to decide.
 - Base features that know languages (build markers, F5's build, the neotest
   adapters) move to the packs in P3; until then both exist.

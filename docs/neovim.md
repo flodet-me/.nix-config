@@ -378,14 +378,19 @@ Every project brings its own tools through its flake and direnv
    `:trust <dir>`. A directory is trusted by its resolved path, not its
    content: a store path gets a new name, and so a new prompt, when its
    content changes, while a writable directory stays trusted whatever is put
-   into it later (keep packs in the store). Started inside
+   into it later (keep packs in the store). A directory you ignore at the
+   prompt stays skipped until Neovim restarts, also after `:trust <dir>`.
+   An entry that isn't a directory, or whose path has one of
+   `, [ ] * ? { } \` (`packpath` splits at commas, globs read the rest), is
+   skipped with a warning. Started inside
    the dev shell, the packs are there before the project's `.nvim.lua` runs:
    it can `require` the start plugins' modules (their `plugin/` files run
    after it, as for every start plugin) and `vim.cmd.packadd` the opt ones.
    When direnv.vim loads the project after startup (`User DirenvLoaded`),
-   the packs come then and their start plugins' `plugin/` files are sourced;
-   `.nvim.lua` ran at startup only, so quit and start Neovim in the project
-   for its setup. The project's `.nvim.lua` sets the plugins up with their
+   the packs come then and only their start plugins' `plugin/` files are
+   sourced: not `after/plugin/` or `ftdetect/`, and `FileType` already fired
+   for open buffers, and `.nvim.lua` ran at startup only, so quit and start
+   Neovim in the project for the full effect. The project's `.nvim.lua` sets the plugins up with their
    own and Neovim's APIs, nothing from the base:
 
    - language servers and their markers: `vim.lsp.config(name, { ... })`
@@ -409,7 +414,8 @@ Every project brings its own tools through its flake and direnv
      env.NVIM_PROJECT_PACKS = "${pkgs.vimUtils.packDir {
        project = {
          start = [ pkgs.vimPlugins.some-plugin ];   # loaded by itself
-         opt = [ pkgs.vimPlugins.neotest-some ];    # packadd'ed by .nvim.lua
+         # packadd'ed by .nvim.lua; neotest and its libraries come from the base
+         opt = [ (pkgs.vimPlugins.neotest-some.overrideAttrs { dependencies = [ ]; }) ];
        };
      }}";
    };
@@ -429,11 +435,20 @@ Every project brings its own tools through its flake and direnv
    Without the `pcall` the `require` fails with an error at startup whenever
    the pack is missing; the rest of the file then doesn't run.
 
+   `packDir` puts the dependencies of every plugin, the opt ones' too, into
+   `start`. A dependency the base already has (`neotest`, `nvim-nio`,
+   `plenary.nvim`, ...) would then be there twice: `require` finds the
+   base's copy, but both copies' `plugin/` files run. So a pack lists only
+   plugins the base lacks and drops the dependencies the base has:
+   `(pkgs.vimPlugins.neotest-some.overrideAttrs { dependencies = [ ]; })`
+   (a dependency the base lacks stays listed in `start` or `opt`).
+
    The flake check `neovim-packs` (`packs-test.sh`) proves it with a dummy
    pack: loaded only with the variable and a trusted directory, required
    from a trusted `.nvim.lua`, an opt plugin added by it, start plugins
-   sourced once, also when direnv loads after startup, and an untrusted
-   `.nvim.lua` doesn't run.
+   sourced once, also when direnv loads after startup, the resolved path on
+   `packpath`, a warning for a missing directory or one with a comma or glob
+   characters, and an untrusted `.nvim.lua` doesn't run.
 
 This repository's own `.nvim.lua` points `nixd` at the flake for NixOS and
 home-manager option completion, turns on format on save and makes

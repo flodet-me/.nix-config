@@ -35,14 +35,22 @@ o.exrc = true
 -- directory is trusted (the exrc prompt, (a)llow, or `:trust <dir>`): at
 -- startup before the project's .nvim.lua runs, so it can require them and
 -- `packadd` the opt ones, or when direnv.vim loads the project later.
-local project_packs = {} -- every directory seen, trusted or not: one prompt each
+local project_packs = {} -- every directory seen, trusted or not: one prompt or warning each
 local function load_project_packs()
   for entry in vim.gsplit(vim.env.NVIM_PROJECT_PACKS or '', ':', { trimempty = true }) do
     -- the resolved path: what is trusted (vim.secure resolves it too) is what loads
-    local dir = vim.uv.fs_realpath(entry)
-    if dir and not project_packs[dir] and vim.fn.isdirectory(dir) == 1 then
+    local dir = vim.uv.fs_realpath(entry) or entry
+    if not project_packs[dir] then
       project_packs[dir] = true
-      if vim.secure.read(dir) then
+      if vim.fn.isdirectory(dir) == 0 then
+        vim.notify('NVIM_PROJECT_PACKS: ' .. entry .. ' is not a directory, skipped', vim.log.levels.WARN)
+      elseif dir:find('[,%[%]*?{}\\]') then
+        -- 'packpath' splits at commas, the plugin/ glob below reads the rest as a pattern
+        vim.notify(
+          'NVIM_PROJECT_PACKS: ' .. dir .. ' has one of , [ ] * ? { } \\ in its path, skipped',
+          vim.log.levels.WARN
+        )
+      elseif vim.secure.read(dir) then
         o.packpath:append(dir)
         -- after startup Neovim no longer sources start plugins itself
         if vim.v.vim_did_init == 1 then

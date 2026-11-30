@@ -35,10 +35,12 @@ cp project/.nvim.lua untrusted/
 
 # headless Neovim in DIR with the environment after it (env's arguments),
 # prints g:dummy_setup, g:dummy_plugin (how often it loaded), g:dummy_extra
-# (0: unset) and whether init.lua ran to its end (its last mapping); stdin is
-# closed, so a trust prompt is answered with its default (ignore)
+# (0: unset), whether init.lua ran to its end (its last mapping), whether it
+# warned about NVIM_PROJECT_PACKS and g:probe (a case's own question, set by
+# its extra commands); stdin is closed, so a trust prompt is answered with
+# its default (ignore)
 err=$PWD/nvim-stderr
-state='[get(g:, "dummy_setup", 0), get(g:, "dummy_plugin", 0), get(g:, "dummy_extra", 0), maparg("<C-_>", "n") != ""]'
+state='[get(g:, "dummy_setup", 0), get(g:, "dummy_plugin", 0), get(g:, "dummy_extra", 0), maparg("<C-_>", "n") != "", execute("messages") =~# "NVIM_PROJECT_PACKS", get(g:, "probe", "")]'
 run() {
   local dir=$1
   shift
@@ -60,25 +62,47 @@ check() {
   echo "ok: $2"
 }
 extra=()
-check "['missing', 0, 0, 1]" "without the variable no pack (the .nvim.lua runs)" \
+check "['missing', 0, 0, 1, 0, '']" "without the variable no pack (the .nvim.lua runs)" \
   project NVIM_PROJECT_PACKS=
-check "['missing', 0, 0, 1]" "an untrusted pack directory is not loaded" \
+check "['missing', 0, 0, 1, 0, '']" "an untrusted pack directory is not loaded" \
   project NVIM_PROJECT_PACKS="$packs"
 trust "directory $packs"
-check "['hi', 1, 1, 1]" "a trusted pack: the .nvim.lua requires it and adds its opt plugin, its start plugin loads" \
+check "['hi', 1, 1, 1, 0, '']" "a trusted pack: the .nvim.lua requires it and adds its opt plugin, its start plugin loads" \
   project NVIM_PROJECT_PACKS="$packs"
-check "['hi', 1, 1, 1]" "a missing directory in the list is skipped" \
+check "['hi', 1, 1, 1, 1, '']" "a missing directory in the list is skipped with a warning" \
   project NVIM_PROJECT_PACKS="$PWD/none:$packs"
+# 'packpath' gets the directory that was trusted, not the link to it
 ln -s "$packs" packs-link
-check "['hi', 1, 1, 1]" "a link to a trusted pack loads it" \
+extra=(+"let g:probe = split(&packpath, ',')->index('$packs') >= 0 && split(&packpath, ',')->index('$PWD/packs-link') < 0")
+check "['hi', 1, 1, 1, 0, 1]" "a link to a trusted pack loads the pack's resolved path" \
   project NVIM_PROJECT_PACKS="$PWD/packs-link"
+extra=()
+# a trusted name that 'packpath' (a comma list) or a glob would read as
+# something else is skipped with a warning
+cp -r "$packs" "$PWD/a,b"
+trust "directory $PWD/a,b"
+check "['missing', 0, 0, 1, 1, '']" "a pack directory with a comma is skipped with a warning" \
+  project NVIM_PROJECT_PACKS="$PWD/a,b"
 # Neovim's exrc prompt answered with ignore: the pack loads, the file doesn't run
-check "[0, 1, 0, 1]" "an untrusted .nvim.lua doesn't run" \
+check "[0, 1, 0, 1, 0, '']" "an untrusted .nvim.lua doesn't run" \
   untrusted NVIM_PROJECT_PACKS="$packs"
 # direnv.vim loads the dev shell after startup: it sets the variable and
 # fires User DirenvLoaded (once more on every BufEnter in the project)
-extra=(+"let \$NVIM_PROJECT_PACKS = '$packs'" +'doautocmd User DirenvLoaded' +'doautocmd User DirenvLoaded'
-  +"lua vim.g.dummy_setup = require('dummy').hello()")
-check "['hi', 1, 0, 1]" "a pack direnv loads after startup: start plugin loaded, its modules found" \
+late() {
+  extra=(+"let \$NVIM_PROJECT_PACKS = '$1'" +'doautocmd User DirenvLoaded' +'doautocmd User DirenvLoaded'
+    +"lua vim.g.probe = pcall(require, 'dummy') and 'found' or 'not found'")
+}
+late "$packs"
+check "['missing', 1, 0, 1, 0, 'found']" "a pack direnv loads after startup: start plugin loaded, its modules found" \
+  project NVIM_PROJECT_PACKS=
+cp -r "$packs" "$PWD/late-untrusted"
+late "$PWD/late-untrusted"
+check "['missing', 0, 0, 1, 0, 'not found']" "an untrusted pack direnv loads after startup is not loaded" \
+  project NVIM_PROJECT_PACKS=
+# a glob in the name would source another directory's plugins
+cp -r "$packs" "$PWD/p[a]cks"
+trust "directory $PWD/p[a]cks"
+late "$PWD/p[a]cks"
+check "['missing', 0, 0, 1, 1, 'not found']" "a pack directory with glob characters is skipped with a warning" \
   project NVIM_PROJECT_PACKS=
 echo ok
