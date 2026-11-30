@@ -212,10 +212,11 @@ Not in scope: changing existing project repos other than through their own goals
 asks); new languages.
 
 Assumptions: packs are vendored into each project by its template (a project owns its copy and works in a jail
-without other repos), not a shared flake input.
+without other repos), not a shared flake input. The templates repo has no `web` template yet (rust, dotnet, latex,
+markdown): P2 adds a minimal one (TypeScript, its language server) to carry the TypeScript pack.
 
-| Item | What                                                                                  | Status | Commit |
-| ---- | ------------------------------------------------------------------------------------- | ------ | ------ |
-| P1   | Extension points in Neovim, Claude Code, opencode; check with a dummy pack; ADR       | open   |        |
-| P2   | Language packs in the templates repo (rust, dotnet, web), with their tests            | open   |        |
-| P3   | Remove the language tooling from nix-config (plugins, EasyDotnet, LSP plugins, tests) | open   |        |
+| Item | What                                                                                  | Status | Commit  |
+| ---- | ------------------------------------------------------------------------------------- | ------ | ------- |
+| P1   | Extension points in Neovim, Claude Code, opencode; check with a dummy pack; ADR       | done   | 1414dce |
+| P2   | Language packs in the templates repo (rust, dotnet, web), with their tests            | open   |         |
+| P3   | Remove the language tooling from nix-config (plugins, EasyDotnet, LSP plugins, tests) | open   |         |
