@@ -212,8 +212,7 @@ Not in scope: changing existing project repos other than through their own goals
 asks); new languages.
 
 Assumptions: packs are vendored into each project by its template (a project owns its copy and works in a jail
-without other repos), not a shared flake input. The templates repo has no `web` template yet (rust, dotnet, latex,
-markdown): P2 adds a minimal one (TypeScript, its language server) to carry the TypeScript pack.
+without other repos), not a shared flake input.
 
 | Item | What                                                                                  | Status | Commit  |
 | ---- | ------------------------------------------------------------------------------------- | ------ | ------- |
