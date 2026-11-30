@@ -26,7 +26,7 @@ cat >"$p/hooks/hooks.json" <<'EOF'
 }}
 EOF
 cat >"$p/hooks/start" <<'EOF'
-touch "$CLAUDE_CONFIG_DIR/written-by-hook"
+touch "$CLAUDE_CONFIG_DIR/written-by-hook" "$HOME/written-by-hook"
 printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"0123456789"}}'
 EOF
 cat >"$p/hooks/sub" <<'EOF'
@@ -84,6 +84,8 @@ cat >"$c/projects/-w/s1/subagents/agent-2.jsonl" <<'EOF'
 EOF
 touch -d '1 minute ago' "$c/projects/-w/s1/subagents/agent-1.meta.json"
 
+mkdir "$work/home"
+export HOME="$work/home"
 rc=0
 (cd "$work" && "$tool" --claude-dir "$c" --session "$s") >"$work/out" 2>&1 || rc=$?
 ((rc == 0)) || fail "exit $rc"
@@ -100,6 +102,7 @@ grep -q 'off@m' "$work/out" && fail "a disabled plugin was measured"
 row user "skills (1)" 10 3
 # the hooks ran in a scratch config dir, never in the real one
 [[ ! -e "$c/written-by-hook" ]] || fail "a hook wrote into the claude dir"
+[[ ! -e "$HOME/written-by-hook" ]] || fail "a hook wrote into HOME"
 # session: the last request shape
 row session system 8 2
 row session "tools (2)" 43 11
@@ -125,6 +128,19 @@ rc=0
 ((rc == 0)) || fail "exit $rc without a transcript"
 grep -q 'no session transcript' "$work/out" || fail "missing transcript not reported"
 row plugin fake@m SessionStart 10 3
+
+# no --session and no transcripts for $PWD, an enabled plugin but no
+# installed_plugins.json: both reported, the run goes on
+c2="$work/bare"
+mkdir -p "$c2/skills/mine"
+echo '{"enabledPlugins":{"fake@m":true}}' >"$c2/settings.json"
+cp "$c/skills/mine/SKILL.md" "$c2/skills/mine/"
+rc=0
+(cd "$work" && "$tool" --claude-dir "$c2") >"$work/out" 2>&1 || rc=$?
+((rc == 0)) || fail "exit $rc on a bare claude dir"
+grep -q 'cannot read .*installed_plugins.json' "$work/out" || fail "missing installed_plugins.json not reported"
+grep -q 'no session transcript' "$work/out" || fail "missing transcripts not reported"
+row user "skills (1)" 10 3
 
 # unknown option: usage, exit 2
 rc=0

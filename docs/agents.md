@@ -25,7 +25,11 @@ agents-context --claude-dir /some/other/.claude
   `SKILL.md` and agent frontmatter, as Claude Code lists them) and the context
   its `SessionStart` and `SubagentStart` hooks add, for `implementer` and
   `reviewer`. The hooks really run, in `$PWD`, with the settings' `env` and
-  `CLAUDE_CONFIG_DIR` in a scratch directory, so nothing in `~/.claude` changes.
+  `CLAUDE_CONFIG_DIR` and `HOME` in a scratch directory, so nothing in
+  `~/.claude` or `~` changes. These rows list an agent as its frontmatter
+  gives it; Claude Code's own listing adds the agent's tools, so the
+  transcript's lines are longer (claude-obsidian's agents: 942 here, 1,032
+  there).
 - `user`: the skills in `~/.claude/skills` the model sees (`skillOverrides`
   `off` and `user-invocable-only` are not listed).
 - `session` and `spawn:<agent type>`: what the transcript recorded: the first
@@ -38,7 +42,9 @@ agents-context --claude-dir /some/other/.claude
   input schema.
 - `repo`, `codex`, `opencode`: the repository's own texts and the generated
   Codex and opencode files (`nix eval` of the desktop's home-manager config),
-  that is what the next switch deploys.
+  that is what the next switch deploys. `nix eval` may fetch the flake's
+  inputs and writes nix's evaluation cache; when it fails the row says
+  `nix eval failed`.
 
 Two caveats for comparing runs:
 
@@ -50,9 +56,9 @@ Two caveats for comparing runs:
   rows without a switch, and `session`/`spawn` rows after one.
 - ponytail's session text includes a map of the project (370 bytes here), so
   it changes with the project the script runs in.
-- A spawn's rows come from its agent type's newest transcript (stderr names
-  it). The tables below: implementer `agent-a46f7d558b9a41c30`, reviewer
-  `agent-a253747dcf1ee2e16` of session `5ef2e5de`. A spawn's `hook_context`
+- A spawn's rows come from the session's newest transcript of that agent
+  type (stderr names it); the tables below are an implementer's and a
+  reviewer's of a factory session on 2026-11-30. A spawn's `hook_context`
   counts only its `SubagentStart` text, and both it and `preloaded_skills`
   count each text once, so compaction (which re-runs the `SessionStart`
   hooks inside the spawn) and resuming do not inflate them.
@@ -64,18 +70,18 @@ context.
 
 ## The three harnesses side by side
 
-| Loads                      | Claude Code (2.1.329)                                                                      | Codex (0.171.0)                                        | opencode (Qwen3.8-27B)                                                     |
-| -------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Global rules               | `~/.claude/CLAUDE.md` 227 (graphify), `rules/personal.md` 4,742, `rules/jail.md` 502       | `~/.codex/AGENTS.md`: 3,306 generated (1,847 deployed) | `opencode/AGENTS.md` 8,502 (personal + machine + jail + a 1.6 KB note)     |
-| Project rules              | project `CLAUDE.md` + its `@AGENTS.md` (here 1,459 + 8,265), `MEMORY.md` 136               | project `AGENTS.md`                                    | project `AGENTS.md` only; the note tells it to read `CLAUDE.md`            |
-| Skill listing              | 57 skills, 19,995: plugins 10,706, bundled 8,683, own 606                                  | none                                                   | 1 skill (factory)                                                          |
-| Agent listing              | 12 types, 6,165: built-in 4,603, claude-obsidian 1,032, own 519 (ux-reviewer not deployed) | none                                                   | 3 agents (implementer, reviewer, ux-reviewer)                              |
-| Hook context per session   | 7,345: superpowers 3,417, ponytail 3,231, claude-obsidian 697                              | none                                                   | none                                                                       |
-| Tool schemas               | 17 tools, 80,093 (Artifact alone 36,933); 30+ deferred tools as names only, 1,184          | built in                                               | built in; Playwright MCP through `execute`                                 |
-| MCP                        | Playwright: 25 tools, deferred (880 of names); 20,874 of schemas only when loaded          | none                                                   | Playwright (Code Mode)                                                     |
-| Per spawn: agent body      | implementer 3,450, reviewer 2,910 (system prompt as sent)                                  | —                                                      | implementer 4,348, reviewer 3,163, ux-reviewer 17,446 (each with the note) |
-| Per spawn: everything else | see below                                                                                  | —                                                      | global rules again (opencode loads `AGENTS.md` for subagents too)          |
-| Model limits               | `autoCompactWindow` 250,000                                                                | its own                                                | context 262,144, output 32,768 (`opencode/default.nix`)                    |
+| Loads                      | Claude Code (2.1.329)                                                                   | Codex (0.171.0)                                        | opencode (Qwen3.8-27B)                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Global rules               | `~/.claude/CLAUDE.md` 227 (graphify), `rules/personal.md` 4,742, `rules/jail.md` 502    | `~/.codex/AGENTS.md`: 3,306 generated (1,847 deployed) | `opencode/AGENTS.md` 8,502 (personal + machine + jail + a 1.6 KB note)     |
+| Project rules              | project `CLAUDE.md` + its `@AGENTS.md` (here 1,459 + 8,265), `MEMORY.md` 136            | project `AGENTS.md`                                    | project `AGENTS.md` only; the note tells it to read `CLAUDE.md`            |
+| Skill listing              | 57 skills, 19,995: plugins 10,706 (their `plugin` rows: 10,718), bundled 8,683, own 606 | none                                                   | 1 skill (factory)                                                          |
+| Agent listing              | 12 types, 6,165: built-in 4,603, claude-obsidian 1,032, own 519, 11 newlines            | none                                                   | 3 agents (implementer, reviewer, ux-reviewer)                              |
+| Hook context per session   | 7,345: superpowers 3,417, ponytail 3,231, claude-obsidian 697                           | none                                                   | none                                                                       |
+| Tool schemas               | 17 tools, 80,093 (Artifact alone 36,933); 30+ deferred tools as names only, 1,184       | built in                                               | built in; Playwright MCP through `execute`                                 |
+| MCP                        | Playwright: 25 tools, deferred (880 of names); 20,874 of schemas only when loaded       | none                                                   | Playwright (Code Mode)                                                     |
+| Per spawn: agent body      | implementer 3,450, reviewer 2,910 (system prompt as sent)                               | —                                                      | implementer 4,348, reviewer 3,163, ux-reviewer 17,446 (each with the note) |
+| Per spawn: everything else | see below                                                                               | —                                                      | global rules again (opencode loads `AGENTS.md` for subagents too)          |
+| Model limits               | `autoCompactWindow` 250,000                                                             | its own                                                | context 262,144, output 32,768 (`opencode/default.nix`)                    |
 
 ### Claude Code, per session (the orchestrator)
 
@@ -115,7 +121,7 @@ outside this context that the transcript does not record.
 | Deferred tool names        | 1,020       | 1,007      |                                                                                        |
 | Advisor instructions       | 2,054       | 2,054      |                                                                                        |
 | Instructions               | 15,331      | 15,331     | the same files as the session                                                          |
-| ponytail `SubagentStart`   | 2,861       | 0          | `PONYTAIL_SUBAGENT_MATCHER=^implementer$`                                              |
+| ponytail `SubagentStart`   | 2,861       | 0          | `PONYTAIL_SUBAGENT_MATCHER=^implementer$`; the hook's own output is 2,860              |
 | Preloaded skills           | 13,446      | 0          | superpowers TDD 9,755 and verification-before-completion 3,691                         |
 | Total                      | 117,573     | 99,050     | ~29,400 and ~24,800 tokens before the brief                                            |
 
@@ -211,8 +217,9 @@ spawn (listings and instructions repeat in each).
   (ADR 0010 already brings language servers from the dev shell).
 - **Not plugins, but the largest items:** the built-in Artifact tool's schema
   is 36,933 bytes (~9,200 tokens) in the session and every implementer and
-  reviewer spawn, a third of a spawn's fixed cost, and no agent uses it (nor
-  `Agent`, 4,774, in a spawn that must not delegate). `disallowedTools` removes a
+  reviewer spawn, a third of a spawn's fixed cost, and no implementer or
+  reviewer has called it (implementers do call `Agent`: smoke tests, web
+  fetches). `disallowedTools` removes a
   tool's schema from a spawn (measured: the reviewer's Edit and Write are
   gone). Proposal for W1: add `Artifact` to both agents' `disallowedTools`
   (from-claude.nix then needs a mapping for it: it throws on an unknown
@@ -277,26 +284,27 @@ spawn (listings and instructions repeat in each).
 The Generic line: shared rules, agents and skills name no programming
 language, framework or language tool. Found (2026-11-30):
 
-| Where                                                      | Line(s)               | Text                                                         |
-| ---------------------------------------------------------- | --------------------- | ------------------------------------------------------------ |
-| `claude-code/personal.md`                                  | 15                    | "Main: C# / .NET, Rust, Nix."                                |
-| `claude-code/personal.md`                                  | 17                    | `dotnet tool install -g`, `cargo install`, `npm -g`          |
-| `claude-code/personal.md`                                  | 93–94                 | `dotnet build`/`dotnet test`, `cargo clippy`/`cargo test`    |
-| `claude-code/skills/factory/SKILL.md`                      | 31                    | example "web app, `npm run dev`, http://localhost:5173"      |
-| `claude-code/agents/ux-reviewer.md`                        | 91, 112               | `js` snippets (Playwright's `browser_evaluate` code)         |
-| `claude-code/agents/ux-reviewer.md`                        | 141–144               | GTK 3/4, libadwaita, Qt, Avalonia, Electron, Chromium        |
-| `claude-code/default.nix`                                  | 33–36, 259–261        | the three language-server plugins and their binaries, global |
-| generated `opencode/AGENTS.md`                             | 15, 17, 93–94         | the `personal.md` lines                                      |
-| generated `opencode/skills/factory/SKILL.md`               | 53                    | the factory example                                          |
-| generated `opencode/agents/ux-reviewer.md`                 | 113, 134, 163–166     | the `ux-reviewer.md` lines                                   |
-| superpowers `test-driven-development/SKILL.md` (preloaded) | 76, 95, 118, 135, 151 | TypeScript code, `npm test`                                  |
+| Where                                                      | Line(s)                                                     | Text                                                         |
+| ---------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------ |
+| `claude-code/personal.md`                                  | 15                                                          | "Main: C# / .NET, Rust, Nix."                                |
+| `claude-code/personal.md`                                  | 17                                                          | `dotnet tool install -g`, `cargo install`, `npm -g`          |
+| `claude-code/personal.md`                                  | 93–94                                                       | `dotnet build`/`dotnet test`, `cargo clippy`/`cargo test`    |
+| `claude-code/skills/factory/SKILL.md`                      | 31                                                          | example "web app, `npm run dev`, http://localhost:5173"      |
+| `claude-code/agents/ux-reviewer.md`                        | 91, 112                                                     | `js` snippets (Playwright's `browser_evaluate` code)         |
+| `claude-code/agents/ux-reviewer.md`                        | 141–144                                                     | GTK 3/4, libadwaita, Qt, Avalonia, Electron, Chromium        |
+| `claude-code/default.nix`                                  | 33–36, 259–261                                              | the three language-server plugins and their binaries, global |
+| generated `opencode/AGENTS.md`                             | 15, 17, 93–94                                               | the `personal.md` lines                                      |
+| generated `opencode/skills/factory/SKILL.md`               | 53                                                          | the factory example                                          |
+| generated `opencode/agents/ux-reviewer.md`                 | 113, 134, 163–166                                           | the `ux-reviewer.md` lines                                   |
+| superpowers `test-driven-development/SKILL.md` (preloaded) | 76, 95, 97, 118, 135, 151, 173, 187–188, 261, 270, 275, 286 | TypeScript code, jest, `npm test`, `pytest`, `cargo test`    |
 
 To decide (not a project's language, but named):
 
 - Nix, the machine's package manager: `personal.md:15` (the dev shell),
   `:23` (NixOS, nix-ld), `:84` ("in Nix: options with types and
   descriptions"), `:93` (`nix flake check`); `machine.md:4,7,11,13,15,17,18`;
-  `codex/AGENTS.md:11`; `skills/consult-codex/SKILL.md:12` ("complex Nix
+  `codex/AGENTS.md:11,24–25` (NixOS, `nixos-rebuild`);
+  `skills/consult-codex/SKILL.md:12` ("complex Nix
   behavior"); generated `opencode/AGENTS.md:15,23,84,93,109–123` and
   `~/.codex/AGENTS.md:11` plus its `machine.md` part. The dev shell and
   `machine.md` are facts about this machine (every project has a Nix dev

@@ -45,10 +45,12 @@ listed() {
   sed -n '2,/^---$/p' "$f" | sed '$d' | yq -r "\"- ${prefix}\" + .name + \": \" + (.description // \"\")"
 }
 
-# The hooks run here, never in $claude. ponytail nudges a status line setup
-# once (the real dir has its flag): seed the flag so the nudge is not counted.
+# The hooks run here, never in $claude or $HOME (ponytail writes ~/.config).
+# ponytail nudges a status line setup once (the real dir has its flag): seed
+# the flag so the nudge is not counted.
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+mkdir "$scratch/home"
 cp "$settings" "$scratch/settings.json"
 touch "$scratch/.ponytail-statusline-nudged"
 
@@ -79,13 +81,18 @@ run_hooks() {
 
 # --- plugins (enabled in settings.json, installed in plugins/) ---
 mapfile -t plugins < <(jq -r '.enabledPlugins // {} | to_entries[] | select(.value) | .key' "$settings")
+installed="$claude/plugins/installed_plugins.json"
+if ((${#plugins[@]})) && [[ ! -r $installed ]]; then
+  echo "agents-context: cannot read $installed; no plugin rows" >&2
+  plugins=()
+fi
 (
   # the hooks see the env Claude Code gives them (settings.json `env`)
   while IFS=$'\t' read -r k v; do export "$k=$v"; done < <(jq -r '.env // {} | to_entries[] | [.key, (.value | tostring)] | @tsv' "$settings")
-  export CLAUDE_CONFIG_DIR="$scratch" CLAUDE_PROJECT_DIR="$PWD"
+  export CLAUDE_CONFIG_DIR="$scratch" CLAUDE_PROJECT_DIR="$PWD" HOME="$scratch/home"
   declare -A roots
   for p in "${plugins[@]}"; do
-    root=$(jq -r --arg p "$p" '.plugins[$p][0].installPath // empty' "$claude/plugins/installed_plugins.json")
+    root=$(jq -r --arg p "$p" '.plugins[$p][0].installPath // empty' "$installed")
     [[ -n $root && -d $root ]] || {
       echo "agents-context: $p is enabled but not installed" >&2
       continue
@@ -162,10 +169,10 @@ listings() { # <scope> <transcript>: listings, instructions, hook context
 
 if [[ -z $session ]]; then
   session=$(find "$claude/projects/$(printf '%s' "$PWD" | sed 's/[^A-Za-z0-9]/-/g')" -maxdepth 1 -name '*.jsonl' \
-    -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2-)
+    -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2-) || true
 fi
 if [[ ! -r $session ]]; then
-  echo "agents-context: no session transcript (${session:-none for $PWD}); only plugin and user rows" >&2
+  echo "agents-context: no session transcript (${session:-none for $PWD}); no session or spawn rows" >&2
 else
   shape session "$session" || true
   listings session "$session"
@@ -210,11 +217,18 @@ if [[ -d $cc && -f flake.nix ]]; then
   for f in "$cc"/{personal,machine,jail}.md "$cc"/agents/*.md "$cc"/skills/*/SKILL.md; do
     row repo "${f#"$cc"/}" "$(bytes <"$f")"
   done
+  # nix eval may fetch the flake's inputs and writes nix's eval cache
   hm='.#nixosConfigurations.desktop.config.home-manager.users.flodet'
-  row codex AGENTS.md "$(nix eval --raw "$hm.home.file.\".codex/AGENTS.md\".text" | bytes)"
+  if nix eval --raw "$hm.home.file.\".codex/AGENTS.md\".text" >"$scratch/codex"; then
+    row codex AGENTS.md "$(bytes <"$scratch/codex")"
+  else
+    printf 'codex\tAGENTS.md\tnix eval failed\n'
+  fi
   # shellcheck disable=SC2016 # a Nix expression, not shell
-  while IFS=$'\t' read -r path b; do row opencode "$path" "$b"; done < <(nix eval --json "$hm.xdg.configFile" \
-    --apply 'f: builtins.listToAttrs (map (name: { inherit name; value = f.${name}.text; })
-      (builtins.filter (n: builtins.match "opencode/.*[.]md" n != null) (builtins.attrNames f)))' |
-    jq -r 'to_entries[] | [.key, (.value | utf8bytelength)] | @tsv')
+  if nix eval --json "$hm.xdg.configFile" --apply 'f: builtins.listToAttrs (map (name: { inherit name; value = f.${name}.text; })
+      (builtins.filter (n: builtins.match "opencode/.*[.]md" n != null) (builtins.attrNames f)))' >"$scratch/opencode"; then
+    while IFS=$'\t' read -r path b; do row opencode "$path" "$b"; done < <(jq -r 'to_entries[] | [.key, (.value | utf8bytelength)] | @tsv' "$scratch/opencode")
+  else
+    printf 'opencode\t*\tnix eval failed\n'
+  fi
 fi
