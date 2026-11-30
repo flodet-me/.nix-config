@@ -324,8 +324,8 @@ Decided (G-20 P3b; not a project's language, but named), they stay:
 - The ux-reviewer's toolkits and `js` snippets: the GUI frameworks are what
   `ux-drive` can drive (facts about the driver), the snippets are code for
   Playwright, the web driver; both are driver details, not project languages.
-  W1 decides whether they move into the drivers' docs.
-- "panics" (`personal.md:81`, generated `opencode/AGENTS.md:81`), a Rust and
+  They stay here; W1 may still move them into the drivers' docs.
+- "panics" (`personal.md:82`, generated `opencode/AGENTS.md:81`), a Rust and
   Go word in "no exceptions or panics as control flow": the general term
   for an abort, as "exceptions" is; it stays.
 - Playwright, a UI driver: `agents/implementer.md:28`,
