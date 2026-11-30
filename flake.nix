@@ -239,6 +239,21 @@
                 ${pkgs.rust-analyzer}/bin
               touch $out
             '';
+        # A project's Neovim plugins from its dev shell (NVIM_PROJECT_PACKS), with a dummy pack (docs/neovim.md).
+        neovim-packs =
+          let
+            hm = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
+          in
+          pkgs.runCommand "neovim-packs-check" { } ''
+            export HOME=$TMPDIR/home
+            export XDG_DATA_HOME=$HOME/.local/share
+            mkdir -p $XDG_DATA_HOME/nvim/site/pack
+            ln -s ${hm.xdg.dataFile."nvim/site/pack/hm".source} $XDG_DATA_HOME/nvim/site/pack/hm
+            cd $TMPDIR
+            timeout 300 bash ${./home/flodet/_shared/components/neovim/packs-test.sh} \
+              ${hm.programs.neovim.finalPackage}/bin/nvim ${hm.xdg.configFile."nvim/init.lua".source}
+            touch $out
+          '';
         # opencode as installed on the desktop, offline against a fake Qwen
         # server: the configured address and model only, no other host, the
         # global rules, the factory agents and skill, git push blocked (docs/opencode.md).

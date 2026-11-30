@@ -29,6 +29,34 @@ o.winborder = 'rounded' -- floats: hover, signature, diagnostics, pickers
 -- after `:trust` (Neovim asks on first sight and after every change).
 o.exrc = true
 
+-- Plugins from the project: its dev shell exports NVIM_PROJECT_PACKS, a
+-- colon-separated list of directories laid out as Vim packages
+-- (pack/*/start/*, pack/*/opt/*). Each goes onto 'packpath' once the
+-- directory is trusted (the exrc prompt, (a)llow, or `:trust <dir>`): at
+-- startup before the project's .nvim.lua runs, so it can require them and
+-- `packadd` the opt ones, or when direnv.vim loads the project later.
+local project_packs = {} -- every directory seen, trusted or not: one prompt each
+local function load_project_packs()
+  for dir in vim.gsplit(vim.env.NVIM_PROJECT_PACKS or '', ':', { trimempty = true }) do
+    if not project_packs[dir] and vim.fn.isdirectory(dir) == 1 then
+      project_packs[dir] = true
+      if vim.secure.read(dir) then
+        o.packpath:append(dir)
+        -- after startup Neovim no longer sources start plugins itself
+        if vim.v.vim_did_init == 1 then
+          for _, ext in ipairs({ 'vim', 'lua' }) do
+            for _, file in ipairs(vim.fn.glob(dir .. '/pack/*/start/*/plugin/**/*.' .. ext, false, true)) do
+              vim.cmd.source(vim.fn.fnameescape(file))
+            end
+          end
+        end
+      end
+    end
+  end
+end
+load_project_packs()
+vim.api.nvim_create_autocmd('User', { pattern = 'DirenvLoaded', callback = load_project_packs })
+
 -- Diagnostics: an icon in the gutter, underlined, the first line of the
 -- message at the end of other lines (warnings and errors; info and hints only
 -- in the gutter) and the whole message below the cursor line (all of them).
