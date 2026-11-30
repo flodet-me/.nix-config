@@ -37,7 +37,13 @@ workspace writes with approvals on request, no shell-command network access,
 cached web search, non-login shells, and automatic filtering of environment
 variables named like secrets. The activation merges only these owned settings,
 preserving Codex's local project-trust entries and authentication. A global
-`~/.codex/AGENTS.md` carries personal guidance; project `AGENTS.md` files
+`~/.codex/AGENTS.md` carries personal guidance, generated
+(`codex/agents-md.nix`) from Codex's own rules (`codex/rules.md`), a terse
+pick of `personal.md` (Language, Stack, Deciding, Knowledge, Code, Done,
+Data; Claude-only bullets left out) and `machine.md` and `jail.md` verbatim,
+so a change there reaches Codex; a rule key that no longer matches
+`personal.md` fails the evaluation ([agents.md](agents.md#codex)). Project
+`AGENTS.md` files
 remain the source of project-specific rules. Its terminal footer shows the
 model, reasoning effort, remaining context, branch, and current directory.
 Change the Nix files under
@@ -105,13 +111,13 @@ The dev shell also has `claude-code`, but not the plugins.
   programming language or language tool: a project names its own (`checks.scripts`,
   `claude-generic-test`, fails on one, with `checks.opencode`'s word list). `/memory` shows which files are loaded.
 - **Machine** (`machine.md` in the module, `~/.claude/rules/machine.md`; also
-  appended to `~/.codex/AGENTS.md` and opencode's `AGENTS.md`): NixOS
+  in `~/.codex/AGENTS.md` and opencode's `AGENTS.md`): NixOS
   declared by this flake, nothing imperative, one-off tools through
   `nix run`, impermanence, sandboxed builds, nix-ld, jails. The personal rules'
   "Code" section asks for small modules behind descriptive interfaces, so an
   agent reads the interface and judges integration without the body.
 - **Jail hint** (`jail.md` in the module, `~/.claude/rules/jail.md`; the same
-  lines end `codex/AGENTS.md`): in every session, worded for `$JAIL`: in a
+  lines end `~/.codex/AGENTS.md`): in every session, worded for `$JAIL`: in a
   repository jail a port or a folder outside the repository goes into `.jail`,
   checked with `jail config`, approved by you on a host terminal
   ([jail.md](jail.md)).

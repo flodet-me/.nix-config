@@ -83,7 +83,12 @@ factory skill (bytes / 3 as tokens, conservative) within a fifth of it.
 ## Consequences
 
 - Claude Code and Codex keep their terse texts; opencode's texts are derived
-  from the same files, so a fact changes in one place.
+  from the same files, so a fact changes in one place. Codex's (G-21 X1) is
+  derived too: `codex/agents-md.nix` picks bullets from `personal.md` by
+  section and key with the same Markdown block reader
+  (`claude-code/markdown-blocks.nix`), cuts its Claude-only phrases, and
+  appends `machine.md` and `jail.md` verbatim; a key that no longer matches
+  fails the evaluation, as here.
 - A rule whose key no longer matches (another goal rewrapped or rewrote a
   sentence in `personal.md`, an agent or the factory skill) fails the
   evaluation by design: whoever changes a shared source updates its rule in
