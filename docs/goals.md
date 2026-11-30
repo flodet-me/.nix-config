@@ -194,7 +194,7 @@ Accept:
 
 - nix-config holds no language-specific tooling: no Rust, C#/.NET or TypeScript plugins, packages, settings, keys or
   tests in the Neovim, Claude Code and opencode components (`git grep` for the languages' names in `home/` finds only
-  the personal rules and docs that point to the projects); `pkgs/easydotnet` is gone.
+  docs that point to the projects); `pkgs/easydotnet` is gone.
 - Extension points, language-neutral and documented (ADR): a project's dev shell can bring Neovim plugins (a pack
   directory on an environment variable, added to `packpath` when direnv loads) and its trusted `.nvim.lua` sets them
   up; it lists its language servers, build command and markers, debug configurations and test adapters itself;
@@ -229,6 +229,11 @@ Please adapt and make them similar but not identical."
 
 Accept:
 
+- Generic (the user, 2026-11-30: "keep it generic in this repo and the details for programming language etc. should
+  come from the repo itself. Not for our overall definition"): the shared rules, agents and skills of all three
+  harnesses name no programming language, framework or language tool; a project's language, toolchain, commands and
+  conventions come from its own `CLAUDE.md`/`AGENTS.md`, dev shell and docs (the templates carry them); a check fails
+  on a language name in the generated texts.
 - A baseline, measured before any change and again after: per harness, what loads into every session and every
   subagent spawn (rules, skill and agent listings, hook output, preloaded skills), in tokens or bytes, with the
   plugins' cost each; `docs/agents.md` holds the comparison and the rules for adding a plugin (local only, pinned, one
