@@ -14,7 +14,7 @@ reinstall like the rest of the config (local first, `personal.md`).
 
 ## Options
 
-Harness (2 to 5 from their documentation, not tried here):
+Harness (2 to 5 as recalled, not checked against their current documentation):
 
 1. **opencode** (nixpkgs): a full agent (TUI, `run`, agents, skills, MCP,
    permissions), any OpenAI-compatible provider, a config file with a
@@ -39,7 +39,8 @@ Config ownership:
 ## Decision
 
 opencode, with read-only links: opencode 2.3 does not write its global
-config in normal use (only a changed default shell is written back), so the
+config in normal use (only a changed default shell is written back; the
+check asserts nothing else appears there but the service's `service.json`), so the
 merge that Claude Code and Codex need buys nothing here. The module
 (`home/flodet/_shared/components/opencode`) generates `opencode.json` in Nix:
 one provider `qwen` (openai-compatible) at one placeholder address, every

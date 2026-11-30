@@ -63,7 +63,10 @@ let
     "make-installer-stick"
     "provision-server"
   ];
-  denied = lib.unique (lib.concatMap fromClaude claudeDeny ++ reserved);
+  # its own config: a writable opencode.jsonc next to opencode.json would be
+  # loaded after it and could lift these policies (as Claude's own Edit denies)
+  ownConfig = [ "edit:${config.xdg.configHome}/opencode/*" ];
+  denied = lib.unique (lib.concatMap fromClaude claudeDeny ++ reserved ++ ownConfig);
 
   settings = {
     "$schema" = "https://opencode.ai/config.json";

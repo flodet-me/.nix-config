@@ -17,11 +17,13 @@ opencode run "<prompt>"   # one prompt, answer on stdout
 opencode models           # lists qwen/Qwen/Qwen3.8-27B and nothing else
 ```
 
-opencode 2 runs a background service (`opencode service status|stop`) that
-outlives the TUI and keeps the environment and binary it was started with:
-after a switch that changed opencode, run `opencode service restart`. It
-listens on a fixed loopback port (49374); a second user or a second HOME on
-the same machine cannot start its own while one runs (use `--standalone`).
+opencode 2 starts a background service (`opencode service status|stop`) that
+can outlive the command that started it (seen after `opencode models`
+followed by `opencode run`; the TUI was not tried) and keeps the environment
+and binary it was started with: after a switch that changed opencode, run
+`opencode service restart`. It listens on a fixed loopback port (49374) and
+writes its address to `~/.config/opencode/service.json`; a second HOME on the
+same machine cannot start its own while one runs (use `--standalone`).
 
 ## Config
 
@@ -34,8 +36,11 @@ Nix writes the global config; both files are read-only links into the store:
 
 opencode never writes these files in normal use (the only thing it writes into
 its config is a changed default shell, which then fails). The directory itself
-stays opencode's; agents and skills for opencode (`agents/`, `skills/`) are
-linked next to them the same way. Its state (sessions database, logs,
+stays writable (`service.json`); opencode also loads an `opencode.jsonc` there
+after `opencode.json`, so editing anything in it is denied by policy, as
+Claude Code's own config is for Claude. Agents and skills for opencode
+(`agents/`, `skills/`) are agents and skills for opencode (`agents/`, `skills/`) are
+linked next to it the same way. Its state (sessions database, logs,
 snapshots) is in `~/.local/share/opencode`. A project can add its own
 `opencode.json` and `AGENTS.md`; it cannot lift the global policies
 (opencode's docs, `policies.mdx`; not tested here).
@@ -118,8 +123,11 @@ the config against the schema opencode ships (`share/config.json`), that
 `opencode models` lists only the Qwen model, that every request of
 `opencode run` is a `POST /v1/chat/completions` to the configured address for
 `Qwen/Qwen3.8-27B` (no other host, no models.opencode.ai), that the system
-prompt carries the personal rules and nothing from a decoy `~/.claude`, and
-that a `git push` tool call from the model comes back blocked.
+prompt carries the personal rules and nothing from a decoy `~/.claude`, that
+a `git push` tool call from the model comes back blocked, that the Playwright
+MCP server connects, that opencode wrote nothing into its config directory
+but `service.json`, and that neither the CLI's nor the service's log shows a
+model or update fetch or a config warning.
 
 ```sh
 nix build -L .#checks.x86_64-linux.opencode

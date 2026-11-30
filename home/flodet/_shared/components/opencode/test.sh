@@ -79,9 +79,24 @@ result=$(jq -r '.body.messages[]? | select(.role == "tool") | .content | if type
 echo "push tool result: $result"
 grep -qi "blocked" <<<"$result" || fail "git push was not blocked"
 
-echo "==> log"
-! grep -iE 'models\.opencode\.ai|update check( |")' run.log | grep -v 'update check skipped' ||
+echo "==> config directory and logs"
+# opencode writes nothing into its config files (ADR 0009); next to them only
+# its background service's service.json (port, password)
+[ "$(cmp "$XDG_CONFIG_HOME/opencode/AGENTS.md" "$rules" && echo same)" = same ] || fail "AGENTS.md changed"
+extra=$(find "$XDG_CONFIG_HOME/opencode" -mindepth 1 -not -name AGENTS.md -not -name opencode.json -not -name service.json)
+[ -z "$extra" ] || fail "opencode wrote into its config directory: $extra"
+# the server's log (the background service logs there, not to run.log)
+server_log=$XDG_DATA_HOME/opencode/log/opencode.log
+grep -q 'location services booted' "$server_log" || fail "no server log at $server_log"
+# the service connects MCP servers in the background, maybe after the run
+for _ in $(seq 60); do
+  if grep -q 'mcp connected" server=playwright' "$server_log"; then break; fi
+  sleep 0.5
+done
+grep -q 'mcp connected" server=playwright' "$server_log" ||
+  fail "Playwright MCP did not connect: $(grep -i mcp "$server_log" | tail -n 5)"
+! grep -ihE 'models\.opencode\.ai|update check( |")' run.log "$server_log" | grep -v 'update check skipped' ||
   fail "opencode tried to fetch models or updates"
-! grep -E 'level=(WARN|ERROR)' run.log | grep -iE 'config|polic|permission|schema' ||
+! grep -hE 'level=(WARN|ERROR)' run.log "$server_log" | grep -iE 'config|polic|permission|schema' ||
   fail "config warnings in the log"
 echo "opencode: ok"
