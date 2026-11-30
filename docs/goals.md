@@ -268,7 +268,7 @@ Claude Code and Codex items wait for G-20 P3, which edits the same files.
 | A1   | Baseline: what each harness loads, plugin costs, overlaps; `docs/agents.md` | done   | 7173af2 |
 | Q1   | opencode: Qwen variant of rules, agents and factory; ADR                    | done   | 656bcb3 |
 | C1   | Claude Code: cut what loads unused, one review path per job, plugin choices | open   |         |
-| X1   | Codex: rules generated from the shared facts plus terse personal rules      | open   |         |
+| X1   | Codex: rules generated from the shared facts plus terse personal rules      | done   | d6d0a43 |
 | W1   | Skills and agents: token use and clarity, smokes rerun; after-measurement   | open   |         |
 
 ## G-22 Optional planning stage: grilling the goal (status: done)
