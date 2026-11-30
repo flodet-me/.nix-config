@@ -23,8 +23,8 @@ nothing, stop.
    write it into `"$main/CLAUDE.md"` now. Commit both with the command of section 2.
 6. The planning stage of section 2. The user asked for it: load the `grill-me` skill and follow it to its end; its
    result is the entry's `Decisions:`. Otherwise, open product decisions or hard-to-reverse choices the user did not
-   make: offer it in one line, do not wait, and write your reading under Assumptions. In `opencode run` nobody can
-   answer: skip the stage and say in the final message that it was skipped.
+   make: offer it in one line, do not wait, and write your reading under Assumptions. In `opencode run` the skill's
+   questions are rejected: it skips the stage, and your final message says so.
 
 `## 3. Plan`:
 

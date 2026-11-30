@@ -343,6 +343,7 @@ let
         "blocking" # the reviewers' mark
         "blocked" # an item's status
         "opencode run"
+        "question" # opencode's question tool
       ];
       # and the limits it restates, as the skill words them
       restated =

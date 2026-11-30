@@ -416,7 +416,8 @@ belongs to and in no other, that `AGENTS.md`, the largest agent and the
 factory skill stay within a fifth of the configured context, that a scripted parent's
 `subagent` calls reach the reviewer (offered no editing tool, its write
 fails, its `.env` read is rejected as an ask in `run`) and the implementer
-(its write succeeds), that the factory skill is offered to the model, that
+(its write succeeds), that the factory and grill-me skills are offered to the model (grill-me
+smaller than the largest agent, its procedure only in its own text), that
 `git push` and `opencode service set` tool calls come back blocked, that
 reading a decoy `~/.ssh` key and writing `opencode.jsonc` into the config
 directory are blocked from a session in HOME and in `~/.config` (HOME a git

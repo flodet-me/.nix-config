@@ -74,7 +74,7 @@ Decisions: <after the planning stage, in place of Assumptions: each decision wit
 Planning stage: the user asks for it ("grill", "grill-me", "plan it with me"): read
 `~/.claude/skills/grill-me/SKILL.md` and follow it; its result is the entry's `Decisions:`. Otherwise, when two
 readings lead to different products, or product decisions or hard-to-reverse choices are left to the user, offer it
-in one line with all such questions at once and keep going: take the smallest reasonable reading, record it under
+in one line and keep going: take the smallest reasonable reading, record it under
 Assumptions, switch to the stage if the user takes it up. Nothing open: skip it. Only you edit the goals file.
 
 ## 3. Plan
