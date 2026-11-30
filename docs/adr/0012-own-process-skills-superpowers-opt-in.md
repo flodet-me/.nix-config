@@ -58,5 +58,8 @@ factory weighs its reviewers' findings itself).
   ...) are gone from the listing unless a project opts in.
 - A project that opts in gets both the own and the superpowers skills; the
   factory's "don't invoke them" line still covers the replaced ones.
+- Unverified: that a spawn preloads `test-first` and `verify` by their bare
+  names (`claude -p --agent implementer` preloads no skill at all, old or new,
+  so it cannot show it); W1's implementer smoke checks it.
 - The agents' smoke results (G-21 W1) must be rerun for the implementer: its
   preloaded skills changed, not only its frontmatter.

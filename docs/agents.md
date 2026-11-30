@@ -278,7 +278,8 @@ saved the request; its message text (hook context and listings) went from
 31,500 to 25,404 bytes. That session runs without claude.ai login, so it has
 no Artifact tool and no `schedule` or `claude-in-chrome`; their sizes come
 from a factory spawn's transcript (`Artifact` 36,933; listing lines 381 and
-547). `agents-context --claude-dir` on the same two scratch dirs gave the
+547); that their overrides work is read from the resolver (the same path as
+`simplify`), not seen. `agents-context --claude-dir` on the same two scratch dirs gave the
 `plugin` and `user` rows.
 
 ### Switches: what exists
