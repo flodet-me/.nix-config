@@ -65,9 +65,12 @@ EOF
 cat >"$c/projects/-w/s1/subagents/agent-1.jsonl" <<'EOF'
 {"type":"attachment","attachment":{"type":"prompt_snapshot","systemPrompt":["agent body"],"tools":[{"name":"T","description":"dup","schema":{"name":"T"}}]}}
 {"type":"attachment","attachment":{"type":"skill_listing","content":"- a: b\n"}}
-{"type":"attachment","attachment":{"type":"hook_additional_context","content":["abcd"]}}
+{"type":"attachment","attachment":{"type":"hook_additional_context","hookEvent":"SubagentStart","content":["ab\ncd"]}}
+{"type":"attachment","attachment":{"type":"hook_additional_context","hookEvent":"SessionStart","content":["after compaction"]}}
+{"type":"attachment","attachment":{"type":"hook_additional_context","hookEvent":"SubagentStart","content":["ab\ncd"]}}
 {"type":"attachment","attachment":{"type":"agent_listing_delta","addedLines":["- a: b","- c: d"]}}
-{"type":"user","isMeta":true,"message":{"content":[{"type":"text","text":"<command-name>s:tdd</command-name>12345678"}]}}
+{"type":"user","isMeta":true,"message":{"content":[{"type":"text","text":"<command-name>s:tdd</command-name>1234\n567"}]}}
+{"type":"user","isMeta":true,"message":{"content":[{"type":"text","text":"<command-name>s:tdd</command-name>1234\n567"}]}}
 {"type":"user","message":{"content":"the brief"}}
 EOF
 
@@ -108,7 +111,8 @@ row session advisor 9 3
 row spawn:implementer system 10 3
 row spawn:implementer "tools (1)" 12 3
 row spawn:implementer skill_listing 7 2
-row spawn:implementer hook_context 4 1
+# its SubagentStart text once, newline included; not the compaction's SessionStart
+row spawn:implementer hook_context 5 2
 row spawn:implementer agent_listing 13 4
 row spawn:implementer preloaded_skills 42 11
 row spawn:reviewer system 3 1

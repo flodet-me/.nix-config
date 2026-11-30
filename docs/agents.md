@@ -50,12 +50,12 @@ Two caveats for comparing runs:
   rows without a switch, and `session`/`spawn` rows after one.
 - ponytail's session text includes a map of the project (370 bytes here), so
   it changes with the project the script runs in.
-- A transcript's `hook_context` sums every hook text it recorded, so a spawn
-  that was compacted counts the `SessionStart:compact` texts too; measure
-  spawns that ran without compaction. The spawn table below is the
-  uncompacted implementer `agent-a46f7d558b9a41c30` of session `5ef2e5de`;
-  run later, the script picks a newer implementer (the A1 one, compacted:
-  hook context 12,336, preloaded skills 25,996).
+- A spawn's rows come from its agent type's newest transcript (stderr names
+  it). The tables below: implementer `agent-a46f7d558b9a41c30`, reviewer
+  `agent-a253747dcf1ee2e16` of session `5ef2e5de`. A spawn's `hook_context`
+  counts only its `SubagentStart` text, and both it and `preloaded_skills`
+  count each text once, so compaction (which re-runs the `SessionStart`
+  hooks inside the spawn) and resuming do not inflate them.
 
 Not measured: Claude Code's own system prompt beyond the recorded size (not
 ours to change), opencode's own system prompt and tool schemas (no server to
@@ -115,9 +115,9 @@ outside this context that the transcript does not record.
 | Deferred tool names        | 1,020       | 1,007      |                                                                                        |
 | Advisor instructions       | 2,054       | 2,054      |                                                                                        |
 | Instructions               | 15,331      | 15,331     | the same files as the session                                                          |
-| ponytail `SubagentStart`   | 2,821       | 0          | `PONYTAIL_SUBAGENT_MATCHER=^implementer$` (2,860 when the hook runs here)              |
-| Preloaded skills           | 12,998      | 0          | superpowers TDD and verification-before-completion                                     |
-| Total                      | 117,085     | 99,050     | ~29,300 and ~24,800 tokens before the brief                                            |
+| ponytail `SubagentStart`   | 2,861       | 0          | `PONYTAIL_SUBAGENT_MATCHER=^implementer$`                                              |
+| Preloaded skills           | 13,446      | 0          | superpowers TDD 9,755 and verification-before-completion 3,691                         |
+| Total                      | 117,573     | 99,050     | ~29,400 and ~24,800 tokens before the brief                                            |
 
 This session's subagents, as the orchestrator's task notifications reported
 them: implementers ~90k–215k tokens, reviewers ~90k–125k. The fixed part above
@@ -164,7 +164,7 @@ spawn (listings and instructions repeat in each).
 
 | Plugin                                        | Session                                          | Per implementer / reviewer spawn | Per item | Proposal                           |
 | --------------------------------------------- | ------------------------------------------------ | -------------------------------- | -------- | ---------------------------------- |
-| superpowers                                   | listing 2,891 (15 skills) + hook 3,417 = 6,308   | 2,891 + preloaded 12,998 / 2,891 | 25,088   | cut skills, or replace (below)     |
+| superpowers                                   | listing 2,891 (15 skills) + hook 3,417 = 6,308   | 2,891 + preloaded 13,446 / 2,891 | 25,536   | cut skills, or replace (below)     |
 | claude-obsidian                               | listing 5,730 (15) + agents 942 (3) + hot.md 697 | 6,672 / 6,672                    | 20,713   | cut skills                         |
 | ponytail                                      | listing 1,750 (6) + hook 3,231                   | 1,750 + 2,860 / 1,750            | 11,341   | keep, cut 2 skills                 |
 | frontend-slides                               | listing 347                                      | 347 / 347                        | 1,041    | keep (cheap) or opt-in per project |
@@ -293,13 +293,18 @@ language, framework or language tool. Found (2026-11-30):
 
 To decide (not a project's language, but named):
 
-- Nix, the machine's package manager: `personal.md:84` and
-  `codex/AGENTS.md:11` ("in Nix: options with types and descriptions"),
-  `machine.md:18` ("build from source in Nix"; generated
-  `opencode/AGENTS.md:84,123`, `~/.codex/AGENTS.md:11,51`), and
-  `skills/consult-codex/SKILL.md:12` ("complex Nix behavior").
-  `machine.md` is about this machine, so Nix there is a fact; in the module
-  rule and consult-codex it is a language detail.
+- Nix, the machine's package manager: `personal.md:15` (the dev shell),
+  `:23` (NixOS, nix-ld), `:84` ("in Nix: options with types and
+  descriptions"), `:93` (`nix flake check`); `machine.md:4,7,11,13,15,17,18`;
+  `codex/AGENTS.md:11`; `skills/consult-codex/SKILL.md:12` ("complex Nix
+  behavior"); generated `opencode/AGENTS.md:15,23,84,93,109–123` and
+  `~/.codex/AGENTS.md:11` plus its `machine.md` part. The dev shell and
+  `machine.md` are facts about this machine (every project has a Nix dev
+  shell); in the module rule, the gate list and consult-codex Nix is a
+  language detail.
+- Neovim's `.nvim.lua` (`personal.md:21–22`, `codex/AGENTS.md:9`, generated
+  `opencode/AGENTS.md:21–22`): the editor's project file, not a language;
+  a machine fact.
 - The ux-reviewer's toolkits and `js` snippets: the GUI frameworks are what
   `ux-drive` can drive (facts about the driver), the snippets are code for
   Playwright, the web driver; both are driver details, not project languages.
@@ -316,9 +321,9 @@ The deployed `hm_personal.md` (older) carries the same Stack and Done lines.
 
 Review paths today:
 
-| Path                                    | Size (listing / body)         | What it does                                          |
+| Path                                    | Size (listing / file)         | What it does                                          |
 | --------------------------------------- | ----------------------------- | ----------------------------------------------------- |
-| `reviewer` agent (own)                  | 308 / 2,844                   | factory item against its criteria, read-only          |
+| `reviewer` agent (own)                  | 308 / 1,504                   | factory item against its criteria, read-only          |
 | `ux-reviewer` agent (own)               | — / 15,790                    | the UI of a factory item                              |
 | `/ponytail-review`                      | 399 / 5,143                   | a change, the code it touches, "is every line needed" |
 | built-in `/code-review`                 | 1,217 / bundled               | correctness bugs of a diff or branch, effort levels   |

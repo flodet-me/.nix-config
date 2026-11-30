@@ -180,6 +180,7 @@ else
     f="${meta%.meta.json}.jsonl"
     [[ -r $f ]] || continue
     scope="spawn:$t"
+    echo "agents-context: $scope is $f" >&2
     # without request shapes (older transcripts): the prompt snapshot, whose
     # tools[].schema is the tool as sent
     if shape "$scope" "$f" >"$scratch/shape"; then
@@ -193,8 +194,13 @@ else
     listings "$scope" "$f"
     r=$(last "$f" instructions)
     [[ -z $r ]] || row "$scope" instructions "$(jq -r '[.attachment.files[].content | utf8bytelength] | add // 0' <<<"$r")"
-    row "$scope" hook_context "$(jq -r "$txt"' select(.attachment.type == "hook_additional_context") | .attachment.content | txt' "$f" | tr -d '\n' | bytes)"
-    row "$scope" preloaded_skills "$(jq -r "$txt"' select(.type == "user" and .isMeta) | .message.content | txt | select(contains("<command-name>"))' "$f" | tr -d '\n' | bytes)"
+    # the spawn's own SubagentStart context and preloaded skills, each text once
+    # (compaction re-runs SessionStart hooks; a resumed agent records its start again)
+    row "$scope" hook_context "$(jq -rs "$txt"' [.[] | select(.attachment.type == "hook_additional_context"
+      and (.attachment.hookEvent // "SubagentStart") == "SubagentStart") | .attachment.content | txt]
+      | unique | join("") | utf8bytelength' "$f")"
+    row "$scope" preloaded_skills "$(jq -rs "$txt"' [.[] | select(.type == "user" and .isMeta) | .message.content | txt
+      | select(contains("<command-name>"))] | unique | join("") | utf8bytelength' "$f")"
   done < <(find "${session%.jsonl}/subagents" -name '*.meta.json' -printf '%T@ %p\n' 2>/dev/null | sort -rn)
 fi
 
