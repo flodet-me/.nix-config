@@ -178,7 +178,7 @@ commands and follow-ups to a running subagent, so its factory variant keeps Clau
 | Item | What                                                                     | Status | Commit  |
 | ---- | ------------------------------------------------------------------------ | ------ | ------- |
 | O1   | opencode module: package, config, permissions, rules; sandbox check; ADR | done   | 7c96e33 |
-| O2   | factory skill and agents for opencode, generated from the shared sources | open   |         |
+| O2   | factory skill and agents for opencode, generated from the shared sources | done   | 28de9f9 |
 | O3   | opencode in the jail; jail VM test                                       | open   |         |
 
 ## G-20 Language tooling lives in the projects (status: open)
