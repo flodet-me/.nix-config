@@ -217,6 +217,9 @@ marketplaces from sources you trust.
 
 ## Which tool for which job
 
+A second agent that works without Claude Code, on our own Qwen server:
+opencode ([opencode.md](opencode.md)).
+
 Several plugins can do the same thing. Use this one, ignore the others:
 
 | Job                                    | Use                                                                                                         | Not                                  |
