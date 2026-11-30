@@ -168,6 +168,16 @@ times_out() {
   u stop w
   return $rc
 }
+back_tab() { # S-Tab moves focus back: Tab Tab lands on Empty Trash (see the walk), S-Tab on Cancel
+  local rc=0
+  u start k -- "$good_app" || return 1
+  u wait k 'button "Empty Trash"' 30 >/dev/null && u keys k Tab Tab &&
+    u a11y k "$out/tab.txt" | grep -q 'button "Empty Trash" \[focusable focused' &&
+    u keys k S-Tab && u a11y k "$out/back-tab.txt" | grep -q 'button "Cancel" \[focusable focused' || rc=1
+  u stop k
+  return $rc
+}
+check "keys S-Tab moves focus back" back_tab
 check "status of a command that exits 3" exits3
 check "status of a running command" running
 check "start twice with one name fails" twice

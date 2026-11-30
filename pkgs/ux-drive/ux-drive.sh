@@ -318,6 +318,8 @@ if [ "$kind" = desktop ]; then
           BSpace) k=BackSpace ;;
           Space) k=space ;;
         esac
+        # xkb's Shift+Tab is ISO_Left_Tab; GTK ignores Shift with Tab itself
+        [[ $k = Tab && " ${down[*]} " = *" shift "* ]] && k=ISO_Left_Tab
         wl "$wtype" "${down[@]}" -k "$k" "${up[@]}" ||
           die 1 "wtype could not send '$k' (an xkb key name: Tab, Return, Escape, Down, F10, a, ...)"
       done
