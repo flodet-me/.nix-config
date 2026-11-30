@@ -32,7 +32,7 @@ claude-plugins-sync                        # install declared Claude Code plugin
 # On the workstations' PATH (home-manager)
 opencode                                   # second coding agent on the self-hosted Qwen (docs/opencode.md)
 winvm help                                 # Windows test VMs on QEMU/KVM (pkgs/winvm/README.md); data in WINVM_HOME
-ux-drive --help                            # a TUI or CLI in tmux without a window, for the ux-reviewer agent (pkgs/ux-drive)
+ux-drive --help                            # a TUI or CLI in tmux, a desktop app in a headless cage, for the ux-reviewer agent (pkgs/ux-drive)
 ```
 
 ## Architecture
@@ -69,6 +69,6 @@ See [docs/testing.md](docs/testing.md) for quick checks, closure diffs (`nix sto
 - Formatting: `nix fmt` (treefmt, `treefmt.toml`) formats every tracked text file, the flake check `formatting` fails on any change it would make, and a file type without a formatter fails both: give it one there (or an exclude with the reason). Nix is RFC-style `nixfmt`; Markdown, JSON and YAML `prettier` (Claude Code's settings JSON as `JSON.stringify` writes it); TOML `taplo`; shell `shfmt` + `shellcheck`; Lua `stylua`; Python `ruff`; the rest whitespace only. Only `treefmt.toml` counts: the formatters' flags make them ignore config files above the tree and in HOME (the check tests it). A repo-wide reformat goes into `.git-blame-ignore-revs` (once per clone: `git config blame.ignoreRevsFile .git-blame-ignore-revs`). New files must be tracked or added with `git add -N <file>` so flakes see them.
 - `stateVersion` is the release of a machine's first install and is never raised afterwards (`desktop`, `laptop`, `moon` are `26.11`; `vps` template is `26.05`).
 - When an unstable package is broken, add a pinned input for it then (`nixpkgs-stable` was removed 2026-11-27 because nothing used it). Why: [ADR 0004](docs/adr/0004-nixos-unstable.md).
-- NixOS unit scripts (`script`, `preStart`, ...) are shellchecked at build time and run with `nounset`/`pipefail` (`systemd.enableStrictShellChecks` in `hosts/_shared/global.nix`); CI builds every flake check, the jail VM test only where KVM exists (docs/testing.md).
+- NixOS unit scripts (`script`, `preStart`, ...) are shellchecked at build time and run with `nounset`/`pipefail` (`systemd.enableStrictShellChecks` in `hosts/_shared/global.nix`); CI builds every flake check, the VM tests (jail, ux-drive-desktop) only where KVM exists (docs/testing.md).
 - GitHub Actions are pinned to commit SHAs (updated by Dependabot); keep `.github/act` compatibility via `if: ${{ !env.ACT }}`.
 - Scripts and services must report which step failed and leave a retryable state (`install-host`, `provision-server`, `claude-plugins-sync`, `nix-config-checkout`).

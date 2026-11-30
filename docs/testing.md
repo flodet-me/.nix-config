@@ -43,7 +43,7 @@ Docker is rootless on the workstations (user service `docker`, `DOCKER_HOST=unix
 
 `act` works for `hosts`, `checks`, `installer`, `build` and `cves`; the `update` job needs a real token and cannot be tried. If a step fails only under `act`, check `if: ${{ !env.ACT }}` first. act needs a normal clone: from a `git worktree` the flake cannot be read inside the container (its `.git` file points outside), so `git clone` the worktree to a scratch directory and run `act` there.
 
-The CI job `checks` builds every `checks.x86_64-linux.*` (a new check needs no workflow edit) and the jail VM test only where the runner has KVM (`/dev/kvm` writable; the nix-installer action sets that up): without KVM the step ends with a notice, under `act` it does not run.
+The CI job `checks` builds every `checks.x86_64-linux.*` (a new check needs no workflow edit) and the VM tests (`jail`, `ux-drive-desktop`) only where the runner has KVM (`/dev/kvm` writable; the nix-installer action sets that up): without KVM the step ends with a notice, under `act` it does not run.
 
 Every host sets `systemd.enableStrictShellChecks`: a host build fails when a unit's `script`, `preStart`, `postStart`, ... has a shellcheck finding (any severity, style included). It also changes runtime: those scripts are built with `writeShellApplication` and run with `errexit`, `nounset` and `pipefail`, the initrd `rollback` too; `ExecStart` lines and home-manager units are not covered. Fix the script; for a failing upstream nixpkgs module set that service's `enableStrictShellChecks = false` with a comment naming the module.
 
@@ -95,6 +95,7 @@ Measured locally with a warm cache and 4 cores; a cold cache or a new nixpkgs ma
 | `act` job `cves --matrix host:vps`                                                                 | ~4-5 min                                                                                  | 8 min    | 25 min      |
 | `docker build` of the act image                                                                    | under 1 min                                                                               | 3 min    | 10 min      |
 | `nix build .#checks.x86_64-linux.jail` (NixOS VM, needs KVM; the Gate's `nix flake check` runs it) | ~4 min (two VMs; test script ~230 s with containers and winvm, 2026-11-27)                | 6 min    | 15 min      |
+| `nix build .#checks.x86_64-linux.ux-drive-desktop` (NixOS VM, needs KVM; the Gate runs it)         | ~50 s (one VM; test script ~37 s, 2026-11-30)                                             | 3 min    | 10 min      |
 | `vmWithDisko` boot to login prompt                                                                 | 1-2 min                                                                                   | 3 min    | 8 min       |
 | Installer VM: boot the ISO to a shell                                                              | 40-60 s                                                                                   | 2 min    | 5 min       |
 | Installer VM: one `install-host` run (offline)                                                     | 8-13 min                                                                                  | 15 min   | 40 min      |
