@@ -214,6 +214,49 @@ opencode 2 runs no language servers (its LSP config is kept but unused) and
 formatters are off by default: a project's checks and its dev shell's tools
 do that job, as for Neovim.
 
+**Per project** ([ADR 0010](adr/0010-language-tooling-in-projects.md)): a
+project's own `opencode.json` (or `.opencode/`) adds what it needs on top of
+the global config, and the global policies still win (above). Checked in
+the source of opencode 2.3.0:
+
+- **Language servers:** a project cannot add one yet. The `lsp` key is
+  parsed (`packages/core/src/config/normalize.ts`, schema
+  `packages/schema/src/config/lsp.ts`: `command`, `extensions`, `env`,
+  `initialization`), but nothing runs it: the edit and write tools still
+  carry "TODO: Notify LSP and collect diagnostics after LSP runtime exists"
+  (`packages/core/src/file-mutation.ts`, `tool/plugin/edit.ts`). Once a
+  release runs them, the same `lsp` entry in the project's file is the
+  place; the binary comes from the dev shell's `PATH`.
+- **Formatters:** work per project. Config files apply from the lowest
+  priority (global) to the highest (the project's), and a project's
+  `formatter` object merges over the earlier ones
+  (`packages/core/src/config/plugin/formatter.ts`, `resolve`). A formatter
+  runs after opencode writes a file with a matching extension, `$FILE`
+  replaced by its path, in the session's directory, with `environment`
+  added (`packages/core/src/formatter.ts`). Any `formatter` object (or
+  `true`) also turns on opencode's built-in formatters
+  (`packages/core/src/formatter/builtins.ts`): each one whose tool it finds
+  on `PATH` (`nixfmt`, `shfmt`, ...), and `prettier`, `oxfmt`, `biome`
+  when the project's `package.json` lists them or has a `biome.json`,
+  which opencode then installs from npm. For a file the first of them in
+  the built-in order that exits 0 wins, the project's own entries come
+  after them, so to have only treefmt (the same bytes as `nix fmt`, from
+  the dev shell) disable the built-ins for its extensions by name:
+
+  ```json
+  {
+    "formatter": {
+      "nixfmt": { "disabled": true },
+      "prettier": { "disabled": true },
+      "biome": { "disabled": true },
+      "treefmt": {
+        "command": ["treefmt", "$FILE"],
+        "extensions": [".nix", ".md", ".toml"]
+      }
+    }
+  }
+  ```
+
 MCP: Playwright from nixpkgs, as for Claude Code (`mcp.servers.playwright`).
 
 ## What still leaves the machine
@@ -222,7 +265,9 @@ Nothing by itself: the flake check proves it for `opencode models` and
 `opencode run` (the TUI is not covered). What can, only when used: `webfetch` (asks), the shell
 tool (the model's commands), Playwright's browser, plugins or providers a
 project config adds as npm packages (fetched from npm when such a project is
-opened), and `opencode upgrade` by hand. A project's `opencode.json` can
+opened), the built-in `prettier`, `oxfmt` and `biome` formatters once a
+project config turns formatters on (fetched from npm when its `package.json`
+or `biome.json` asks for them), and `opencode upgrade` by hand. A project's `opencode.json` can
 point `providers.qwen.settings.baseURL` somewhere else (policies allow or
 deny a provider by its id, not its address), so a session in an untrusted
 repository can send its prompts and files to the address that repository

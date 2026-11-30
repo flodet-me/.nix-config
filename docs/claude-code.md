@@ -632,6 +632,36 @@ comes from its dev shell, so start Claude inside it (direnv). For another
 language add its `…-lsp@claude-plugins-official` plugin and server binary
 (`pyright-lsp` + `pyright`, `gopls-lsp` + `gopls`, ...).
 
+**Per project** ([ADR 0010](adr/0010-language-tooling-in-projects.md)): a
+project turns a language-server plugin on or off in its committed
+`.claude/settings.json`, and the server binary comes from its dev shell
+(start Claude inside it):
+
+```json
+{ "enabledPlugins": { "pyright-lsp@claude-plugins-official": true } }
+```
+
+Project settings win over `~/.claude/settings.json` in both directions
+(checked with Claude Code 2.1.329: `claude plugin list --json` in such a
+project shows a user-disabled plugin `projectEnabled` with the note
+"project settings enable it, which overrides your user setting", and a
+user-enabled one set to `false` as disabled; that was in a folder never
+trusted, so whether an interactive session waits for the folder's trust
+dialog is not checked). The plugins' servers are bare command names in their
+`plugin.json` (`"command": "rust-analyzer"`), found on the `PATH` Claude
+started with. The plugin must be installed on the machine: one that is
+enabled but not installed doesn't load, and Claude Code says so and names
+`claude plugin install <plugin> --scope project` (its message in 2.1.329,
+not run here). Nix installs plugins for every project through `plugins` or,
+off unless a project enables them, `optInPlugins` (as `impeccable`); so a
+cloned repository's `enabledPlugins` can turn such a plugin on too, with
+its hooks (impeccable's download its engine): read a foreign project's
+`.claude/settings.json` first. Prefer
+`claude-plugins-official`, which is built in; a plugin from another
+marketplace would also need it in the project's `extraKnownMarketplaces`
+(not checked what that prompts). Nothing on the Nix side blocks this:
+activation owns only the user file's keys.
+
 ### impeccable (`impeccable@impeccable`)
 
 Source: <https://github.com/pbakaus/impeccable> · docs: <https://impeccable.style>.
