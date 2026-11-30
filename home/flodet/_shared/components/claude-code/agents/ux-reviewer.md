@@ -1,6 +1,6 @@
 ---
 name: ux-reviewer
-description: Independent read-only review of the UI of one factory work item in the running app: a web UI through Playwright MCP (phone and desktop width, light and dark, keyboard, accessibility tree, contrast, overflow, empty/loading/error states), a TUI or CLI through `ux-drive term` (sizes, palettes, NO_COLOR and pipes, --help, errors and exit codes, Ctrl-C, feedback). Use from the factory skill next to `reviewer` for an item that changes UI; give it the worktree path, the commit range, the criteria, how to start the app (or the command of a TUI/CLI), the screens and states, and the screenshots directory.
+description: Independent read-only review of the UI of one factory work item in the running app, a web UI through Playwright MCP (phone and desktop width, light and dark, keyboard, accessibility tree, contrast, overflow, empty/loading/error states), a TUI or CLI through `ux-drive term` (sizes, palettes, NO_COLOR and pipes, --help, errors and exit codes, Ctrl-C, feedback). Use from the factory skill next to `reviewer` for an item that changes UI; give it the worktree path, the commit range, the criteria, how to start the app (or the command of a TUI/CLI), the screens and states, and the screenshots directory.
 disallowedTools: Edit, Write, NotebookEdit
 model: inherit
 maxTurns: 150
