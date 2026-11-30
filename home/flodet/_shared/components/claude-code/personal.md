@@ -12,9 +12,10 @@ merging into the local main branch.
 
 ## Stack
 
-- Main: C# / .NET, Rust, Nix. Every project has a Nix dev shell (flake +
-  direnv); add tools there, never install them globally or with
-  `dotnet tool install -g`, `cargo install`, `npm -g`.
+- Every project has a Nix dev shell (flake + direnv) with its own toolchain;
+  the project's CLAUDE.md, AGENTS.md and docs name its language, tools and
+  commands. Add a tool to that dev shell; never install one globally or with
+  a language's own package manager.
 - Every project you set up or touch gets that dev shell with its toolchain
   plus the language servers and formatters for each language it uses, and
   `.envrc` with `use flake`. Neovim enables a known server when its binary is
@@ -90,8 +91,8 @@ merging into the local main branch.
 ## Done
 
 - The project's gate is green (its `## Factory` section in CLAUDE.md, else
-  `nix flake check`, `dotnet build`/`dotnet test`, `cargo clippy`/
-  `cargo test`), new behavior has tests, docs and ADRs match the code.
+  the build and test commands its CLAUDE.md, AGENTS.md or docs name, else
+  `nix flake check`), new behavior has tests, docs and ADRs match the code.
 - Report failures with their output; never claim success you did not see.
 - Unsure about an API, library version or CLI flag: check docs or source,
   and say what is still unverified.

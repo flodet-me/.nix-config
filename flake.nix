@@ -179,6 +179,25 @@
                 '';
               }
               {
+                # G-21 Generic: Claude Code's and Codex's shared rules, agents, skills and
+                # settings name no programming language or language tool (a project names
+                # its own); the word list is checks.opencode's, the one exemption too
+                # (ux-reviewer's ```js snippets run in the browser, ADR 0011)
+                name = "claude-generic-test";
+                path = pkgs.runCommand "claude-generic" { } ''
+                  dir=${./home/flodet/_shared/components/claude-code}
+                  languages=$(sed -n "s/^languages='\(.*\)'$/\1/p" ${./home/flodet/_shared/components/opencode/test.sh})
+                  [ -n "$languages" ] || { echo "no languages= line in opencode/test.sh"; exit 1; }
+                  named=$(for f in $dir/{personal,machine,jail}.md $dir/agents/*.md $dir/skills/*/SKILL.md \
+                    $dir/codex/AGENTS.md $dir/settings.json; do
+                    sed '/^```js$/,/^```$/d' "$f" |
+                      grep -noiE "(^|[^[:alnum:]_])($languages)([^[:alnum:]_]|\$)" | sed "s|^|''${f#"$dir"/}:|"
+                  done || true)
+                  [ -z "$named" ] || { echo "language names in the shared texts: $named"; exit 1; }
+                  touch $out
+                '';
+              }
+              {
                 name = "ux-drive-test";
                 path = pkgs.callPackage ./pkgs/ux-drive/test.nix {
                   inherit (import ./pkgs { inherit pkgs; }) ux-drive;

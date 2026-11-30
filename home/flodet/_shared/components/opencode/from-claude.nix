@@ -55,8 +55,6 @@ let
       "";
     "spawn `ux-reviewer` at the same time with the same" =
       "spawn `ux-reviewer` after the reviewer has reported, with the same";
-    # no language or language tool: a project names its own
-    "`npm run dev`, http://localhost:5173" = "`<start command>`, http://localhost:<port>";
   };
   replace = lib.replaceStrings (lib.attrNames mapping) (lib.attrValues mapping);
 
@@ -67,11 +65,6 @@ let
     "~/brain/inbox" = null;
     "superpowers skills, don't invoke them" = null;
     "/impeccable:impeccable audit" = null;
-    # no language or language tool: a project names its own
-    "Main: C# / .NET" =
-      "- Every project has a Nix dev shell (flake + direnv) with its own toolchain; the project's CLAUDE.md, AGENTS.md and docs name its language, tools and commands. Add a tool to that dev shell; never install one globally or with a language's own package manager.";
-    "`dotnet build`" =
-      "- The project's gate is green (its `## Factory` section in CLAUDE.md, else the build and test commands its CLAUDE.md, AGENTS.md or docs name, else `nix flake check`), new behavior has tests, docs and ADRs match the code.";
   };
 
   # Markdown -> lines: a bullet, numbered item or paragraph becomes one line
