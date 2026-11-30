@@ -180,3 +180,38 @@ Code feature (background tasks, messaging a running agent) its factory variant r
 | O1   | opencode module: package, config, permissions, rules; sandbox check; ADR | open   |        |
 | O2   | factory skill and agents for opencode, generated from the shared sources | open   |        |
 | O3   | opencode in the jail; jail VM test                                       | open   |        |
+
+## G-20 Language tooling lives in the projects (status: open)
+
+Goal: "I still do not want to have project repo stuff in this config, like dotnet or rust. Just to enable it in the
+repos. Should be extensible right?"
+
+Accept:
+
+- nix-config holds no language-specific tooling: no Rust, C#/.NET or TypeScript plugins, packages, settings, keys or
+  tests in the Neovim, Claude Code and opencode components (`git grep` for the languages' names in `home/` finds only
+  the personal rules and docs that point to the projects); `pkgs/easydotnet` is gone.
+- Extension points, language-neutral and documented (ADR): a project's dev shell can bring Neovim plugins (a pack
+  directory on an environment variable, added to `packpath` when direnv loads) and its trusted `.nvim.lua` sets them
+  up; it lists its language servers, build command and markers, debug configurations and test adapters itself;
+  Claude Code's language-server plugins are opt-in per project (`enabledPlugins`) with the servers from the dev
+  shell; opencode reads the project's own config. A flake check proves the mechanism with a dummy plugin from a fake
+  dev shell.
+- The templates repo (`~/Projects/templates`) carries the language packs: the `rust`, `dotnet` and `web` templates
+  bring their plugins (rustaceanvim, crates.nvim; easy-dotnet.nvim with EasyDotnet and its self-install patched out;
+  the TypeScript server), `.nvim.lua` setup, keys and tests; its check passes.
+- A copy of `~/Projects/app` with the dotnet pack keeps what G-15 I6 showed (the test runner lists and runs the
+  tests, no `dotnet tool install`); a Rust scratch project from the template keeps G-15 I3's features.
+- `nix run .#check -- --jail` and `nix run .#gate` pass in nix-config.
+
+Not in scope: changing existing project repos other than through their own goals (they get the pack when the user
+asks); new languages.
+
+Assumptions: packs are vendored into each project by its template (a project owns its copy and works in a jail
+without other repos), not a shared flake input.
+
+| Item | What                                                                                  | Status | Commit |
+| ---- | ------------------------------------------------------------------------------------- | ------ | ------ |
+| P1   | Extension points in Neovim, Claude Code, opencode; check with a dummy pack; ADR       | open   |        |
+| P2   | Language packs in the templates repo (rust, dotnet, web), with their tests            | open   |        |
+| P3   | Remove the language tooling from nix-config (plugins, EasyDotnet, LSP plugins, tests) | open   |        |
