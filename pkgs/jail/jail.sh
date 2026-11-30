@@ -780,10 +780,8 @@ host_entries .codex '@codexShared@' '@codexState@'
 # turns the background service off: one per jail instance would share the
 # registration in the jail home and stop each other (docs/opencode.md, In a jail)
 host_entries .config/opencode '' 'service*'
-if [ -d "$HOME/.config/opencode" ]; then
-  args+=(--ro-bind @opencodeService@ "$HOME/.config/opencode/service.json")
-  mounts+=("$HOME/.config/opencode/service.json")
-fi
+args+=(--ro-bind @opencodeService@ "$HOME/.config/opencode/service.json")
+mounts+=("$HOME/.config/opencode/service.json")
 # plugin state, where plugins also install their dependencies: per jail
 if [ -d "$HOME/.claude/plugins/data" ]; then
   mkdir -p "$state/claude-plugin-data"
