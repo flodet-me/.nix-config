@@ -236,20 +236,66 @@ spawn (listings and instructions repeat in each).
   if `skillOverrides` reaches bundled skills (unverified; it reaches the user
   skill `graphify`, absent from the listing).
 
+### After C1: what was cut, what stayed
+
+Decided and applied 2026-11-30 (G-21 C1). Measured where a measurement
+exists without a switch; the rest is computed from the baseline's rows and
+marked so. The `session`/`spawn` rows of `agents-context` need a switch and a
+new session: W1 measures them.
+
+| Plugin or item               | Decision                                                                                                                                                                       | Cost now (session / per spawn)                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| superpowers                  | off (`optInPlugins`); own `test-first`, `debugging`, `verify` skills instead (ADR 0012)                                                                                        | 0; own skills: listing 446, implementer preload ~2,876 |
+| Artifact tools               | `disallowedTools: Artifact, ArtifactComments, ArtifactData` in implementer, reviewer, ux-reviewer                                                                              | session unchanged; spawn −36,963                       |
+| Bundled skills               | `simplify` (overlaps `/ponytail-review`), `schedule` (cloud agents), `claude-in-chrome` (Playwright is the browser driver): `user-invocable-only`                              | −1,119 listing, session and spawn                      |
+| claude-obsidian              | kept: the brain (hot.md, `wiki-query` in the personal rules) and your own `/save`, ingest, lint; no switch hides its other skills (tested, below), so `personal.md` rules them | 5,730 + 942 + 697 / 6,672                              |
+| ponytail                     | kept: the implementer's coding style, `/ponytail-review` and `/ponytail-audit`; `ponytail-gain`/`-help` cannot be hidden (plugin skills)                                       | 1,750 + 3,231 / 1,750 (+ 2,860 implementer)            |
+| frontend-slides              | kept: the only deck tool, cheap                                                                                                                                                | 347 / 347                                              |
+| Playwright MCP               | kept: the web UI driver (implementer, ux-reviewer)                                                                                                                             | 880 deferred names / 880                               |
+| graphify                     | kept, `user-invocable-only`                                                                                                                                                    | 227 / 227                                              |
+| language servers, impeccable | opt-in per project (G-20 P3b)                                                                                                                                                  | 0                                                      |
+
+Before and after, bytes:
+
+| Item                                 | Before  | After   | How                                                                                                      |
+| ------------------------------------ | ------- | ------- | -------------------------------------------------------------------------------------------------------- |
+| Session: skill listing               | 19,995  | 16,431  | probe −2,636 (superpowers −2,891, own skills +446, `simplify` −191); `schedule`, `claude-in-chrome` −928 |
+| Session: hook context                | 7,345   | 3,928   | probe: superpowers' `SessionStart` gone (−3,417)                                                         |
+| Session before the first prompt      | 141,925 | 134,944 | computed: the two rows above                                                                             |
+| Spawn: tool schemas, implementer     | 53,251  | 16,318  | computed: Artifact 36,933                                                                                |
+| Spawn: tool schemas, reviewer        | 51,588  | 14,655  | computed                                                                                                 |
+| Spawn: deferred tool names           | ~1,020  | ~990    | computed: `ArtifactComments`, `ArtifactData`                                                             |
+| Spawn: preloaded skills, implementer | 13,446  | ~2,876  | `test-first` 1,576 + `verify` 1,078 + the 222 bytes of wrapping the baseline showed                      |
+| Spawn: implementer total             | 117,573 | ~66,476 | computed: tools, deferred names, listing, preload                                                        |
+| Spawn: reviewer total                | 99,050  | ~58,523 | computed: tools, deferred names, listing                                                                 |
+| `agents-context` `plugin` rows       | 21,865  | 15,557  | measured, scratch claude dirs (below)                                                                    |
+| `agents-context` `user` skills       | 772     | 1,218   | measured; the script also counts `grill-me`, which `disable-model-invocation` keeps out of the listing   |
+
+How: `claude -p hi` in a scratch `CLAUDE_CONFIG_DIR` and `HOME` (the real
+`settings.json` with the change applied, `plugins/` linked, the repository's
+skills), a dummy API key and `ANTHROPIC_BASE_URL` on a local listener that
+saved the request; its message text (hook context and listings) went from
+31,500 to 25,404 bytes. That session runs without claude.ai login, so it has
+no Artifact tool and no `schedule` or `claude-in-chrome`; their sizes come
+from a factory spawn's transcript (`Artifact` 36,933; listing lines 381 and
+547). `agents-context --claude-dir` on the same two scratch dirs gave the
+`plugin` and `user` rows.
+
 ### Switches: what exists
 
 - **`skillOverrides`** (settings, keyed by skill name; `on`, `name-only`,
   `user-invocable-only`, `off`): the schema text in the 2.1.329 bundle reads
   "Per-skill listing overrides keyed by skill name. "name-only" lists the skill
   without its description; "user-invocable-only" hides it from the model but
-  keeps /name; "off" hides it from both." It works for user skills here
-  (`graphify`). For plugin skills, unverified: in the bundle's resolver a skill
-  with `source === "plugin"` is looked up only under synced-skill names
-  (`anthropic-skills:<name>`, behind a feature flag), not under
-  `<plugin>:<skill>`; that reading of minified code suggests a
-  `superpowers:brainstorming` key is ignored. C1 must test it (set one
-  override, start a session, read `skill_listing` with `agents-context`)
-  before relying on it; the fallback is dropping or replacing the plugin.
+  keeps /name; "off" hides it from both." Tested (C1): a `claude -p` session with
+  a scratch `CLAUDE_CONFIG_DIR` and `HOME`, a dummy API key and
+  `ANTHROPIC_BASE_URL` on a local listener that saves the request (nothing
+  leaves the machine, `~/.claude` untouched). User and bundled skills obey it
+  (`simplify` gone, `loop` name-only); plugin skills ignore it under the
+  qualified and the bare key (`superpowers:brainstorming`, `writing-plans`,
+  `ponytail:ponytail-help`, `save` all still listed), as the resolver reads
+  (`source === "plugin"` is looked up only under synced-skill names). The same
+  probe showed a plugin missing from `enabledPlugins` is off.
 - **Plugin hooks:** no per-plugin switch found. The bundle has
   `disableAllHooks` ("Disable all hooks and statusLine execution: the hooks
   defined in settings files and by installed plugins") and, in managed
@@ -364,9 +410,9 @@ Recommendation, one per job:
   `/security-review` when it touches a trust boundary.
 - An independent second model: `/consult-codex`.
 - The whole repo: `/ponytail-audit`.
-- Cut: superpowers `requesting-code-review` (the reviewer agent and
-  `/ponytail-review` do it); `/simplify` overlaps `/ponytail-review`'s "is
-  every line needed" (hide it, or keep for its apply-the-fixes mode: C1).
+- Cut (C1): superpowers `requesting-code-review` with the plugin (ADR 0012);
+  `/simplify` hidden from Claude, still yours to type. The table is "Use this
+  one" in docs/claude-code.md.
 
 Planning paths: the factory (goal → items → implementer/reviewer), superpowers
 `brainstorming`, `writing-plans`, `executing-plans`,
