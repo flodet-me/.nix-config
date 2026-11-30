@@ -211,7 +211,7 @@ spawn (listings and instructions repeat in each).
   (355 bytes). `PONYTAIL_MAP=0` would save the map (370 bytes here); keep it,
   it serves "reuse first".
 - **Language servers.** No context cost, but three language-specific plugins
-  and their binaries (`claude-code/default.nix:33-36`, `:259-261`) are global.
+  and their binaries (`claude-code/default.nix`, `plugins` and `home.packages`) were global.
   The Generic line wants language tooling from the projects: move them to
   `optInPlugins` and the projects' `.claude/settings.json` and dev shells
   (ADR 0010 already brings language servers from the dev shell). Done in
@@ -308,29 +308,28 @@ settings, with `checks.opencode`'s word list and exemption.
 
 Decided (G-20 P3b; not a project's language, but named), they stay:
 
-- Nix, the machine's package manager: `personal.md:15` (the dev shell),
-  `:23` (NixOS, nix-ld), `:84` ("in Nix: options with types and
-  descriptions"), `:93` (`nix flake check`); `machine.md:4,7,11,13,15,17,18`;
-  `codex/AGENTS.md:11,24–25` (NixOS, `nixos-rebuild`);
-  `skills/consult-codex/SKILL.md:12` ("complex Nix
-  behavior"); generated `opencode/AGENTS.md:15,23,84,93,109–123` and
-  `~/.codex/AGENTS.md:11` plus its `machine.md` part. The dev shell and
-  `machine.md` are facts about this machine (every project has a Nix dev
-  shell); in the module rule, the gate list and consult-codex Nix is a
-  language detail, but of every project (each has a flake), so it stays.
-- Neovim's `.nvim.lua` (`personal.md:21–22`, `codex/AGENTS.md:9`, generated
-  `opencode/AGENTS.md:21–22`): the editor's project file, not a language;
-  a machine fact.
+- Nix, the machine's package manager: `personal.md` (Stack: the dev shell,
+  NixOS and nix-ld; the module rule: "in Nix: options with types and
+  descriptions"; Done: `nix flake check`), `machine.md` throughout,
+  `codex/AGENTS.md` (NixOS, `nixos-rebuild`), `skills/consult-codex`
+  ("complex Nix behavior"), and the same lines in the generated opencode and
+  Codex rules. The dev shell and `machine.md` are facts about this machine
+  (every project has a Nix dev shell); in the module rule, the gate list and
+  consult-codex Nix is a language detail, but of every project (each has a
+  flake), so it stays.
+- Neovim's `.nvim.lua` (`personal.md` Stack, `codex/AGENTS.md`, generated
+  `opencode/AGENTS.md`): the editor's project file, not a language; a
+  machine fact.
 - The ux-reviewer's toolkits and `js` snippets: the GUI frameworks are what
   `ux-drive` can drive (facts about the driver), the snippets are code for
   Playwright, the web driver; both are driver details, not project languages.
   They stay here; W1 may still move them into the drivers' docs.
-- "panics" (`personal.md:82`, generated `opencode/AGENTS.md:81`), a Rust and
+- "panics" (`personal.md` Code, generated `opencode/AGENTS.md`), a Rust and
   Go word in "no exceptions or panics as control flow": the general term
   for an abort, as "exceptions" is; it stays.
-- Playwright, a UI driver: `agents/implementer.md:28`,
-  `skills/factory/SKILL.md:31,86`, `agents/ux-reviewer.md:3,10,55,75,77,159`.
-  It is one of several drivers next to `ux-drive`; not a language.
+- Playwright, a UI driver: the implementer's and ux-reviewer's Drivers, the
+  factory skill's UI line and its UI review step. It is one of several
+  drivers next to `ux-drive`; not a language.
 
 The deployed `hm_personal.md` carries the old Stack and Done lines until
 the next switch.

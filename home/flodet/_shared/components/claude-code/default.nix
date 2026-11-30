@@ -10,7 +10,7 @@
 # ./settings.json and the plugin keys below into it, so those keys are owned
 # by Nix: changes made in Claude Code (/model, /permissions) to them are
 # reverted on the next switch. Other keys stay Claude's.
-# The system half (claude-code itself, nix-ld libs for npm-downloaded
+# The system half (claude-code itself, nix-ld libs for downloaded
 # browsers) is hosts/_shared/components/claude-code.nix.
 let
   # Marketplaces: name -> GitHub repo. The name must match the marketplace's
@@ -197,6 +197,7 @@ let
       pkgs.git
       pkgs.gnugrep
       pkgs.gnused
+      pkgs.jq
       pkgs.uv
       python
     ];
@@ -217,8 +218,12 @@ let
       ${lib.concatMapStrings (p: ''
         try claude plugin install ${p}
       '') (plugins ++ optInPlugins)}
+      # an install may turn an opt-in plugin on; only one that is on is disabled
+      # (disabling one that is off fails), so a failure here is a real one
       ${lib.concatMapStrings (p: ''
-        claude plugin disable -s user ${p} >/dev/null 2>&1 || true # already off is fine
+        if [ "$(jq -r '.enabledPlugins["${p}"] // false' "$HOME/.claude/settings.json" 2>/dev/null)" != false ]; then
+          try claude plugin disable -s user ${p}
+        fi
       '') optInPlugins}
       ${lib.concatStrings (
         lib.mapAttrsToList (name: server: ''

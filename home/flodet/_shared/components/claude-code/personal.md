@@ -12,15 +12,12 @@ merging into the local main branch.
 
 ## Stack
 
-- Every project has a Nix dev shell (flake + direnv) with its own toolchain;
-  the project's CLAUDE.md, AGENTS.md and docs name its language, tools and
-  commands. Add a tool to that dev shell; never install one globally or with
-  a language's own package manager.
-- Every project you set up or touch gets that dev shell with its toolchain
-  plus the language servers and formatters for each language it uses, and
-  `.envrc` with `use flake`. Neovim enables a known server when its binary is
-  on PATH; settings, other servers or format on save go into a committed
-  `.nvim.lua` (`~/.nix-config/docs/neovim.md`).
+- Every project has a Nix dev shell (flake, `.envrc` with `use flake`) with
+  its toolchain, language servers and formatters; add one where a project
+  you touch lacks it. Its CLAUDE.md, AGENTS.md and docs name its language,
+  tools and commands. Add tools to the dev shell, never globally or with a
+  language's own package manager. Editor settings, servers and format on
+  save go into a committed `.nvim.lua` (`~/.nix-config/docs/neovim.md`).
 - NixOS: prebuilt Linux binaries do not run without nix-ld; prefer the nixpkgs
   package.
 
