@@ -286,12 +286,17 @@ home-manager; the ownership rules are in `personal.md` ("Deciding").
   Playwright MCP: both widths, light and dark where the app has both, keyboard
   only (reach, order, visible focus), the accessibility tree, text contrast
   (WCAG 2.2 AA, computed in the page with `browser_evaluate`, which the
-  permission prompt or auto mode classifier decides on), overflow at 375 px, and
-  impeccable's audit where a project enables it. One `ux-reviewer` at a time (one
-  browser per session); its blocking findings go back like `reviewer`'s, and the
-  final report lists the screenshots. Playwright writes only inside the
-  session's project directory (screenshots there; its own snapshots and logs in
-  `.playwright-mcp/`, ignored in every repository by the global git ignore).
+  permission prompt or auto mode classifier decides on; denied, the contrast,
+  overflow and focus checks are reported as `not checked`, not as findings),
+  overflow at 375 px, and impeccable's audit where a project enables it. Never
+  two agents that use Playwright at once (one browser per session).
+  `ux-reviewer`'s blocking findings go back like `reviewer`'s, and the final report lists the
+  screenshots. Playwright writes only inside the session's project directory:
+  screenshots there, its own snapshots, logs and unnamed screenshots in
+  `.playwright-mcp/` (a relative filename resolves against the project root, so
+  the agent saves there and copies). The global git ignore (`.playwright-mcp/`)
+  keeps that out of `git status`, in a jail too: its home links home-manager's
+  `~/.config/git/ignore`.
 - It replaces superpowers' `brainstorming`, `writing-plans`,
   `using-git-worktrees`, `subagent-driven-development` and
   `finishing-a-development-branch` (they ask the user, offer PRs, or merge at
@@ -547,8 +552,8 @@ browsers NixOS can't run.
 Gives Claude a real browser: navigate, click, fill forms, screenshots,
 console and network logs. Ask e.g. "open localhost:3000 and check the login
 form works". Check it's connected with `/mcp`. Its browsing tools run without
-a prompt; running code in the page and uploading files are not allowed (see
-Permissions above).
+a prompt; running code in the page and uploading files are not on the allow
+list, so the prompt or auto mode classifier decides (see Permissions above).
 
 ### Language servers (`rust-analyzer-lsp`, `typescript-lsp`, `csharp-lsp`)
 

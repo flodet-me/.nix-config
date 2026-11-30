@@ -79,7 +79,8 @@ into the table and commit it.
 ## 4. Build an item
 
 One item at a time. Two may be built in parallel only when they touch disjoint directories; merges and Gates
-still run one at a time.
+still run one at a time. The session has one Playwright browser: never two agents that use it at once (a UI item's
+implementer, `ux-reviewer`).
 
 ```sh
 wt="$(git rev-parse --path-format=absolute --git-common-dir)/factory/<item>"
@@ -100,8 +101,8 @@ command) and the screenshots directory `$logs/<item>-ux/`. For a resumed branch 
 2. Spawn `reviewer` with: worktree path, range `main..factory/<item>`, acceptance criteria, the project's rules and
    the project skills the Skills line names for this item (run scoped, inside the review, never a full run). Not the
    implementer's report. An item that changes UI: spawn `ux-reviewer` at the same time with the same, plus how to
-   start the app and its URL, the screens and how to reach each state, and `$logs/<item>-ux/` (absolute). One
-   `ux-reviewer` at a time: the session has one Playwright browser.
+   start the app and its URL, the screens and how to reach each state, and `$logs/<item>-ux/` (absolute). Its
+   `not checked:` list goes into the final report.
 3. Blocking findings (either reviewer) go back to the same implementer (SendMessage). Two failed rounds, or six Check
    runs for one item: mark it blocked with the reason and move on.
 
