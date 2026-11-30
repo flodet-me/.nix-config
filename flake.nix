@@ -143,7 +143,8 @@
               touch $out
             '';
         # Builds all workflow scripts (runs shellcheck via writeShellApplication),
-        # the switch-review diff test and winvm's test (pkgs/winvm/test.nix).
+        # the switch-review diff test, winvm's test (pkgs/winvm/test.nix) and
+        # ux-drive's (pkgs/ux-drive/test.nix).
         scripts =
           let
             scripts = import ./scripts { inherit pkgs; };
@@ -164,6 +165,12 @@
               {
                 name = "winvm-test";
                 path = pkgs.callPackage ./pkgs/winvm/test.nix { inherit (import ./pkgs { inherit pkgs; }) winvm; };
+              }
+              {
+                name = "ux-drive-test";
+                path = pkgs.callPackage ./pkgs/ux-drive/test.nix {
+                  inherit (import ./pkgs { inherit pkgs; }) ux-drive;
+                };
               }
             ]
           );

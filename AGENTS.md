@@ -32,6 +32,7 @@ claude-plugins-sync                        # install declared Claude Code plugin
 # On the workstations' PATH (home-manager)
 opencode                                   # second coding agent on the self-hosted Qwen (docs/opencode.md)
 winvm help                                 # Windows test VMs on QEMU/KVM (pkgs/winvm/README.md); data in WINVM_HOME
+ux-drive --help                            # a TUI or CLI in tmux without a window, for the ux-reviewer agent (pkgs/ux-drive)
 ```
 
 ## Architecture

@@ -300,6 +300,19 @@ home-manager; the ownership rules are in `personal.md` ("Deciding").
   the agent saves there and copies). The global git ignore (`.playwright-mcp/`)
   keeps that out of `git status`, in a jail too: its home links home-manager's
   `~/.config/git/ignore`.
+- A TUI or CLI: the implementer and `ux-reviewer` drive it through `ux-drive
+term` (`pkgs/ux-drive`, on the workstations' PATH; `ux-drive --help`): tmux
+  without a window, one server per session on its own socket under
+  `$XDG_RUNTIME_DIR/ux-drive/` with `-f /dev/null` (your tmux and its config
+  stay untouched). Captures of the screen as plain text and with the colour
+  escapes are the screenshots; `ux-reviewer` checks 80x24, 60x20 and 160x48
+  and a resize, light and dark palettes (`COLORFGBG`, and colours that vanish
+  on one of them or carry meaning alone, read from the escapes), `NO_COLOR`
+  and piped output (`ux-drive term run`), `--help`, errors (what, why, next
+  step, on stderr, exit not 0), Ctrl-C (exit, no stack trace, terminal
+  restored) and feedback on work over 1 s. Its test: `pkgs/ux-drive/test.nix`
+  (in `checks.<system>.scripts`). Linux desktop and Windows drivers will be
+  further kinds of the same `ux-drive <kind> <verb>`.
 - It replaces superpowers' `brainstorming`, `writing-plans`,
   `using-git-worktrees`, `subagent-driven-development` and
   `finishing-a-development-branch` (they ask the user, offer PRs, or merge at
