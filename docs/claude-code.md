@@ -373,9 +373,12 @@ term` (`pkgs/ux-drive`, on the workstations' PATH; `ux-drive --help`): tmux
   it): the open decisions as a design tree, asked in rounds of numbered
   questions with a recommended answer, facts looked up by subagents, until
   nothing is open and you confirm; the answers go into the goal's entry as
-  `Decisions:` instead of Assumptions. When a goal leaves product or
-  hard-to-reverse decisions open, the factory offers it in one line and goes
-  on with the smallest reading (it never blocks a run). The skill has
+  `Decisions:` instead of Assumptions. Two readings that lead to
+  different products are still asked, as one round in that format (only what
+  they decide waits); other open product or hard-to-reverse decisions get the
+  stage offered in one line while the factory goes on with the smallest
+  reading. Outside the factory, `/grill-me` or plain words ("grill me", "plan
+  it with me": `personal.md` names the file to read). The skill has
   `disable-model-invocation: true`: no listing line in any session, `/grill-me`
   for you, and the factory reads it by path. Codex gets no copy: Codex has a
   skills directory (`~/.codex/skills`), but this repo deploys no Codex skill
