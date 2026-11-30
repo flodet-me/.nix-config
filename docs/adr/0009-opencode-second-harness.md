@@ -1,6 +1,6 @@
 # 0009: opencode as a second, independent agent on a self-hosted model
 
-Date: 2026-11-30. Status: accepted, implemented on `desktop` and `laptop`
+Date: 2026-11-30. Status: accepted, implemented on `desktop` and `laptop`; its "one shared text" (rules, agents and factory skill shared with Claude Code plus a note) is superseded by [ADR 0011](0011-opencode-qwen-rendering.md)
 ([opencode.md](../opencode.md)).
 
 ## Context

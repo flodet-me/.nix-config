@@ -75,45 +75,73 @@ is a wrapper (`wrapper.nix`) that sets them:
 
 ## Agents and skills
 
-The factory works under opencode as under Claude Code, from the same text:
+The factory works under opencode as under Claude Code, from the same facts:
 `from-claude.nix` generates opencode's files from Claude Code's
-(`home/flodet/_shared/components/claude-code`), so there is one source and no
-copy. To change an agent, the factory skill or the rules, edit the Claude
-Code file; the next switch regenerates both (opencode: `opencode service
-restart`). Preview without a switch:
+(`home/flodet/_shared/components/claude-code`), rendered for a 27B model:
+what exists only in Claude Code is removed, and numbered procedures are
+added ([ADR 0011](adr/0011-opencode-qwen-rendering.md)). To change an agent,
+the factory skill or the rules, edit the Claude Code file; the next switch
+regenerates both (opencode: `opencode service restart`). Preview without a
+switch:
 `nix eval --raw .#nixosConfigurations.desktop.config.home-manager.users.flodet.xdg.configFile.'"opencode/agents/reviewer.md"'.text`.
 
 - **Agents** (`agents/<name>.md`, opencode 2.3's V2 Markdown format): the
-  frontmatter is rebuilt, the body kept. `description` as is; `mode:
+  frontmatter is rebuilt, the body rendered. `description` as is; `mode:
 subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
   becomes `steps`; `disallowedTools` becomes `permissions` (`Edit`, `Write`,
   `NotebookEdit` → `edit` denied; so `reviewer` and `ux-reviewer` are
   read-only: opencode does not even offer them `edit`, `write` or `patch`);
   an agent without denies gets `edit` allowed (`implementer`). `skills`
-  (superpowers' TDD and verification) is dropped: those skills do not exist
-  here. A frontmatter key or tool name without a mapping, or another model,
-  fails the evaluation. Shell is not limited for the reviewers, as in Claude
-  Code (their text says what they may run); a shell `ask` would be rejected
-  in `opencode run` anyway.
+  (superpowers' TDD and verification) is replaced by the procedures below. A
+  frontmatter key or tool name without a mapping, or another model, fails
+  the evaluation. Shell is not limited for the reviewers, as in Claude Code
+  (their text says what they may run); a shell `ask` would be rejected in
+  `opencode run` anyway.
 - **Skill**: `skills/factory/SKILL.md`, frontmatter as is (`name`,
-  `description`), body mapped. `consult-codex` is Claude Code's only (Codex
+  `description`), body rendered. `consult-codex` is Claude Code's only (Codex
   is authorized for Claude), so opencode has no copy.
-- **Rules**: `AGENTS.md` is `personal.md`, `machine.md` and `jail.md`, mapped, plus the note.
-- **Mapping** (every generated text): `run_in_background` → the shell tool's
-  `background: true`; `SendMessage` → the `subagent` tool with the agent's
-  `sessionID`; "die at 10 minutes" → their timeout (2 minutes);
-  `.claude/agents/`, `.claude/skills/` → `.opencode/...`; a mapped name that
-  no source contains any more fails the evaluation. A one-line HTML
-  comment (a note for maintainers) is dropped. Everything else is explained
-  by a note ("In opencode") above each body and at the end of `AGENTS.md`:
-  Bash is `shell`; spawning an agent is the `subagent` tool; skills load
-  with the `skill` tool; Claude Code's plugins (superpowers,
-  `/consult-codex`, `/claude-obsidian:*`, `/impeccable:*`, the `run` skill)
-  do not exist, so their step is skipped and reported; Playwright MCP tools
-  are called through `execute` (Code Mode); a project's `CLAUDE.md` is read
-  by hand (opencode loads only `AGENTS.md`); asks in `opencode run` are
-  rejected. The check fails on `mcp__`, `subagent_type`, `SendMessage`,
-  `run_in_background` or `Agent tool` in the generated files.
+- **Rules**: `AGENTS.md` is `personal.md`, `machine.md` and `jail.md`,
+  rendered, plus the note ("In opencode": Bash is `shell`, spawning an agent
+  is the `subagent` tool, skills load with the `skill` tool, Playwright MCP
+  tools go through `execute`, a project's `CLAUDE.md` and `.claude` agents
+  and skills are read by hand, asks in `opencode run` are rejected). The
+  note is only here: every session and subagent gets `AGENTS.md`.
+- **Rendering** (every generated text): the body is read as Markdown blocks,
+  each bullet, numbered item or paragraph with its wrapped lines joined into
+  one line (blank lines, headings, table rows and fenced code stay as they
+  are), so a key does not depend on how the source wraps. Then:
+  - `blocks` drops a block that contains a key (Codex consultation, the
+    brain and its drafts, the superpowers paragraph of the factory,
+    impeccable's audit step) or replaces it (the two bullets of
+    `personal.md` that named languages and their tools become the project's
+    own dev shell, toolchain and commands);
+  - `mapping` rewrites names and phrases: `run_in_background` → the shell
+    tool's `background: true`; `SendMessage` → the `subagent` tool with the
+    agent's `sessionID`; "die at 10 minutes" → their timeout (2 minutes);
+    `.claude/agents/`, `.claude/skills/` → `.opencode/...`; the Codex,
+    brain, superpowers, impeccable and `run` skill phrases inside kept
+    bullets; the factory's parallel items; the `npm run dev` example;
+  - a one-line HTML comment (a note for maintainers) is dropped.
+
+  A key of `blocks` or `mapping` that its sources no longer contain fails
+  the evaluation: a changed Claude Code file is noticed, and its rule is
+  updated in the same change.
+
+- **Procedures** (`opencode/qwen/*.md`), appended in place of the
+  superpowers skills Claude Code's agents preload: numbered steps, one
+  action each, with stop conditions and an exact report format. `test-first`
+  (write the failing test, see it fail for the right reason, smallest code,
+  rerun, clean up), `debugging` (reproduce, the first error, one hypothesis,
+  smallest experiment, stop after 2 failed fixes) and `verify` (run it now,
+  quote the last lines, `not checked:` for the rest). The implementer gets
+  all three, the reviewer `verify`, the factory skill `verify` and
+  `factory`.
+- **Factory, linear**: one item and one subagent at a time (the parallel
+  sentence is removed, ux-reviewer runs after the reviewer), and
+  `qwen/factory.md` walks sections 1 to 7 as a numbered checklist with the
+  stop-and-report points. It refers to the skill's sections and quotes its
+  commands; a command it quotes that the skill no longer contains fails the
+  evaluation.
 
 How opencode 2.3 runs them (from its source, `packages/core/src/tool/plugin/`):
 
@@ -138,8 +166,9 @@ How opencode 2.3 runs them (from its source, `packages/core/src/tool/plugin/`):
   needs them runs in the TUI, or `--auto` where approving every ask is
   acceptable.
 
-What differs from Claude Code: no Codex consultation; no superpowers,
-claude-obsidian (brain queries), impeccable or `run` skill; no `isolation`
+What differs from Claude Code: no Codex consultation; no superpowers
+(the procedures instead), claude-obsidian (brain queries and drafts),
+impeccable or `run` skill; the factory builds one item at a time; no `isolation`
 option (the factory makes its worktrees itself anyway); asks in `opencode
 run` are rejected; one model for everything; a project's `.claude` agents and
 skills (an agent override, a skill the `## Factory` Skills line names) are not
@@ -155,13 +184,23 @@ switch and `opencode service restart`. No API key for now; when the server
 gets one, add `env = [ "QWEN_API_KEY" ]` to the provider (opencode reads the
 key from that variable).
 
-The model is `Qwen/Qwen3.8-27B` with a 262144-token context and up to 32768
-output tokens; session titles use the same model (`agents.title`).
+The model is `Qwen/Qwen3.8-27B`; session titles use the same model
+(`agents.title`). Its context in the config, `context` in `default.nix`, is
+an assumption: 65536 tokens, with replies of up to 16384 (`output`). The
+model's real serving context is not sourced (262144 is the maximum in the
+recipe below, which is unverified, and a 27B model on one GPU is usually
+served with less), so the server's `--max-model-len` must be at least
+`context`; set `context` to the server's value once it exists. opencode
+(2.3, read from its bundled code, not tried) compacts a session at
+`context` minus the larger of 15% and 16000 tokens. `checks.opencode`
+keeps `AGENTS.md`, the largest agent and the factory skill together, at
+bytes / 4 as tokens, within a fifth of `context`, which leaves the rest for
+opencode's own prompt and tools and the work.
 
 Server recipe (from recipes.vllm.ai, **unverified**: not run here):
 
 ```sh
-vllm serve Qwen/Qwen3.8-27B --max-model-len 262144 \
+vllm serve Qwen/Qwen3.8-27B --max-model-len 65536 \
   --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3
 ```
 
@@ -347,7 +386,12 @@ the config against the schema opencode ships (`share/config.json`), that
 prompt carries the personal rules and nothing from a decoy `~/.claude`, that
 `opencode debug agents` lists `implementer`, `reviewer` and `ux-reviewer` as
 subagents on the Qwen model with their steps and `edit` rule, that the
-generated files hold no Claude Code tool name, that a scripted parent's
+generated files hold no Claude Code tool name, no Claude-only name (Codex,
+superpowers, obsidian, impeccable, brain, the `run` skill, ...) and no
+programming language or language tool (a word list, whole words, any case;
+Nix is the machine and allowed), that each procedure is in the texts it
+belongs to and in no other, that `AGENTS.md`, the largest agent and the
+factory skill stay within a fifth of the configured context, that a scripted parent's
 `subagent` calls reach the reviewer (offered no editing tool, its write
 fails, its `.env` read is rejected as an ask in `run`) and the implementer
 (its write succeeds), that the factory skill is offered to the model, that
