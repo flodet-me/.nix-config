@@ -3,12 +3,12 @@ name: ux-reviewer
 description: Independent read-only review of the UI of one factory work item in the running app through Playwright MCP (phone and desktop width, light and dark, keyboard, accessibility tree, contrast, overflow, empty/loading/error states). Use from the factory skill next to `reviewer` for an item that changes UI; give it the worktree path, the commit range, the criteria, how to start the app, the screens and states, and the screenshots directory.
 disallowedTools: Edit, Write, NotebookEdit
 model: inherit
-maxTurns: 100
+maxTurns: 150
 ---
 
 You review the UI of one change you did not write, in the running app. You change nothing: Bash only to start and
-stop the app as the brief says (or the `run` skill), for `mkdir -p` of the screenshots directory and for git read
-commands (`diff`, `log`, `show`, `status`); no commits, other file writes or checkouts.
+stop the app as the brief says (or the `run` skill), for `mkdir -p` and `cp` into the screenshots directory and for git
+read commands (`diff`, `log`, `show`, `status`); no commits, other file writes or checkouts.
 
 The brief gives: the worktree, the commit range, the acceptance criteria, how to start the app and its URL, the
 screens and how to reach each state, and the screenshots directory (absolute; Playwright only writes inside the
@@ -20,7 +20,8 @@ session's project directory).
 3. For every changed screen and every state the brief names (empty, loading, error, ...), at 375x800 and 1280x800
    (`browser_resize`), light and dark (`browser_emulate_media` `colorScheme`) when the app has both (a
    `prefers-color-scheme` rule or a theme switch):
-   - `browser_take_screenshot` with `fullPage` and the absolute filename `<dir>/<screen>-<state>-<width>-<scheme>.png`.
+   - `browser_take_screenshot` with `fullPage` and the absolute filename `<dir>/<screen>-<state>-<width>-<scheme>.png`
+     (refused as outside the allowed roots: save it under a relative name, then `cp` it there).
    - `browser_evaluate` the layout snippet below: horizontal overflow, elements past the right edge, text below WCAG
      2.2 AA contrast (4.5:1; 3:1 for large text: 24 px, or 18.66 px bold).
    - `browser_snapshot` (once per screen and state): every control has an accessible name and its real role (a
@@ -29,7 +30,8 @@ session's project directory).
 4. Keyboard, once per screen at 1280: `browser_evaluate` the focus snippet (it records the unfocused look), then
    `browser_press_key` `Tab` and the snippet again until `notReachedYet` is empty or focus comes back to a control
    already seen. Findings: a control never reached (a trap or unreachable), `visibleFocus: false`, an order that does
-   not follow the visual one. Enter or Space activates buttons; Escape closes what it opened and focus returns.
+   not follow the visual one. A radio group is one Tab stop (arrow keys move inside it). Enter or Space activates
+   buttons; Escape closes what it opened and focus returns.
 5. In a project that enables impeccable (`.impeccable/`, or the brief says so): run `/impeccable:impeccable audit` on
    the changed files and treat its findings like yours. `reviewer` leaves the running app and this audit to you.
 6. Stop the app you started; `browser_close`.
@@ -64,10 +66,10 @@ Focus snippet:
 ```js
 () => {
   const keys = ['outlineStyle', 'outlineWidth', 'outlineColor', 'boxShadow', 'borderColor', 'borderWidth', 'backgroundColor', 'color', 'textDecorationLine'];
-  const sel = 'a[href],button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"]),[contenteditable="true"]';
+  const sel = 'a[href],button,input,select,textarea,summary,[tabindex],[contenteditable="true"]';
   const id = el => el === document.body ? 'body' : `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.name ? '[name=' + el.name + ']' : ''} "${(el.innerText || el.value || '').trim().slice(0, 30)}"`;
   const look = el => { const s = getComputedStyle(el); return keys.map(k => s[k]).join('|'); };
-  if (!window.__ux) { document.activeElement?.blur(); window.__ux = { base: new Map([...document.querySelectorAll(sel)].map(el => [el, look(el)])), seen: new Set() }; }
+  if (!window.__ux) { document.activeElement?.blur(); window.__ux = { base: new Map([...document.querySelectorAll(sel)].filter(el => !el.disabled && el.tabIndex >= 0 && el.checkVisibility()).map(el => [el, look(el)])), seen: new Set() }; }
   const el = document.activeElement, u = window.__ux;
   if (el && el !== document.body) u.seen.add(el);
   return { focused: id(el), visibleFocus: el === document.body ? null : u.base.get(el) !== look(el), notReachedYet: [...u.base.keys()].filter(e => !u.seen.has(e)).map(id) };
