@@ -154,6 +154,30 @@ rec {
     git
   ]) { "@ovmf@" = "${pkgs.OVMF.fd}"; };
 
+  # What enters Claude Code's context per plugin, session and subagent spawn
+  # (docs/agents.md). Read-only; tested while built. nix from the system.
+  agents-context = pkgs.writeShellApplication {
+    name = "agents-context";
+    runtimeInputs = with pkgs; [
+      jq
+      yq-go
+      coreutils
+      findutils
+      gnused
+      # what the plugins' hooks call
+      nodejs
+      python3
+    ];
+    text = builtins.readFile ./agents-context/agents-context.sh;
+    derivationArgs = {
+      nativeBuildInputs = [ pkgs.shellcheck ];
+      postCheck = ''
+        shellcheck ${./agents-context/test.sh}
+        bash ${./agents-context/test.sh} "$target"
+      '';
+    };
+  };
+
   # Review before switch: what changed since the running system was built
   # (docs/agent-isolation.md). No git on purpose; nix from the system.
   switch-review = script "switch-review" (with pkgs; [
