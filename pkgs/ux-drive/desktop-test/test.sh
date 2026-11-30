@@ -60,9 +60,18 @@ pixel() { # FILE.ppm X Y -> "R G B" (P6, maxval 255)
 dark() { # FILE.ppm: the window's background (near the right edge, at the middle) is dark
   local r g b
   [ -s "$1" ] || return 2
+  painted "$1" || return 2
   read -r r g b < <(pixel "$1" "$(($(sed -n 2p "$1" | cut -d' ' -f1) - 4))" 100)
   echo "background $r $g $b"
   [ $((r + g + b)) -lt 300 ]
+}
+painted() { # FILE.ppm: more than one colour (not an unpainted frame)
+  local n
+  n=$(tail -c +$(($(head -n 3 "$1" | wc -c) + 1)) "$1" | od -An -tx1 -v -w3 | sort -u | head -n 2 | wc -l)
+  [ "$n" -ge 2 ] || {
+    echo "$1 has one colour: nothing painted"
+    return 1
+  }
 }
 light() {
   local rc=0
@@ -72,11 +81,11 @@ light() {
 height() { # TREE REGEX: the height of the first line matching REGEX ("... X,Y WxH")
   grep -m1 -E -- "$2" "$1" | grep -oE '[0-9]+,[0-9]+ [0-9]+x[0-9]+' | sed 's/.*x//'
 }
-taller() { # TREE-A TREE-B REGEX: the element is at least 1.3 times as tall in B
+taller() { # TREE-A TREE-B REGEX: the element is 1.3 to 2 times as tall in B (1.5x text)
   local a b
   a=$(height "$1" "$3") b=$(height "$2" "$3")
   echo "height $a -> $b"
-  [ -n "$a" ] && [ -n "$b" ] && [ $((b * 10)) -ge $((a * 13)) ]
+  [ -n "$a" ] && [ -n "$b" ] && [ $((b * 10)) -ge $((a * 13)) ] && [ $((b * 10)) -le $((a * 20)) ]
 }
 gone() { # NAME PGID: no process of the session's group and no session directory
   ! pgrep -g "$2" >/dev/null && [ ! -e "$dir_root/desktop-$1" ]
@@ -136,7 +145,7 @@ check "dark: stop" u stop dark
 check "large text: start" u start large --large-text -- "$good_app"
 check "large text: wait" u wait large 'button "Empty Trash"' 30
 check "large text: a11y" u a11y large "$out/large-tree.txt"
-check "large text: the label is at least 1.3x as tall" taller "$out/light-tree.txt" "$out/large-tree.txt" '^ *label "Empty the trash'
+check "large text: the label is 1.3 to 2 times as tall" taller "$out/light-tree.txt" "$out/large-tree.txt" '^ *label "Empty the trash'
 check "large text: stop" u stop large
 
 # The command's exit status, errors.
@@ -178,6 +187,50 @@ back_tab() { # S-Tab moves focus back: Tab Tab lands on Empty Trash (see the wal
   return $rc
 }
 check "keys S-Tab moves focus back" back_tab
+reader_fails() { # the reader cannot reach the AT-SPI bus: focus and wait say so
+  local rc=0 d=$dir_root/desktop-f
+  u start f -- "$good_app" || return 1
+  u wait f 'button "Empty Trash"' 30 >/dev/null || rc=1
+  pkill -g "$(<"$d/pgid")" -f "address=unix:path=$d/a11y" || rc=1 # the session's a11y bus only
+  fails 1 "could not read the focused element at Tab 1" u focus f 2 "$out/f-focus" || rc=1
+  fails 1 "could not read the AT-SPI tree" u wait f NEVER 2 || rc=1
+  u stop f
+  return $rc
+}
+x11_stop() { # GTK 4 on Xwayland: its tree; stop leaves no process, session dir, X socket or lock
+  local rc=0 pg before x s
+  before=$(ls /tmp/.X11-unix 2>/dev/null)
+  u start x -e GDK_BACKEND=x11 -- "$good_app" || return 1
+  u wait x 'button "Empty Trash"' 30 >/dev/null || rc=1
+  pg=$(<"$dir_root/desktop-x/pgid")
+  pgrep -g "$pg" -x Xwayland >/dev/null || {
+    echo "no Xwayland in the session"
+    rc=1
+  }
+  pgrep -g "$pg" -f "$good_app" >/dev/null || {
+    echo "the app is not running"
+    rc=1
+  }
+  x=$(comm -13 <(echo "$before") <(ls /tmp/.X11-unix))
+  [ -n "$x" ] || {
+    echo "no new X socket"
+    rc=1
+  }
+  u stop x || rc=1
+  gone x "$pg" || {
+    echo "a process or the session directory is left"
+    rc=1
+  }
+  for s in $x; do
+    [ ! -e "/tmp/.X11-unix/$s" ] && [ ! -e "/tmp/.$s-lock" ] || {
+      echo "/tmp/.X11-unix/$s or /tmp/.$s-lock is left"
+      rc=1
+    }
+  done
+  return $rc
+}
+check "a failed reader: focus and wait say so" reader_fails
+check "GTK 4 on Xwayland: the tree; stop leaves nothing" x11_stop
 check "status of a command that exits 3" exits3
 check "status of a running command" running
 check "start twice with one name fails" twice

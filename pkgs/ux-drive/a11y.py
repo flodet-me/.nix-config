@@ -3,9 +3,15 @@
 #   a11y.py tree W H [SCREENSHOT.ppm SCALE]   every application's tree
 #   a11y.py focused W H                       the focused element, or "none"
 # A line: role "name" [desc "..."] [states] X,Y WxH, in the window's logical
-# pixels (the window fills the W x H output); "clipped" marks an element that
-# ends past the output. With a screenshot, a text element gets its contrast:
-# its most common colour (the background) against the colour furthest from it.
+# pixels (the window fills the W x H output); names are JSON strings. A
+# showing element that ends past the output is "clipped", or "offscreen" when
+# it also lies outside an ancestor's box (scrolled out of view). With a
+# screenshot, a text element gets its contrast: its most common colour (the
+# background) against the colour that contrasts most with it. Objects that
+# vanish while being read are skipped and counted on a last "#" line; the walk
+# stops at MAX_NODES with a "# truncated" line.
+import json
+import math
 import sys
 from collections import Counter
 
@@ -23,6 +29,8 @@ STATES = (
     "modal",
 )
 TEXT_ROLES = {"label", "text", "static", "heading", "paragraph"}
+MAX_NODES = 5000
+MAX_PIXELS = 40000  # sampled per element for its contrast
 
 
 def ppm(path):
@@ -51,10 +59,14 @@ def contrast(shot, scale, x, y, w, h):
     sw, sh, px = shot
     x0, y0 = max(0, x * scale), max(0, y * scale)
     x1, y1 = min(sw, (x + w) * scale), min(sh, (y + h) * scale)
+    if x1 <= x0 or y1 <= y0:
+        return ""
+    # every step-th row and column: a stroke is at least `scale` pixels wide
+    step = max(1, math.ceil(math.sqrt((x1 - x0) * (y1 - y0) / MAX_PIXELS)))
     colors = Counter(
         px[(row * sw + col) * 3 : (row * sw + col) * 3 + 3]
-        for row in range(y0, y1)
-        for col in range(x0, x1)
+        for row in range(y0, y1, step)
+        for col in range(x0, x1, step)
     )
     if len(colors) < 2:
         return ""
@@ -70,55 +82,108 @@ def contrast(shot, scale, x, y, w, h):
     return f" contrast {ratio(fg, bg):.2f}:1 #{fg.hex()} on #{bg.hex()}"
 
 
-def line(acc, out_w, out_h, shot, scale):
+def inside(e, box):
+    x, y, w, h = box
+    return e.x >= x and e.y >= y and e.x + e.width <= x + w and e.y + e.height <= y + h
+
+
+def line(acc, out, shot, scale, boxes):
+    """The element's line and its box (None without one)."""
     states = acc.getState()
     names = [
         s for s in STATES if states.contains(getattr(pyatspi, "STATE_" + s.upper()))
     ]
-    text = f'{acc.getRoleName()} "{acc.name}"'
+    role = acc.getRoleName()
+    text = f"{role} {json.dumps(acc.name or '', ensure_ascii=False)}"
     if acc.description:
-        text += f' desc "{acc.description}"'
+        text += f" desc {json.dumps(acc.description, ensure_ascii=False)}"
     text += f" [{' '.join(names)}]"
     try:
         e = acc.queryComponent().getExtents(pyatspi.WINDOW_COORDS)
     except NotImplementedError:
-        return text
+        return text, None
     text += f" {e.x},{e.y} {e.width}x{e.height}"
-    if "showing" in names and (e.x + e.width > out_w or e.y + e.height > out_h):
-        text += " clipped"
-    if shot and "showing" in names and acc.getRoleName() in TEXT_ROLES and acc.name:
+    if "showing" in names and (e.x + e.width > out[0] or e.y + e.height > out[1]):
+        hidden = any(not inside(e, b) for b in boxes)
+        text += " offscreen" if hidden else " clipped"
+    if shot and "showing" in names and role in TEXT_ROLES and acc.name:
         text += contrast(shot, scale, e.x, e.y, e.width, e.height)
-    return text
+    return text, (e.x, e.y, e.width, e.height)
 
 
-def tree(acc, depth, *args):
-    print("  " * depth + line(acc, *args))
-    for child in acc:
-        if child is not None:
-            tree(child, depth + 1, *args)
+class Walk:
+    def __init__(self, out, shot, scale):
+        self.out, self.shot, self.scale = out, shot, scale
+        self.nodes = self.vanished = 0
+        self.first_error = None
+        self.truncated = False
+
+    def node(self, acc, read):
+        """read(acc), or None when the object vanished (counted)."""
+        try:
+            return read(acc)
+        except Exception as err:  # GLib.GError, LookupError: gone mid-read
+            self.vanished += 1
+            self.first_error = self.first_error or f"{type(err).__name__}: {err}"
+            return None
+
+    def tree(self, acc, depth=0, boxes=()):
+        if self.nodes >= MAX_NODES:
+            self.truncated = True
+            return
+        got = self.node(
+            acc,
+            lambda a: (line(a, self.out, self.shot, self.scale, boxes), list(a)),
+        )
+        if got is None:
+            return
+        (text, box), children = got
+        self.nodes += 1
+        print("  " * depth + text)
+        if box and box[2] > 0 and box[3] > 0 and depth > 0:  # not the app's root
+            boxes = (*boxes, box)
+        for child in children:
+            if child is not None:
+                self.tree(child, depth + 1, boxes)
+
+    def focused(self, acc):
+        got = self.node(
+            acc, lambda a: (a.getState().contains(pyatspi.STATE_FOCUSED), list(a))
+        )
+        if got is None:
+            return None
+        if got[0]:
+            return acc
+        for child in got[1]:
+            found = child is not None and self.focused(child)
+            if found:
+                return found
+        return None
+
+    def footer(self):
+        if self.truncated:
+            print(f"# truncated at {MAX_NODES} nodes")
+        if self.vanished:
+            print(
+                f"# {self.vanished} objects vanished while being read"
+                f" (first: {self.first_error})"
+            )
 
 
-def focused(acc):
-    if acc.getState().contains(pyatspi.STATE_FOCUSED):
-        return acc
-    for child in acc:
-        found = child is not None and focused(child)
-        if found:
-            return found
-    return None
-
-
-def main():
-    mode, out_w, out_h = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-    shot = ppm(sys.argv[4]) if len(sys.argv) > 4 else None
-    scale = int(sys.argv[5]) if len(sys.argv) > 5 else 1
+def main(argv):
+    mode, out_w, out_h = argv[1], int(argv[2]), int(argv[3])
+    shot = ppm(argv[4]) if len(argv) > 4 else None
+    scale = int(argv[5]) if len(argv) > 5 else 1
+    walk = Walk((out_w, out_h), shot, scale)
     apps = [a for a in pyatspi.Registry.getDesktop(0) if a is not None]
     if mode == "tree":
         for app in apps:
-            tree(app, 0, out_w, out_h, shot, scale)
+            walk.tree(app)
+        walk.footer()
         return
-    found = next((f for f in map(focused, apps) if f), None)
-    print(line(found, out_w, out_h, None, 1) if found else "none")
+    found = next((f for f in map(walk.focused, apps) if f), None)
+    print(line(found, walk.out, None, 1, ())[0] if found else "none")
 
 
-main()
+if __name__ == "__main__":
+    main(sys.argv)

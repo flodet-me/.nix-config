@@ -169,8 +169,10 @@ if [ "$kind" = desktop ]; then
   output() { # the compositor's output at w x h logical pixels and scale s
     local out
     read -r out _ < <(wl "$wlr_randr")
-    wl "$wlr_randr" --output "$out" --custom-mode "$((w * s))x$((h * s))" --scale "$s" ||
-      die 1 "wlr-randr could not set the output to $((w * s))x$((h * s)) at scale $s"
+    wl "$wlr_randr" --output "$out" --custom-mode "$((w * s))x$((h * s))" --scale "$s" || {
+      echo "ux-drive: wlr-randr could not set the output to $((w * s))x$((h * s)) at scale $s" >&2
+      return 1
+    }
     echo "$w $h $s" >"$dir/size"
   }
   stop_session() { # the process group, then the directory
@@ -261,7 +263,10 @@ if [ "$kind" = desktop ]; then
         fi
         sleep 0.05
       done
-      output
+      output || {
+        stop_session
+        exit 1
+      }
       touch "$dir/go" # the command starts now, at its size
       ;;
     _session) # DIR COMMAND...: the session's leader, in its own process group
@@ -333,11 +338,20 @@ if [ "$kind" = desktop ]; then
       deadline "${3:-10}"
       dneed
       while :; do
-        tree=$(a11y tree 2>/dev/null) || tree=
-        grep -qE -- "$2" <<<"$tree" && exit 0
+        # a failure while the app starts is retried; the last one is reported
+        if tree=$(a11y tree 2>"$dir/a11y.err"); then
+          grep -qE -- "$2" <<<"$tree" && exit 0
+          read_failed=false
+        else
+          read_failed=true
+        fi
         [ "$(now)" -lt "$until" ] || break
         sleep 0.3
       done
+      if $read_failed; then
+        cat "$dir/a11y.err" >&2
+        die 1 "could not read the AT-SPI tree (the reader's error is above)"
+      fi
       echo "$tree" >&2
       die 1 "'$2' is not in the tree after ${3:-10} s (the tree is above)"
       ;;
@@ -359,7 +373,8 @@ if [ "$kind" = desktop ]; then
       for i in $(seq "$2"); do
         wl "$wtype" -k Tab || die 1 "wtype could not press Tab"
         sleep 0.3 # the toolkit moves focus and redraws
-        echo "$i $(a11y focused)" | tee -a "$3/focus.txt"
+        f=$(a11y focused) || die 1 "could not read the focused element at Tab $i (the reader's error is above)"
+        echo "$i $f" | tee -a "$3/focus.txt"
         wl "$grim" "$3/focus-$i.png" || die 1 "grim could not take $3/focus-$i.png"
       done
       ;;
@@ -376,7 +391,7 @@ if [ "$kind" = desktop ]; then
       wsize "${2-}"
       dneed
       read -r _ _ s <"$dir/size"
-      output
+      output || exit 1
       ;;
     status)
       dname "${1-}"

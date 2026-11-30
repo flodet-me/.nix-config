@@ -1,14 +1,17 @@
-# ux-drive's terminal driver at build time (part of checks.<system>.scripts):
+# ux-drive's terminal driver and the desktop driver's argument checks and
+# AT-SPI reader at build time (part of checks.<system>.scripts):
 # a small bash TUI driven through every verb, and a CLI run piped and in a tty.
 # Every check runs; the failures are listed at the end.
 {
   runCommand,
+  python3,
   tmux,
   ux-drive,
 }:
 runCommand "ux-drive-test"
   {
     nativeBuildInputs = [
+      python3 # a11y-test.py: the desktop reader against fake accessibles
       tmux # the server's pid, to see that stop ended it
       ux-drive
     ];
@@ -74,6 +77,7 @@ runCommand "ux-drive-test"
     check "desktop: focus needs a step count" fails 2 'STEPS' u desktop focus d x dir
     check "desktop: a session directory too long for a socket is refused" fails 1 'too long' \
       env XDG_RUNTIME_DIR=$TMPDIR/$(printf 'x%.0s' {1..90}) ux-drive desktop start d -- true
+    check "desktop: the AT-SPI reader (fake accessibles)" python3 ${./a11y-test.py} ${./a11y.py}
     check "a name with a slash is refused" fails 2 'NAME' u term start a/b -- ./tui
     check "a bad size is refused" fails 2 'COLSxROWS' u term start t -s 80 -- ./tui
 
