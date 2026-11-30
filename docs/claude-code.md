@@ -274,7 +274,8 @@ factory skill, agents and rules are generated from these same files
 
 - Per project it keeps a `## Factory` section in `CLAUDE.md` (a fast Check
   per item, the full Gate, goals file, decisions reserved for a human,
-  project skills and when they run) and `docs/goals.md` (goals, acceptance
+  project skills and when they run, and for a project with a UI an optional
+  `UI:` line: what the UI is, how to start it, the driver) and `docs/goals.md` (goals, acceptance
   criteria, items), committed on `main` as soon as they are written.
 - One item at a time (two built in parallel only when they touch disjoint
   directories; merges and Gates always one at a time): a
@@ -289,26 +290,47 @@ factory skill, agents and rules are generated from these same files
   re-merge drop the item). Checks and Gates run in the
   background with logs under `<git dir>/factory/logs/` (a foreground call dies
   at 10 minutes). It stops when `main`'s checkout is dirty.
-- UI items: their Accept lines name each screen, its states (empty, loading,
-  error) and the widths (375 and 1280 px). The implementer builds the states,
-  checks them and leaves screenshots in `<git dir>/factory/logs/<item>-ux/`; next
-  to `reviewer` (which reads the UI code like any other) a read-only
-  `ux-reviewer` starts the app and checks each changed screen and state through
-  Playwright MCP: both widths, light and dark where the app has both, keyboard
-  only (reach, order, visible focus), the accessibility tree, text contrast
-  (WCAG 2.2 AA, computed in the page with `browser_evaluate`, which the
-  permission prompt or auto mode classifier decides on; denied, the contrast,
-  overflow and focus checks are reported as `not checked`, not as findings),
-  overflow at 375 px, and impeccable's audit where a project enables it. Never
-  two agents that use Playwright at once (one browser per session).
-  `ux-reviewer`'s blocking findings go back like `reviewer`'s, and the final report lists the
-  screenshots. Playwright writes only inside the session's project directory:
-  screenshots there, its own snapshots, logs and unnamed screenshots in
-  `.playwright-mcp/` (a relative filename resolves against the project root, so
-  the agent saves there and copies). The global git ignore (`.playwright-mcp/`)
-  keeps that out of `git status`, in a jail too: its home links home-manager's
-  `~/.config/git/ignore`.
-- A TUI or CLI: the implementer and `ux-reviewer` drive it through `ux-drive
+- UI items, for any kind of UI (web, TUI or CLI, desktop, mobile, embedded):
+  their Accept lines name each screen, its states (empty, loading, error) and
+  sizes. The project's `UI:` line (or the brief) says what the UI is, how to
+  start it and reach each screen, and which driver to use; the orchestrator
+  passes it to both agents. The implementer builds the states, checks them and
+  leaves captures in `<git dir>/factory/logs/<item>-ux/`; next to `reviewer`
+  (which reads the UI code like any other) a read-only `ux-reviewer` runs one
+  platform-neutral check list on each changed screen and state: states, sizes
+  (the smallest supported and a common one), light and dark, text scaling,
+  keyboard (reach, order, visible focus, no trap, discoverable shortcuts),
+  names and roles for assistive tech, contrast (WCAG 2.2 AA), clipping, errors
+  (what, why, next step), feedback on work over 1 s, cancel; each with its
+  evidence (a capture, a snippet, tree or `run` output), `not checked: <why>`
+  or `n/a`. Impeccable's audit runs where a project enables it. Its blocking
+  findings go back like `reviewer`'s; the final report lists the captures and
+  its `not checked:` list.
+- The drivers are interchangeable means to those checks, mapped per check in a
+  table in `agents/ux-reviewer.md`:
+  - Web: Playwright MCP (375 and 1280 px, `browser_emulate_media`, the
+    accessibility snapshot, contrast, overflow and focus computed in the page
+    with `browser_evaluate`, which the permission prompt or auto mode
+    classifier decides on; denied, those are reported as `not checked`, not as
+    findings). Never two agents that use Playwright at once (one browser per
+    session). Playwright writes only inside the session's project directory:
+    screenshots there, its own snapshots, logs and unnamed screenshots in
+    `.playwright-mcp/` (a relative filename resolves against the project root,
+    so the agent saves there and copies). The global git ignore
+    (`.playwright-mcp/`) keeps that out of `git status`, in a jail too: its
+    home links home-manager's `~/.config/git/ignore`. Proven only by manual smokes: G-18 U1's (a page with planted faults, and the page fixed) of the agent's earlier, web-only text, and U4's of the current text on the faulty page only; no automated test.
+  - A TUI or CLI: `ux-drive term` (below); test `pkgs/ux-drive/test.nix` (in
+    `checks.<system>.scripts`).
+  - A Linux desktop app: `ux-drive desktop` (below); test the NixOS VM test
+    `checks.<system>.ux-drive-desktop`.
+  - Anything else (Windows, macOS, mobile, embedded, a VM): what the project's
+    `UI:` line names (e.g. `winvm uitest`, WinAppDriver in a Windows VM, or an
+    emulator), used as the project documents it; nix-config has no driver or
+    test for these.
+  - No driver: `ux-reviewer` reviews the implementer's captures and steps and
+    the code; a check passes only on a capture that shows it, the rest are
+    `not checked`, a changed screen without a capture is blocking. No test.
+- A TUI or CLI through `ux-drive
 term` (`pkgs/ux-drive`, on the workstations' PATH; `ux-drive --help`): tmux
   without a window, one server per session on its own socket under
   `$XDG_RUNTIME_DIR/ux-drive/` with `-f /dev/null` (your tmux and its config
@@ -318,10 +340,8 @@ term` (`pkgs/ux-drive`, on the workstations' PATH; `ux-drive --help`): tmux
   on one of them or carry meaning alone, read from the escapes), `NO_COLOR`
   and piped output (`ux-drive term run`), `--help`, errors (what, why, next
   step, on stderr, exit not 0), Ctrl-C (exit, no stack trace, terminal
-  restored) and feedback on work over 1 s. Its test: `pkgs/ux-drive/test.nix`
-  (in `checks.<system>.scripts`). A Windows driver will be a further kind of
-  the same `ux-drive <kind> <verb>`.
-- A Linux desktop app: they drive it through `ux-drive desktop`: its own headless `cage` (wlroots
+  restored) and feedback on work over 1 s.
+- A Linux desktop app through `ux-drive desktop`: its own headless `cage` (wlroots
   headless backend, pixman) under `$XDG_RUNTIME_DIR/ux-drive/desktop-NAME/`,
   with its own session bus (nothing activated: no portals, gvfs, dconf or
   systemd), AT-SPI bus and registry, and private XDG config, data and cache

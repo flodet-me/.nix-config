@@ -27,12 +27,16 @@ The project's `CLAUDE.md` needs a `## Factory` section; if it is missing, write 
 - Reserved for a human: <decisions the project keeps for a person, or "none">
 - Skills: <project skills and when they run, scoped to one item, e.g. "`/security-audit <site>` when an item touches
   the security core", or "none">
+- UI: <optional, a project with a UI: what it is, how to start it and reach its screens, the driver (`ux-reviewer`'s
+  Drivers), e.g. "web app, `npm run dev`, http://localhost:5173; Playwright MCP">
 ```
 
 - **Check and Gate**: take the project's existing commands. None: the first item of the first goal creates them.
   Run every Check and Gate with `run_in_background`, output to `$logs/<item>-<step>.log`
   (`logs="$(git rev-parse --path-format=absolute --git-common-dir)/factory/logs"; mkdir -p "$logs"`), read its last 30 lines. Never a
   foreground call: those die at 10 minutes.
+- **UI**: a goal with UI items and no `UI:` line: write one from the project's README, `run` skill or code, and say so
+  in the report.
 - **Main**: find the checkout of `main` and use it for every merge, branch deletion and goals-file commit; stop if it
   is dirty (report the files):
   `main=$(git worktree list --porcelain | awk '/^worktree /{w=$2} /^branch refs\/heads\/main$/{print w}')`,
@@ -58,7 +62,7 @@ main at once, so item worktrees branch from them:
 ## G-<n> <short title>  (status: open | done | blocked)
 
 Goal: <the user's words, verbatim>
-Accept: <observable criteria, each checkable by a command, test or screenshot; UI: each screen, its states (empty, loading, error), 375 and 1280 px; a TUI or CLI: 80x24 and 60x20, NO_COLOR and piped output>
+Accept: <observable criteria, each checkable by a command, test or screenshot; UI: each screen, its states (empty, loading, error) and sizes (web 375 and 1280 px; a TUI or CLI 80x24 and 60x20, NO_COLOR and piped output)>
 Not in scope: <what the smallest version leaves out>
 Assumptions: <readings you chose where the goal was open>
 
@@ -91,8 +95,8 @@ git worktree list --porcelain | grep -qxF "worktree $wt" \
 
 (Not the subagent `isolation` option: the factory needs its own branch name and path to resume.) Spawn `implementer`
 with: worktree path, goal id, item, acceptance criteria, the files and docs that matter, the Check command, the
-reserved rules, relevant brain lessons; for an item that changes UI, how to start the app (the project's `run` skill or
-command) and the screenshots directory `$logs/<item>-ux/`. For a resumed branch add
+reserved rules, relevant brain lessons; for an item that changes UI, the project's `UI:` line (or what the UI is, how to
+start it and the driver) and the captures directory `$logs/<item>-ux/`. For a resumed branch add
 `git -C "$wt" log --oneline main..HEAD`.
 
 ## 5. Verify (never trust a report)
@@ -100,9 +104,9 @@ command) and the screenshots directory `$logs/<item>-ux/`. For a resumed branch 
 1. `git -C "$wt" log main..HEAD` has commits, `git -C "$wt" status --porcelain` is empty, the Check passes (yours).
 2. Spawn `reviewer` with: worktree path, range `main..factory/<item>`, acceptance criteria, the project's rules and
    the project skills the Skills line names for this item (run scoped, inside the review, never a full run). Not the
-   implementer's report. An item that changes UI: spawn `ux-reviewer` at the same time with the same, plus how to
-   start the app and its URL (a TUI or CLI: its command), the screens and how to reach each state, and `$logs/<item>-ux/` (absolute). Its
-   `not checked:` list goes into the final report.
+   implementer's report. An item that changes UI: spawn `ux-reviewer` at the same time with the same, plus the
+   project's `UI:` line (what the UI is, how to start it, the driver), the screens and how to reach each state, and
+   `$logs/<item>-ux/` (absolute). Its `not checked:` list goes into the final report.
 3. Blocking findings (either reviewer) go back to the same implementer (SendMessage). Two failed rounds, or six Check
    runs for one item: mark it blocked with the reason and move on.
 
