@@ -133,12 +133,19 @@ row user "skills ($n)" "$b"
 
 # --- what a transcript shows: the session and each subagent type's newest spawn ---
 # text of a content value: a string, an array of strings or text blocks
-txt='def txt: if type == "string" then . elif type == "array" then map(if type == "string" then . else (.text // tostring) end) | join("") else tostring end;'
+txt='def txt: if type == "string" then . elif type == "array" then map(if type == "string" then . else (.text // .content // tostring) end) | join("") else tostring end;'
 last() { jq -c --arg t "$2" "select(.type == \$t or .attachment.type == \$t)" "$1" | tail -n 1; }
-tools() { # <scope> <json with .tools>
-  local n b
-  read -r n b < <(jq -r '[.tools[] | tojson | utf8bytelength] | "\(length) \(add // 0)"' <<<"$2")
+# The first request's system prompt and tools: the fixed cost, before ToolSearch
+# loads deferred tools (later requests carry those too). A tool's size is its
+# JSON as sent (name, description, input_schema).
+shape() { # <scope> <transcript>; fails without a request shape
+  local r n b t
+  r=$(jq -c 'select(.type == "api-request-shape") | .shape' "$2" | head -n 1)
+  [[ -n $r ]] || return 1
+  row "$1" system "$(jq -r '[.system[].text] | join("") | utf8bytelength' <<<"$r")"
+  read -r n b < <(jq -r '[.tools[] | tojson | utf8bytelength] | "\(length) \(add // 0)"' <<<"$r")
   row "$1" "tools ($n)" "$b"
+  while IFS=$'\t' read -r t b; do row "$1" "tool:$t" "$b"; done < <(jq -r '.tools[] | [.name, (tojson | utf8bytelength)] | @tsv' <<<"$r")
 }
 listings() { # <scope> <transcript>: listings, instructions, hook context
   local r
@@ -148,6 +155,9 @@ listings() { # <scope> <transcript>: listings, instructions, hook context
     r=$(last "$2" $t)
     [[ -z $r ]] || row "$1" "${t%_delta}" "$(jq -r '.attachment.addedLines // [] | join("\n") | utf8bytelength' <<<"$r")"
   done
+  # the advisor tool's instructions (a model setting, not a tool schema)
+  r=$(last "$2" advisor_tool)
+  [[ -z $r ]] || row "$1" advisor "$(jq -r "$txt"' .rendered | txt | utf8bytelength' <<<"$r")"
 }
 
 if [[ -z $session ]]; then
@@ -157,12 +167,7 @@ fi
 if [[ ! -r $session ]]; then
   echo "agents-context: no session transcript (${session:-none for $PWD}); only plugin and user rows" >&2
 else
-  shape=$(last "$session" api-request-shape)
-  if [[ -n $shape ]]; then
-    row session system "$(jq -r '[.shape.system[].text] | join("") | utf8bytelength' <<<"$shape")"
-    tools session "$(jq -c '.shape' <<<"$shape")"
-    while IFS=$'\t' read -r t b; do row session "tool:$t" "$b"; done < <(jq -r '.shape.tools[] | [.name, (tojson | utf8bytelength)] | @tsv' <<<"$shape")
-  fi
+  shape session "$session" || true
   listings session "$session"
   r=$(last "$session" instructions)
   [[ -z $r ]] || while IFS=$'\t' read -r path b; do row session "instructions:$path" "$b"; done < <(jq -r '.attachment.files[] | [.path, (.content | utf8bytelength)] | @tsv' <<<"$r")
@@ -175,10 +180,16 @@ else
     f="${meta%.meta.json}.jsonl"
     [[ -r $f ]] || continue
     scope="spawn:$t"
-    r=$(last "$f" prompt_snapshot)
-    [[ -z $r ]] || row "$scope" system "$(jq -r "$txt"' .attachment.systemPrompt | txt | utf8bytelength' <<<"$r")"
-    r=$(jq -c 'select(.attachment.type == "prompt_snapshot" and .attachment.tools) | .attachment' "$f" | tail -n 1)
-    [[ -z $r ]] || tools "$scope" "$r"
+    # without request shapes (older transcripts): the prompt snapshot, whose
+    # tools[].schema is the tool as sent
+    if shape "$scope" "$f" >"$scratch/shape"; then
+      grep -v $'\ttool:' "$scratch/shape" || true
+    else
+      r=$(last "$f" prompt_snapshot)
+      [[ -z $r ]] || row "$scope" system "$(jq -r "$txt"' .attachment.systemPrompt | txt | utf8bytelength' <<<"$r")"
+      r=$(jq -c 'select(.attachment.type == "prompt_snapshot" and .attachment.tools) | .attachment.tools' "$f" | tail -n 1)
+      [[ -z $r ]] || row "$scope" "tools ($(jq length <<<"$r"))" "$(jq -r '[.[] | .schema // . | tojson | utf8bytelength] | add // 0' <<<"$r")"
+    fi
     listings "$scope" "$f"
     r=$(last "$f" instructions)
     [[ -z $r ]] || row "$scope" instructions "$(jq -r '[.attachment.files[].content | utf8bytelength] | add // 0' <<<"$r")"

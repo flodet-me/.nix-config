@@ -28,11 +28,14 @@ agents-context --claude-dir /some/other/.claude
   `CLAUDE_CONFIG_DIR` in a scratch directory, so nothing in `~/.claude` changes.
 - `user`: the skills in `~/.claude/skills` the model sees (`skillOverrides`
   `off` and `user-invocable-only` are not listed).
-- `session` and `spawn:<agent type>`: what the transcript recorded: the last
-  request's system prompt and tool schemas, the skill, agent and deferred-tool
-  listings, the instruction files (`CLAUDE.md`, rules, `MEMORY.md`), the hook
-  context and the preloaded skills of each agent type's newest spawn. Built-in
-  parts (Claude Code's own tools and bundled skills) only show up here.
+- `session` and `spawn:<agent type>`: what the transcript recorded: the first
+  request's system prompt and tool schemas (later requests add the deferred
+  tools `ToolSearch` loaded), the skill, agent and deferred-tool listings, the
+  advisor's instructions, the instruction files (`CLAUDE.md`, rules,
+  `MEMORY.md`), the hook context and the preloaded skills of each agent type's
+  newest spawn. Built-in parts (Claude Code's own tools and bundled skills)
+  only show up here. A tool counts as its JSON as sent: name, description,
+  input schema.
 - `repo`, `codex`, `opencode`: the repository's own texts and the generated
   Codex and opencode files (`nix eval` of the desktop's home-manager config),
   that is what the next switch deploys.
@@ -49,7 +52,10 @@ Two caveats for comparing runs:
   it changes with the project the script runs in.
 - A transcript's `hook_context` sums every hook text it recorded, so a spawn
   that was compacted counts the `SessionStart:compact` texts too; measure
-  spawns that ran without compaction (the baseline's implementer did: 2,821).
+  spawns that ran without compaction. The spawn table below is the
+  uncompacted implementer `agent-a46f7d558b9a41c30` of session `5ef2e5de`;
+  run later, the script picks a newer implementer (the A1 one, compacted:
+  hook context 12,336, preloaded skills 25,996).
 
 Not measured: Claude Code's own system prompt beyond the recorded size (not
 ours to change), opencode's own system prompt and tool schemas (no server to
@@ -65,9 +71,9 @@ context.
 | Skill listing              | 57 skills, 19,995: plugins 10,706, bundled 8,683, own 606                                  | none                                                   | 1 skill (factory)                                                          |
 | Agent listing              | 12 types, 6,165: built-in 4,603, claude-obsidian 1,032, own 519 (ux-reviewer not deployed) | none                                                   | 3 agents (implementer, reviewer, ux-reviewer)                              |
 | Hook context per session   | 7,345: superpowers 3,417, ponytail 3,231, claude-obsidian 697                              | none                                                   | none                                                                       |
-| Tool schemas               | 21 tools, 96,359 (Artifact alone 36,933); 30+ deferred tools as names only, 1,184          | built in                                               | built in; Playwright MCP through `execute`                                 |
+| Tool schemas               | 17 tools, 80,093 (Artifact alone 36,933); 30+ deferred tools as names only, 1,184          | built in                                               | built in; Playwright MCP through `execute`                                 |
 | MCP                        | Playwright: 25 tools, deferred (880 of names); 20,874 of schemas only when loaded          | none                                                   | Playwright (Code Mode)                                                     |
-| Per spawn: agent body      | implementer 3,384, reviewer 2,844                                                          | —                                                      | implementer 4,348, reviewer 3,163, ux-reviewer 17,446 (each with the note) |
+| Per spawn: agent body      | implementer 3,450, reviewer 2,910 (system prompt as sent)                                  | —                                                      | implementer 4,348, reviewer 3,163, ux-reviewer 17,446 (each with the note) |
 | Per spawn: everything else | see below                                                                                  | —                                                      | global rules again (opencode loads `AGENTS.md` for subagents too)          |
 | Model limits               | `autoCompactWindow` 250,000                                                                | its own                                                | context 262,144, output 32,768 (`opencode/default.nix`)                    |
 
@@ -76,34 +82,46 @@ context.
 | Item                                                   | Bytes   | ~Tokens |
 | ------------------------------------------------------ | ------- | ------- |
 | System prompt                                          | 9,758   | 2,440   |
-| Tool schemas (21)                                      | 96,359  | 24,090  |
+| Tool schemas (17)                                      | 80,093  | 20,024  |
 | Skill listing (57)                                     | 19,995  | 4,999   |
 | Agent listing (12)                                     | 6,165   | 1,542   |
 | Deferred tool names                                    | 1,184   | 296     |
+| Advisor instructions                                   | 2,054   | 514     |
 | Instructions (CLAUDE.md, rules, project files, MEMORY) | 15,331  | 3,833   |
 | Hook context (superpowers, ponytail, claude-obsidian)  | 7,345   | 1,836   |
-| Total before the first prompt                          | 156,137 | ~39,000 |
+| Total before the first prompt                          | 141,925 | ~35,500 |
+
+Largest tools: Artifact 36,933, Workflow 5,674, SendFeedback 5,537,
+AskUserQuestion 5,229, Agent 4,774, ScheduleWakeup 4,692. Each deferred tool
+loaded later adds its schema (this session grew to 21 tools, 96,359 bytes,
+with Monitor 7,891, SendMessage 6,261, TaskStop and WebSearch).
 
 The hooks run again on `/clear` and compaction (superpowers and ponytail:
 `startup|clear|compact`, claude-obsidian also on `resume` and `fork`).
 
+The advisor (`advisorModel` "fable" in settings.json) costs three things: its
+tool schema (92 bytes), its instructions (2,054, in the session and every
+spawn) and, per call, the whole transcript sent to the advisor model, a cost
+outside this context that the transcript does not record.
+
 ### Claude Code, per subagent spawn
 
-| Item                       | implementer | reviewer   | Note                                                                                  |
-| -------------------------- | ----------- | ---------- | ------------------------------------------------------------------------------------- |
-| Agent body (system prompt) | 3,384       | 2,844      | the implementer's maintainer comment (`<!-- ... -->`) is sent too                     |
-| Tool schemas               | 84,593 (9)  | 82,237 (7) | Artifact 58,954 in each; the reviewer's `disallowedTools` drop Edit and Write (2,356) |
-| Skill listing              | 19,995      | 19,995     | the same 57 skills as the session                                                     |
-| Agent listing              | 6,165       | 6,165      |                                                                                       |
-| Deferred tool names        | 1,020       | 1,007      |                                                                                       |
-| Instructions               | 15,331      | 15,331     | the same files as the session                                                         |
-| ponytail `SubagentStart`   | 2,821       | 0          | `PONYTAIL_SUBAGENT_MATCHER=^implementer$` (2,860 when the hook runs here)             |
-| Preloaded skills           | 12,998      | 0          | superpowers TDD (10,234 as sent) and verification (3,911 as sent)                     |
-| Total                      | 146,307     | 127,579    | ~36,600 and ~31,900 tokens before the brief                                           |
+| Item                       | implementer | reviewer   | Note                                                                                   |
+| -------------------------- | ----------- | ---------- | -------------------------------------------------------------------------------------- |
+| Agent body (system prompt) | 3,450       | 2,910      | the implementer's maintainer comment (`<!-- ... -->`) is sent too                      |
+| Tool schemas               | 53,251 (11) | 51,588 (9) | Artifact 36,933 and Agent 4,774 in each; `disallowedTools` drop Edit and Write (1,663) |
+| Skill listing              | 19,995      | 19,995     | the same 57 skills as the session                                                      |
+| Agent listing              | 6,165       | 6,165      |                                                                                        |
+| Deferred tool names        | 1,020       | 1,007      |                                                                                        |
+| Advisor instructions       | 2,054       | 2,054      |                                                                                        |
+| Instructions               | 15,331      | 15,331     | the same files as the session                                                          |
+| ponytail `SubagentStart`   | 2,821       | 0          | `PONYTAIL_SUBAGENT_MATCHER=^implementer$` (2,860 when the hook runs here)              |
+| Preloaded skills           | 12,998      | 0          | superpowers TDD and verification-before-completion                                     |
+| Total                      | 117,085     | 99,050     | ~29,300 and ~24,800 tokens before the brief                                            |
 
 This session's subagents, as the orchestrator's task notifications reported
 them: implementers ~90k–215k tokens, reviewers ~90k–125k. The fixed part above
-is a sixth to two fifths of an implementer's and a quarter to a third of a
+is an eighth to a third of an implementer's and a fifth to a quarter of a
 reviewer's.
 
 ### Codex
@@ -192,15 +210,16 @@ spawn (listings and instructions repeat in each).
   `optInPlugins` and the projects' `.claude/settings.json` and dev shells
   (ADR 0010 already brings language servers from the dev shell).
 - **Not plugins, but the largest items:** the built-in Artifact tool's schema
-  is 58,954 bytes (~14,700 tokens) in every implementer and reviewer spawn,
-  40% of their fixed cost, and neither uses it. `disallowedTools` removes a
+  is 36,933 bytes (~9,200 tokens) in the session and every implementer and
+  reviewer spawn, a third of a spawn's fixed cost, and no agent uses it (nor
+  `Agent`, 4,774, in a spawn that must not delegate). `disallowedTools` removes a
   tool's schema from a spawn (measured: the reviewer's Edit and Write are
   gone). Proposal for W1: add `Artifact` to both agents' `disallowedTools`
   (from-claude.nix then needs a mapping for it: it throws on an unknown
-  tool). Bundled skills (8,683 bytes of listing) follow `skillOverrides` (the
-  `graphify` override works: it is absent from the listing); `schedule`
-  (cloud agents) and `claude-in-chrome` contradict local first and are
-  candidates for `off`.
+  tool). Bundled skills: 8,683 bytes of listing; `schedule` (cloud agents)
+  and `claude-in-chrome` contradict local first and are candidates for `off`,
+  if `skillOverrides` reaches bundled skills (unverified; it reaches the user
+  skill `graphify`, absent from the listing).
 
 ### Switches: what exists
 
@@ -227,10 +246,12 @@ spawn (listings and instructions repeat in each).
   (`claude_obsidian/hook_adapter.py`); superpowers none
   (`hooks/session-start` always injects).
 - **Pinning:** a marketplace's GitHub source takes `ref` ("Git branch, tag or
-  full commit id", bundle schema); none of ours sets one. The nixpkgs wrapper
-  exports `FORCE_AUTOUPDATE_PLUGINS=1`, and the bundle says that with the
-  auto-updater off "plugins update only with FORCE_AUTOUPDATE_PLUGINS=1 and
-  "autoUpdate": true": so plugins move on their own today.
+  full commit id", bundle schema); none of ours sets one, so an install takes
+  the branch head. The nixpkgs wrapper exports `DISABLE_AUTOUPDATER=1` and
+  `FORCE_AUTOUPDATE_PLUGINS=1`; `known_marketplaces.json` has no
+  `autoUpdate`, and every plugin's `lastUpdated` equals its `installedAt`, so
+  no automatic update was seen. Whether plugins would update on their own is
+  unverified.
 
 ## Rules for adding a plugin
 
@@ -262,9 +283,12 @@ language, framework or language tool. Found (2026-11-30):
 | `claude-code/personal.md`                                  | 17                    | `dotnet tool install -g`, `cargo install`, `npm -g`          |
 | `claude-code/personal.md`                                  | 93–94                 | `dotnet build`/`dotnet test`, `cargo clippy`/`cargo test`    |
 | `claude-code/skills/factory/SKILL.md`                      | 31                    | example "web app, `npm run dev`, http://localhost:5173"      |
+| `claude-code/agents/ux-reviewer.md`                        | 91, 112               | `js` snippets (Playwright's `browser_evaluate` code)         |
+| `claude-code/agents/ux-reviewer.md`                        | 141–144               | GTK 3/4, libadwaita, Qt, Avalonia, Electron, Chromium        |
 | `claude-code/default.nix`                                  | 33–36, 259–261        | the three language-server plugins and their binaries, global |
 | generated `opencode/AGENTS.md`                             | 15, 17, 93–94         | the `personal.md` lines                                      |
 | generated `opencode/skills/factory/SKILL.md`               | 53                    | the factory example                                          |
+| generated `opencode/agents/ux-reviewer.md`                 | 113, 134, 163–166     | the `ux-reviewer.md` lines                                   |
 | superpowers `test-driven-development/SKILL.md` (preloaded) | 76, 95, 118, 135, 151 | TypeScript code, `npm test`                                  |
 
 To decide (not a project's language, but named):
@@ -272,9 +296,14 @@ To decide (not a project's language, but named):
 - Nix, the machine's package manager: `personal.md:84` and
   `codex/AGENTS.md:11` ("in Nix: options with types and descriptions"),
   `machine.md:18` ("build from source in Nix"; generated
-  `opencode/AGENTS.md:84,123`, `~/.codex/AGENTS.md:11,51`). `machine.md` is
-  about this machine, so Nix there is a fact; in the module rule it is a
-  language detail.
+  `opencode/AGENTS.md:84,123`, `~/.codex/AGENTS.md:11,51`), and
+  `skills/consult-codex/SKILL.md:12` ("complex Nix behavior").
+  `machine.md` is about this machine, so Nix there is a fact; in the module
+  rule and consult-codex it is a language detail.
+- The ux-reviewer's toolkits and `js` snippets: the GUI frameworks are what
+  `ux-drive` can drive (facts about the driver), the snippets are code for
+  Playwright, the web driver; both are driver details, not project languages.
+  W1 decides whether they move into the drivers' docs.
 - "panics" (`personal.md:81`, generated `opencode/AGENTS.md:81`), a Rust and
   Go word in "no exceptions or panics as control flow".
 - Playwright, a UI driver: `agents/implementer.md:28`,

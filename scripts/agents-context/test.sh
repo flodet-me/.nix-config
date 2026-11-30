@@ -49,25 +49,37 @@ EOF
 printf -- '---\nname: mine\ndescription: m\n---\n' >"$c/skills/mine/SKILL.md"
 printf -- '---\nname: hidden\ndescription: h\n---\n' >"$c/skills/hidden/SKILL.md"
 
-# session transcript: the last record of each kind counts
+# session transcript: the first request shape counts (later ones carry tools
+# loaded on demand), of every other kind the last record
 s="$c/projects/-w/s1.jsonl"
 cat >"$s" <<'EOF'
-{"type":"api-request-shape","shape":{"system":[{"type":"text","text":"old"}],"tools":[]}}
 {"type":"api-request-shape","shape":{"system":[{"type":"text","text":"12345"},{"type":"text","text":"678"}],"tools":[{"name":"Big","d":"xxxxxxxxxx"},{"name":"T"}]}}
+{"type":"api-request-shape","shape":{"system":[{"type":"text","text":"12345678"}],"tools":[{"name":"Big","d":"xxxxxxxxxx"},{"name":"T"},{"name":"Loaded"}]}}
 {"type":"attachment","attachment":{"type":"skill_listing","content":"- a: b\n"}}
+{"type":"attachment","attachment":{"type":"advisor_tool"},"rendered":[{"content":"# Advisor"}]}
 {"type":"attachment","attachment":{"type":"instructions","files":[{"path":"/r/CLAUDE.md","content":"abcdef"}]}}
 EOF
 cat >"$c/projects/-w/s1/subagents/agent-1.meta.json" <<'EOF'
 {"agentType":"implementer"}
 EOF
 cat >"$c/projects/-w/s1/subagents/agent-1.jsonl" <<'EOF'
-{"type":"attachment","attachment":{"type":"prompt_snapshot","systemPrompt":["agent body"],"tools":[{"name":"T"}]}}
+{"type":"attachment","attachment":{"type":"prompt_snapshot","systemPrompt":["agent body"],"tools":[{"name":"T","description":"dup","schema":{"name":"T"}}]}}
 {"type":"attachment","attachment":{"type":"skill_listing","content":"- a: b\n"}}
 {"type":"attachment","attachment":{"type":"hook_additional_context","content":["abcd"]}}
 {"type":"attachment","attachment":{"type":"agent_listing_delta","addedLines":["- a: b","- c: d"]}}
 {"type":"user","isMeta":true,"message":{"content":[{"type":"text","text":"<command-name>s:tdd</command-name>12345678"}]}}
 {"type":"user","message":{"content":"the brief"}}
 EOF
+
+# a newer spawn with request shapes: they win over its snapshot
+cat >"$c/projects/-w/s1/subagents/agent-2.meta.json" <<'EOF'
+{"agentType":"reviewer"}
+EOF
+cat >"$c/projects/-w/s1/subagents/agent-2.jsonl" <<'EOF'
+{"type":"attachment","attachment":{"type":"prompt_snapshot","systemPrompt":["ignored"],"tools":[{"name":"T","schema":{"name":"T"}},{"name":"U","schema":{"name":"U"}}]}}
+{"type":"api-request-shape","shape":{"system":[{"type":"text","text":"rev"}],"tools":[{"name":"T"}]}}
+EOF
+touch -d '1 minute ago' "$c/projects/-w/s1/subagents/agent-1.meta.json"
 
 rc=0
 (cd "$work" && "$tool" --claude-dir "$c" --session "$s") >"$work/out" 2>&1 || rc=$?
@@ -91,6 +103,7 @@ row session "tools (2)" 43 11
 row session tool:Big 31 8
 row session skill_listing 7 2
 row session instructions:/r/CLAUDE.md 6 2
+row session advisor 9 3
 # one subagent spawn
 row spawn:implementer system 10 3
 row spawn:implementer "tools (1)" 12 3
@@ -98,6 +111,9 @@ row spawn:implementer skill_listing 7 2
 row spawn:implementer hook_context 4 1
 row spawn:implementer agent_listing 13 4
 row spawn:implementer preloaded_skills 42 11
+row spawn:reviewer system 3 1
+row spawn:reviewer "tools (1)" 12 3
+! grep -q $'^spawn:reviewer\ttool:' "$work/out" || fail "per-tool rows for a spawn"
 
 # a missing transcript is reported, not fatal; plugin rows still come
 rc=0
