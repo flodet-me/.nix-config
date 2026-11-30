@@ -130,9 +130,13 @@ Accept:
   screenshots (`grim`), keys (`wtype`), the AT-SPI tree (names, roles, focus); small window and 2x scale, light and
   dark, large text; a NixOS VM test with a planted-fault GTK window (unlabelled icon button, no keyboard focus) finds
   both and none on the fixed one.
-- Windows desktop: through `winvm`'s UI automation and screenshots, only on a VM the brief names; other UIs (mobile,
-  embedded, ...): from the implementer's screenshots and steps, with the checks it could not run listed as not
-  checked.
+- Agnostic (user, 2026-11-30: "he should do it agnostic for any repo no matter what is build if it has ui/ux"):
+  `ux-reviewer`'s checks are one platform-neutral list (states, sizes, themes, text scaling, keyboard reach and order,
+  visible focus, names and roles, contrast, clipping, errors with what/why/next step, feedback, cancel) with evidence
+  per check; how to start and drive the UI comes from the project (a `UI:` line in its `## Factory` section) or the
+  brief, and the drivers (Playwright, `ux-drive term`, `ux-drive desktop`, or what the project names, e.g. `winvm`)
+  are interchangeable means; a UI no driver reaches is reviewed from the implementer's captures and steps, with the
+  checks that could not run listed as not checked. No platform-specific driver code for Windows.
 - `docs/claude-code.md` describes the UI flow; `nix run .#check` and `nix run .#gate` pass.
 
 Not in scope: a design system or design generation (impeccable already covers that, opt-in per project); visual
@@ -142,12 +146,12 @@ Assumptions: one agent plus factory rules is enough ("skills / agents"); the des
 `ux-reviewer` for every UI kind, one driver per kind; the drivers come from nix-config (`ux-drive` on the
 workstations' PATH), not from the project's dev shell.
 
-| Item | What                                                                        | Status | Commit  |
-| ---- | --------------------------------------------------------------------------- | ------ | ------- |
-| U1   | `ux-reviewer` agent, factory/implementer/reviewer UI rules, smoke test      | done   | e3cf2fc |
-| U2   | `ux-drive` with the terminal driver; `ux-reviewer` for TUIs and CLIs; check | done   | 65b462f |
-| U3   | Linux desktop driver (cage, grim, wtype, AT-SPI); VM test                   | done   | 67b0d21 |
-| U4   | Windows (winvm UI automation) and other UIs in `ux-reviewer`; docs          | open   |         |
+| Item | What                                                                               | Status | Commit  |
+| ---- | ---------------------------------------------------------------------------------- | ------ | ------- |
+| U1   | `ux-reviewer` agent, factory/implementer/reviewer UI rules, smoke test             | done   | e3cf2fc |
+| U2   | `ux-drive` with the terminal driver; `ux-reviewer` for TUIs and CLIs; check        | done   | 65b462f |
+| U3   | Linux desktop driver (cage, grim, wtype, AT-SPI); VM test                          | done   | 67b0d21 |
+| U4   | `ux-reviewer` agnostic: one check list, drivers as means, project `UI:` line; docs | open   |         |
 
 ## G-19 opencode with a self-hosted Qwen 3.8 (status: open)
 
