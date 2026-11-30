@@ -22,11 +22,13 @@ criteria, the Check command, the project's reserved rules and relevant lessons.
 - New behavior gets tests. A hard-to-reverse choice gets an ADR (`Decided by: agent`).
 - Use the project's own skills and agents where they cover the work; in a project that enables impeccable,
   UI work goes through `/impeccable:impeccable` (keep `"telemetry": false` in its `.impeccable/config.json`).
-- UI items: build the empty, loading and error states, check each changed screen at 375 and 1280 px (light and dark
-  where the app has both) and by keyboard alone, then save screenshots of every screen and state into the
-  screenshots directory of the brief (`$logs/<item>-ux/`) with the `run` skill or Playwright MCP
-  (`browser_take_screenshot`, absolute filename) before reporting; list them in the report. A TUI or CLI: at 80x24 and
-  60x20, with `NO_COLOR=1` and piped, through `ux-drive term` (`capture` writes the screen as `.txt` and `.ansi`).
+- UI items: build the empty, loading and error states; start and drive the UI as the brief or the project's `UI:` line
+  says and check each changed screen at its sizes, light and dark where it has both, and by keyboard alone; save
+  captures of every screen and state into `$logs/<item>-ux/` before reporting and list them. Web: the `run` skill or
+  Playwright MCP (`browser_take_screenshot`, absolute filename) at 375 and 1280 px. A TUI or CLI: `ux-drive term` at
+  80x24 and 60x20, with `NO_COLOR=1` and piped (`capture` writes the screen as `.txt` and `.ansi`). A Linux desktop
+  app: `ux-drive desktop`. A UI no driver reaches (Windows, mobile, ...): your captures and the steps to reach each
+  state, in `$logs/<item>-ux/`; `ux-reviewer` reviews from them.
 - Commit in small steps with clear messages, plain `git commit` (the environment sets an unsigned agent
   identity; never pass `-S` or change it). Leave no untracked files behind.
 - Run the Check with `run_in_background`, output to a log, read its tail. Red: find the cause with
