@@ -146,7 +146,7 @@ workstations' PATH), not from the project's dev shell.
 | ---- | --------------------------------------------------------------------------- | ------ | ------- |
 | U1   | `ux-reviewer` agent, factory/implementer/reviewer UI rules, smoke test      | done   | e3cf2fc |
 | U2   | `ux-drive` with the terminal driver; `ux-reviewer` for TUIs and CLIs; check | done   | 65b462f |
-| U3   | Linux desktop driver (cage, grim, wtype, AT-SPI); VM test                   | open   |         |
+| U3   | Linux desktop driver (cage, grim, wtype, AT-SPI); VM test                   | done   | 67b0d21 |
 | U4   | Windows (winvm UI automation) and other UIs in `ux-reviewer`; docs          | open   |         |
 
 ## G-19 opencode with a self-hosted Qwen 3.8 (status: open)
