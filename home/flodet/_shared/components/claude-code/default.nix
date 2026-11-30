@@ -273,12 +273,12 @@ in
   # Personal instructions for every session. A rules file, not
   # ~/.claude/CLAUDE.md, because graphify writes into that one.
   home.file.".claude/rules/personal.md".source = ./personal.md;
-  # what to do in a repository jail (pkgs/jail): worded for $JAIL, like codex/AGENTS.md
+  # what to do in a repository jail (pkgs/jail): worded for $JAIL; also in Codex's AGENTS.md
   home.file.".claude/rules/jail.md".source = ./jail.md;
   # the machine (NixOS, the flake, impermanence, sandboxed builds): shared by every harness
   home.file.".claude/rules/machine.md".source = ./machine.md;
-  home.file.".codex/AGENTS.md".text =
-    builtins.readFile ./codex/AGENTS.md + "\n" + builtins.readFile ./machine.md;
+  # Codex's rules, generated from its own, personal.md, machine.md and jail.md
+  home.file.".codex/AGENTS.md".text = import ./codex/agents-md.nix { inherit lib; };
   home.file.".codex/jail.config.toml".source = ./codex/jail.config.toml;
 
   # Goal -> merged code: the factory skill and its agents (docs/claude-code.md, "Factory").

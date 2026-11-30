@@ -182,10 +182,17 @@
                 # G-21 Generic: Claude Code's and Codex's shared rules, agents, skills and
                 # settings name no programming language or language tool (a project names
                 # its own); the word list is checks.opencode's, the one exemption too
-                # (ux-reviewer's ```js snippets run in the browser, ADR 0011)
+                # (ux-reviewer's ```js snippets run in the browser, ADR 0011). Codex's
+                # AGENTS.md is scanned as generated (the desktop's), and must hold each
+                # rules block, machine.md and jail.md verbatim, and no Claude Code name.
                 name = "claude-generic-test";
                 path = pkgs.runCommand "claude-generic" { } ''
-                  dir=${./home/flodet/_shared/components/claude-code}
+                  src=${./home/flodet/_shared/components/claude-code}
+                  codex=${
+                    pkgs.writeText "codex-AGENTS.md"
+                      self.nixosConfigurations.desktop.config.home-manager.users.flodet.home.file.".codex/AGENTS.md".text
+                  }
+                  cp -r $src dir && chmod -R u+w dir && cp $codex dir/codex/AGENTS.md
                   languages=$(sed -n "s/^languages='\(.*\)'$/\1/p" ${./home/flodet/_shared/components/opencode/test.sh})
                   [ -n "$languages" ] || { echo "no languages= line in opencode/test.sh"; exit 1; }
                   # the language names in the shared texts under $1; a missing file (or a
@@ -198,10 +205,27 @@
                         grep -noiE "(^|[^[:alnum:]_])($languages)([^[:alnum:]_]|\$)" | sed "s|^|''${f#"$1"/}:|" || true
                     done
                   }
-                  named=$(scan $dir) || exit 1
+                  named=$(scan dir) || exit 1
                   [ -z "$named" ] || { echo "language names in the shared texts: $named"; exit 1; }
+                  # Codex's rules: one anchor per block, the shared facts verbatim
+                  for anchor in '## Deciding' 'Decided by: agent' 'Ask me only about' '## Done' 'never claim success' \
+                    '## Data' 'migrations must be reversible' '## Code' 'warnings clean' '## Knowledge' \
+                    'holds everything about itself' 'Answer in the language of my message' 'never globally'; do
+                    grep -qF -- "$anchor" $codex || { echo "codex/AGENTS.md has no '$anchor'"; exit 1; }
+                  done
+                  for f in machine.md jail.md; do
+                    [[ "$(cat $codex)" == *"$(cat $src/$f)"* ]] || { echo "codex/AGENTS.md lacks $f verbatim"; exit 1; }
+                  done
+                  # Claude Code's names (case-sensitive words: AGENTS.md, "Agents may" stay legal)
+                  claude_names() {
+                    grep -noE "(^|[^[:alnum:]_])(mcp__[a-z_]*|subagent_type|SendMessage|run_in_background|Agent|Skill|superpowers|claude-obsidian|wiki-query|wiki-ingest|consult-codex|Auto memory|[.]claude/)([^[:alnum:]_]|\$)" "$1" || true
+                  }
+                  names=$(claude_names $codex)
+                  [ -z "$names" ] || { echo "Claude Code names in codex/AGENTS.md: $names"; exit 1; }
+                  cat $codex >codex-mutant && echo 'Use the Agent tool with run_in_background.' >>codex-mutant
+                  [ -n "$(claude_names codex-mutant)" ] || { echo "claude_names misses the Agent tool"; exit 1; }
                   # the scan itself: a js fence is exempt in ux-reviewer.md only, a missing file fails
-                  cp -r $dir mutant && chmod -R u+w mutant
+                  cp -r dir mutant
                   printf '\n```js\nnpm test\n```\n' >>mutant/skills/consult-codex/SKILL.md
                   [ -n "$(scan mutant)" ] || { echo "scan misses a js fence outside ux-reviewer.md"; exit 1; }
                   rm mutant/jail.md
