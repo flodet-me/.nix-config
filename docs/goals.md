@@ -219,3 +219,44 @@ without other repos), not a shared flake input.
 | P1   | Extension points in Neovim, Claude Code, opencode; check with a dummy pack; ADR       | done   | 1414dce |
 | P2   | Language packs in the templates repo (rust, dotnet, web), with their tests            | open   |         |
 | P3   | Remove the language tooling from nix-config (plugins, EasyDotnet, LSP plugins, tests) | open   |         |
+
+## G-21 Tune the three coding agents: Claude Code, Codex, opencode with Qwen (status: open)
+
+Goal: "Use the advisor to review and improve the llm (claude, codex and qwen) for coding and overall performance. Use
+the best plugins for the best implementation effective token usage. Review also current skills and workflows. Apply
+known best practices and respect that qwen 3.8 needs a more detailed instructions compared to claude code and codex.
+Please adapt and make them similar but not identical."
+
+Accept:
+
+- A baseline, measured before any change and again after: per harness, what loads into every session and every
+  subagent spawn (rules, skill and agent listings, hook output, preloaded skills), in tokens or bytes, with the
+  plugins' cost each; `docs/agents.md` holds the comparison and the rules for adding a plugin (local only, pinned, one
+  job, measured cost, hooks read before enabling).
+- Claude Code: what loads and is never used is cut (plugins or their skills that the factory replaces or the personal
+  rules forbid, overlapping review paths reduced to one per job, documented); no plugin added from memory, each kept or
+  added one justified in `docs/agents.md` with its measured cost; the after-measurement is smaller.
+- Codex: its rules are generated from the shared facts (machine, jail) plus a terse version of the personal rules it
+  lacks today (Deciding, Done, Data), not hand-copied.
+- opencode (Qwen 3.8): the same rules and agents, more explicit: Claude-only lines removed instead of negated in a
+  note, numbered procedures with stop conditions and report formats for test-first, debugging and verifying before a
+  report, the factory in a shape a 27B model can follow, and the generated text fits the configured context with room
+  for work; ADR (similar, not identical, replacing ADR 0009's one shared text).
+- Skills and workflows (factory, consult-codex, implementer, reviewer, ux-reviewer) reviewed for token use and
+  clarity; a changed agent keeps its planted-fault smoke results (faulty: `verdict: fix`, fixed: `verdict: merge`).
+- `checks.opencode`, the frontmatter check, `nix run .#check` and `nix run .#gate` pass.
+
+Not in scope: the permission allow and deny lists (open questions to the user); editing `~/.claude` directly; a real
+Qwen server (its behaviour stays untested: structural checks only); new MCP servers that need an online service.
+
+Assumptions: "the advisor" is Claude Code's advisor tool, consulted before and after; "similar but not identical":
+one set of facts and procedures, rendered per harness (terse for Claude Code and Codex, step by step for Qwen); the
+Claude Code and Codex items wait for G-20 P3, which edits the same files.
+
+| Item | What                                                                        | Status | Commit |
+| ---- | --------------------------------------------------------------------------- | ------ | ------ |
+| A1   | Baseline: what each harness loads, plugin costs, overlaps; `docs/agents.md` | open   |        |
+| Q1   | opencode: Qwen variant of rules, agents and factory; ADR                    | open   |        |
+| C1   | Claude Code: cut what loads unused, one review path per job, plugin choices | open   |        |
+| X1   | Codex: rules generated from the shared facts plus terse personal rules      | open   |        |
+| W1   | Skills and agents: token use and clarity, smokes rerun; after-measurement   | open   |        |
