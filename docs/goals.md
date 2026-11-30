@@ -175,11 +175,11 @@ Not in scope: the model server itself (an RTX 3070 with 8 GB cannot serve the 27
 Assumptions: the factory, rules and agents are shared text with per-harness wrappers; where opencode lacks a Claude
 Code feature (background tasks, messaging a running agent) its factory variant runs the step in the foreground.
 
-| Item | What                                                                     | Status | Commit |
-| ---- | ------------------------------------------------------------------------ | ------ | ------ |
-| O1   | opencode module: package, config, permissions, rules; sandbox check; ADR | open   |        |
-| O2   | factory skill and agents for opencode, generated from the shared sources | open   |        |
-| O3   | opencode in the jail; jail VM test                                       | open   |        |
+| Item | What                                                                     | Status | Commit  |
+| ---- | ------------------------------------------------------------------------ | ------ | ------- |
+| O1   | opencode module: package, config, permissions, rules; sandbox check; ADR | done   | 7c96e33 |
+| O2   | factory skill and agents for opencode, generated from the shared sources | open   |         |
+| O3   | opencode in the jail; jail VM test                                       | open   |         |
 
 ## G-20 Language tooling lives in the projects (status: open)
 
