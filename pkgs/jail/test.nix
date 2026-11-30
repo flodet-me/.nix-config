@@ -435,6 +435,10 @@
         # inside: the host's service is out of reach and its settings (password) absent;
         # a read-only service.json turns the service off (a private server per command)
         jail(f"! curl -s -o /dev/null --max-time 5 {url}/", repo="~/oc1")
+        # no background service: a command that starts one on the host (session list)
+        # leaves no registration, and service start fails and leaves none either
+        jail("opencode session list --format json >/dev/null && test ! -e ~/.local/state/opencode/service.json", repo="~/oc1")
+        jail("! opencode service start && test ! -e ~/.local/state/opencode/service.json", repo="~/oc1")
         jail("""jq -e '. == {"disabled": true}' ~/.config/opencode/service.json""", repo="~/oc1")
         # the config is the host's, read-only: no write, removal or rename
         for f in ["opencode.json", "AGENTS.md", "agents/reviewer.md", "skills/factory/SKILL.md", "service.json"]:
@@ -443,7 +447,7 @@
         jail("! touch ~/.config/opencode/agents/new.md 2>/dev/null && grep -q qwen:8000 ~/.config/opencode/opencode.json", repo="~/oc1")
         # a run reaches the configured address (resolved through the host's /etc/hosts) with the model
         before = fake_requests()
-        out = jail("opencode run Hello && test ! -e ~/.local/state/opencode/service.json", repo="~/oc1")
+        out = jail("opencode run Hello", repo="~/oc1")
         assert "pong from the fake server" in out, out
         new = f"tail -n +{before + 1} {fake}/requests.jsonl"
         server.succeed(f"{new} | jq -se 'map(select(.method == \"POST\" and .path == \"/v1/chat/completions\""
