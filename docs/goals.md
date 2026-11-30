@@ -145,7 +145,7 @@ workstations' PATH), not from the project's dev shell.
 | Item | What                                                                        | Status | Commit  |
 | ---- | --------------------------------------------------------------------------- | ------ | ------- |
 | U1   | `ux-reviewer` agent, factory/implementer/reviewer UI rules, smoke test      | done   | e3cf2fc |
-| U2   | `ux-drive` with the terminal driver; `ux-reviewer` for TUIs and CLIs; check | open   |         |
+| U2   | `ux-drive` with the terminal driver; `ux-reviewer` for TUIs and CLIs; check | done   | 65b462f |
 | U3   | Linux desktop driver (cage, grim, wtype, AT-SPI); VM test                   | open   |         |
 | U4   | Windows (winvm UI automation) and other UIs in `ux-reviewer`; docs          | open   |         |
 
