@@ -185,7 +185,7 @@ commands and follow-ups to a running subagent, so its factory variant keeps Clau
 | O2   | factory skill and agents for opencode, generated from the shared sources | done   | 28de9f9 |
 | O3   | opencode in the jail; jail VM test                                       | done   | 28999b7 |
 
-## G-20 Language tooling lives in the projects (status: open)
+## G-20 Language tooling lives in the projects (status: done)
 
 Goal: "I still do not want to have project repo stuff in this config, like dotnet or rust. Just to enable it in the
 repos. Should be extensible right?"
@@ -222,7 +222,7 @@ command, formatter) are tested with language-free fakes. `pkgs/winvm` (a Windows
 | ---- | -------------------------------------------------------------------------------------------- | ------ | ----------------- |
 | P1   | Extension points in Neovim, Claude Code, opencode; check with a dummy pack; ADR              | done   | 1414dce           |
 | P2   | Language packs in the templates repo (rust, dotnet, web), with their tests                   | done   | templates 1a57b8b |
-| P3a  | Remove the language tooling from Neovim (plugins, EasyDotnet, init.lua, tests, check inputs) | open   |                   |
+| P3a  | Remove the language tooling from Neovim (plugins, EasyDotnet, init.lua, tests, check inputs) | done   | 2143e23           |
 | P3b  | Claude Code LSP plugins opt-in, servers out; language lines out of the shared rules          | done   | 8b69451           |
 
 ## G-21 Tune the three coding agents: Claude Code, Codex, opencode with Qwen (status: open)
