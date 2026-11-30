@@ -258,10 +258,10 @@ Assumptions: "the advisor" is Claude Code's advisor tool, consulted before and a
 one set of facts and procedures, rendered per harness (terse for Claude Code and Codex, step by step for Qwen); the
 Claude Code and Codex items wait for G-20 P3, which edits the same files.
 
-| Item | What                                                                        | Status | Commit |
-| ---- | --------------------------------------------------------------------------- | ------ | ------ |
-| A1   | Baseline: what each harness loads, plugin costs, overlaps; `docs/agents.md` | open   |        |
-| Q1   | opencode: Qwen variant of rules, agents and factory; ADR                    | open   |        |
-| C1   | Claude Code: cut what loads unused, one review path per job, plugin choices | open   |        |
-| X1   | Codex: rules generated from the shared facts plus terse personal rules      | open   |        |
-| W1   | Skills and agents: token use and clarity, smokes rerun; after-measurement   | open   |        |
+| Item | What                                                                        | Status | Commit  |
+| ---- | --------------------------------------------------------------------------- | ------ | ------- |
+| A1   | Baseline: what each harness loads, plugin costs, overlaps; `docs/agents.md` | done   | 7173af2 |
+| Q1   | opencode: Qwen variant of rules, agents and factory; ADR                    | open   |         |
+| C1   | Claude Code: cut what loads unused, one review path per job, plugin choices | open   |         |
+| X1   | Codex: rules generated from the shared facts plus terse personal rules      | open   |         |
+| W1   | Skills and agents: token use and clarity, smokes rerun; after-measurement   | open   |         |
