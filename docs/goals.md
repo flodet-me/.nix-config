@@ -107,7 +107,8 @@ transfer serves as the offline test remote.
 
 ## G-18 UI/UX in the factory (status: open)
 
-Goal: "add skills / agents for ui ux to the factory"
+Goal: "add skills / agents for ui ux to the factory"; then: "the ux-reviwer does not only review browser but even
+other tooling that had an ui, like it coud be a desktop app a terminal or even more"
 
 Accept:
 
@@ -121,14 +122,61 @@ Accept:
   the screenshots. The implementer and reviewer agents say the same where they touch UI.
 - Smoke test: on a scratch static page with planted faults (an input without label, low-contrast text, a focus trap
   or invisible focus, a layout overflowing at 375 px), `ux-reviewer` finds each one, and finds none on the fixed page.
+- Terminal: `ux-reviewer` drives a TUI or CLI through `ux-drive` (tmux, no window): 80x24 and a narrow size, light
+  and dark terminal palettes, `NO_COLOR` and piped output, `--help`, error messages and exit codes, Ctrl-C, feedback
+  on long work; a check with a planted-fault CLI/TUI (meaning only in colour, broken layout when narrow, an error
+  without cause or next step, no `--help`) finds each fault and none on the fixed one.
+- Linux desktop: `ux-drive` runs a GTK/Qt/Avalonia/Electron app in a headless Wayland compositor (`cage`),
+  screenshots (`grim`), keys (`wtype`), the AT-SPI tree (names, roles, focus); small window and 2x scale, light and
+  dark, large text; a NixOS VM test with a planted-fault GTK window (unlabelled icon button, no keyboard focus) finds
+  both and none on the fixed one.
+- Windows desktop: through `winvm`'s UI automation and screenshots, only on a VM the brief names; other UIs (mobile,
+  embedded, ...): from the implementer's screenshots and steps, with the checks it could not run listed as not
+  checked.
 - `docs/claude-code.md` describes the UI flow; `nix run .#check` and `nix run .#gate` pass.
 
 Not in scope: a design system or design generation (impeccable already covers that, opt-in per project); visual
-regression baselines; opencode (proposed separately).
+regression baselines; opencode (G-19); a live Windows run (the user's VMs and base image stay untouched).
 
-Assumptions: one agent plus factory rules is enough ("skills / agents"); the design skill stays impeccable's. Web UIs
-through Playwright; a desktop or TUI app is reviewed from the screenshots the implementer takes with the `run` skill.
+Assumptions: one agent plus factory rules is enough ("skills / agents"); the design skill stays impeccable's. One
+`ux-reviewer` for every UI kind, one driver per kind; the drivers come from nix-config (`ux-drive` on the
+workstations' PATH), not from the project's dev shell.
 
-| Item | What                                                                   | Status | Commit |
-| ---- | ---------------------------------------------------------------------- | ------ | ------ |
-| U1   | `ux-reviewer` agent, factory/implementer/reviewer UI rules, smoke test | open   |        |
+| Item | What                                                                        | Status | Commit  |
+| ---- | --------------------------------------------------------------------------- | ------ | ------- |
+| U1   | `ux-reviewer` agent, factory/implementer/reviewer UI rules, smoke test      | done   | e3cf2fc |
+| U2   | `ux-drive` with the terminal driver; `ux-reviewer` for TUIs and CLIs; check | open   |         |
+| U3   | Linux desktop driver (cage, grim, wtype, AT-SPI); VM test                   | open   |         |
+| U4   | Windows (winvm UI automation) and other UIs in `ux-reviewer`; docs          | open   |         |
+
+## G-19 opencode with a self-hosted Qwen 3.8 (status: open)
+
+Goal: "please think about a way to implement open code with Qwen 3.8 remote Modell. Make the harness and config
+good"; answers: the model runs on an own server (Qwen3.8-27B, OpenAI-compatible); opencode works "Parallel without
+claude code. Needs to work on its own."; no API key for now; the address is a placeholder.
+
+Accept:
+
+- opencode (locked nixpkgs) on the workstations with a Nix-generated, read-only global config: the only provider is
+  the self-hosted Qwen (one value: `http://qwen:8000/v1`, model `Qwen/Qwen3.8-27B`), every other provider denied;
+  self-update off; nothing downloaded at runtime (LSP servers, models list); Claude Code compatibility off (it reads
+  no `~/.claude`); permissions as the personal rules (read-only commands free, `git push`, `nixos-rebuild`/`nh os
+switch`, `sops`, `nix flake update`, `sudo` denied; `.env` reads ask); Playwright MCP from nixpkgs.
+- It works on its own: global rules (the personal "How I work"), the factory skill and the implementer, reviewer and
+  ux-reviewer agents in opencode's format, generated from the same sources as Claude's so they cannot drift.
+- A flake check runs `opencode run` against a fake OpenAI-compatible server in the sandbox: the request goes to the
+  configured address with the configured model, no other host is contacted, no update runs.
+- opencode runs in a jail: config read-only, its state per jail; the jail VM test starts it against a fake server.
+- ADR (opencode as a second, independent harness; a self-hosted model), `docs/opencode.md` including the server
+  recipe; `nix run .#check -- --jail` and `nix run .#gate` pass.
+
+Not in scope: the model server itself (an RTX 3070 with 8 GB cannot serve the 27B usefully); API keys; other models.
+
+Assumptions: the factory, rules and agents are shared text with per-harness wrappers; where opencode lacks a Claude
+Code feature (background tasks, messaging a running agent) its factory variant runs the step in the foreground.
+
+| Item | What                                                                     | Status | Commit |
+| ---- | ------------------------------------------------------------------------ | ------ | ------ |
+| O1   | opencode module: package, config, permissions, rules; sandbox check; ADR | open   |        |
+| O2   | factory skill and agents for opencode, generated from the shared sources | open   |        |
+| O3   | opencode in the jail; jail VM test                                       | open   |        |
