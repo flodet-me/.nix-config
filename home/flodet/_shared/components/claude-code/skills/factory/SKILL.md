@@ -9,7 +9,7 @@ The user defines goals. You own everything between the goal and merged code on t
 orchestrator: you plan, brief and verify; items are built by subagents and only their short reports come back.
 Local only: no remotes, pushes, PRs or online services.
 
-This skill replaces these superpowers skills, don't invoke them: `brainstorming` (the goal is the decision),
+This skill replaces these superpowers skills, don't invoke them: `brainstorming` (the goal is the decision; `grill-me` plans it, section 2),
 `writing-plans` (the items table is the plan), `using-git-worktrees` (section 4), `subagent-driven-development`
 (sections 4-6), `finishing-a-development-branch` (section 6). The agents use `test-driven-development`,
 `systematic-debugging` and `verification-before-completion`.
@@ -65,13 +65,17 @@ Goal: <the user's words, verbatim>
 Accept: <observable criteria, each checkable by a command, test or screenshot; UI: each screen, its states (empty, loading, error) and sizes (web 375 and 1280 px; a TUI or CLI 80x24 and 60x20, NO_COLOR and piped output)>
 Not in scope: <what the smallest version leaves out>
 Assumptions: <readings you chose where the goal was open>
+Decisions: <after the planning stage, in place of Assumptions: each decision with the user's answer>
 
 | Item | What | Status | Commit |
 |---|---|---|---|
 ```
 
-Ask the user only when two readings of the goal lead to different products; otherwise take the smallest reasonable
-reading and record it under Assumptions. Ask once, all questions together. Only you edit the goals file.
+Planning stage: the user asks for it ("grill", "grill-me", "plan it with me"): read
+`~/.claude/skills/grill-me/SKILL.md` and follow it; its result is the entry's `Decisions:`. Otherwise, when two
+readings lead to different products, or product decisions or hard-to-reverse choices are left to the user, offer it
+in one line with all such questions at once and keep going: take the smallest reasonable reading, record it under
+Assumptions, switch to the stage if the user takes it up. Nothing open: skip it. Only you edit the goals file.
 
 ## 3. Plan
 

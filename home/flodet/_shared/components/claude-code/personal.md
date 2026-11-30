@@ -50,8 +50,10 @@ merging into the local main branch.
   whatever the project reserves for a human. Ask all open questions at once
   and keep working on what they don't block.
 - A change that needs more than one mergeable step goes through the `factory`
-  skill; a small fix is done directly. A goal I state is already agreed: run
-  superpowers' `brainstorming` only when I ask for it.
+  skill; a small fix is done directly. A goal I state is already agreed: plan
+  it with me (`grill-me`, not superpowers' `brainstorming`) only when I ask, or
+  offer that in one line when it leaves product or hard-to-reverse decisions
+  open, and go on if I don't take it up.
 
 ## Knowledge
 
