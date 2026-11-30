@@ -34,12 +34,14 @@ are denied to the agent.
 
 ## Config
 
-Nix writes the global config; both files are read-only links into the store:
+Nix writes the global config; every file is a read-only link into the store:
 
-| File                               | From                                                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `~/.config/opencode/opencode.json` | `settings` in `default.nix` (provider, model, policies, permissions, MCP)                              |
-| `~/.config/opencode/AGENTS.md`     | the personal rules, `claude-code/personal.md` (the same file Claude Code reads), plus an opencode note |
+| File                                         | From                                                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `~/.config/opencode/opencode.json`           | `settings` in `default.nix` (provider, model, policies, permissions, MCP)                                     |
+| `~/.config/opencode/AGENTS.md`               | the personal rules, `claude-code/personal.md` (the same file Claude Code reads), plus an opencode note        |
+| `~/.config/opencode/agents/*.md`             | `implementer`, `reviewer`, `ux-reviewer` from `claude-code/agents/` ([Agents and skills](#agents-and-skills)) |
+| `~/.config/opencode/skills/factory/SKILL.md` | `claude-code/skills/factory/SKILL.md`                                                                         |
 
 opencode never writes these files in normal use (the only thing it writes into
 its config is a changed default shell, which then fails). The directory itself
@@ -62,12 +64,86 @@ project file.
 Some switches only exist as environment variables; the installed `opencode`
 is a wrapper (`wrapper.nix`) that sets them:
 
-| Variable                           | Effect                                                                                     |
-| ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| `OPENCODE_DISABLE_MODELS_FETCH=1`  | no model catalog refresh from models.opencode.ai (the catalog bundled in the binary stays) |
-| `OPENCODE_DISABLE_CLAUDE_CODE=1`   | no skills from `~/.claude` or a project's `.claude`                                        |
-| `OPENCODE_DISABLE_FREE_MODELS=1`   | no hosted free models                                                                      |
-| `OPENCODE_DISABLE_AUTOUPDATE=true` | set by nixpkgs' own wrapper: no update check                                               |
+| Variable                                     | Effect                                                                                                                                                                                                                              |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPENCODE_DISABLE_MODELS_FETCH=1`            | no model catalog refresh from models.opencode.ai (the catalog bundled in the binary stays)                                                                                                                                          |
+| `OPENCODE_DISABLE_CLAUDE_CODE=1`             | no skills from `~/.claude` or a project's `.claude`                                                                                                                                                                                 |
+| `OPENCODE_DISABLE_FREE_MODELS=1`             | no hosted free models                                                                                                                                                                                                               |
+| `OPENCODE_DISABLE_AUTOUPDATE=true`           | set by nixpkgs' own wrapper: no update check                                                                                                                                                                                        |
+| `GIT_*` of `claude-code/settings.json` `env` | every opencode session (TUI, `!` commands, `run`, the background service) commits as the agent, unsigned (`Merge Goblin`, `commit.gpgsign=false`), as Claude Code does; a running service takes it after `opencode service restart` |
+
+## Agents and skills
+
+The factory works under opencode as under Claude Code, from the same text:
+`from-claude.nix` generates opencode's files from Claude Code's
+(`home/flodet/_shared/components/claude-code`), so there is one source and no
+copy. To change an agent, the factory skill or the rules, edit the Claude
+Code file; the next switch regenerates both (opencode: `opencode service
+restart`). Preview without a switch:
+`nix eval --raw .#nixosConfigurations.desktop.config.home-manager.users.flodet.xdg.configFile.'"opencode/agents/reviewer.md"'.text`.
+
+- **Agents** (`agents/<name>.md`, opencode 2.3's V2 Markdown format): the
+  frontmatter is rebuilt, the body kept. `description` as is; `mode:
+subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
+  becomes `steps`; `disallowedTools` becomes `permissions` (`Edit`, `Write`,
+  `NotebookEdit` → `edit` denied; so `reviewer` and `ux-reviewer` are
+  read-only: opencode does not even offer them `edit`, `write` or `patch`);
+  an agent without denies gets `edit` allowed (`implementer`). `skills`
+  (superpowers' TDD and verification) is dropped: those skills do not exist
+  here. A frontmatter key or tool name without a mapping, or another model,
+  fails the evaluation. Shell is not limited for the reviewers, as in Claude
+  Code (their text says what they may run); a shell `ask` would be rejected
+  in `opencode run` anyway.
+- **Skill**: `skills/factory/SKILL.md`, frontmatter as is (`name`,
+  `description`), body mapped. `consult-codex` is Claude Code's only (Codex
+  is authorized for Claude), so opencode has no copy.
+- **Rules**: `AGENTS.md` is `personal.md`, mapped, plus the note.
+- **Mapping** (every generated text): `run_in_background` → the shell tool's
+  `background: true`; `SendMessage` → the `subagent` tool with the agent's
+  `sessionID`; "die at 10 minutes" → their timeout (2 minutes);
+  `.claude/agents/`, `.claude/skills/` → `.opencode/...`; a mapped name that
+  no source contains any more fails the evaluation. A one-line HTML
+  comment (a note for maintainers) is dropped. Everything else is explained
+  by a note ("In opencode") above each body and at the end of `AGENTS.md`:
+  Bash is `shell`; spawning an agent is the `subagent` tool; skills load
+  with the `skill` tool; Claude Code's plugins (superpowers,
+  `/consult-codex`, `/claude-obsidian:*`, `/impeccable:*`, the `run` skill)
+  do not exist, so their step is skipped and reported; Playwright MCP tools
+  are called through `execute` (Code Mode); a project's `CLAUDE.md` is read
+  by hand (opencode loads only `AGENTS.md`); asks in `opencode run` are
+  rejected. The check fails on `mcp__`, `subagent_type`, `SendMessage`,
+  `run_in_background` or `Agent tool` in the generated files.
+
+How opencode 2.3 runs them (from its source, `packages/core/src/tool/plugin/`):
+
+- `subagent` (`agent`, `description`, `prompt`, optional `sessionID`) starts
+  a child session with fresh context; it **always runs in the background**:
+  the call returns at once, the parent gets a `<subagent>` message each time
+  the child goes idle, and a call with the child's `sessionID` sends it a
+  follow-up (the factory's "back to the same implementer"). A child gets the
+  global `AGENTS.md` and the skills too. Depth is limited to 1
+  (`experimental.subagent_depth`): an implementer cannot spawn agents of its
+  own. `opencode run` waits for its subagents before it exits.
+- `shell` has `background: true` (no timeout, a notice when it ends); a
+  foreground command has a 2-minute timeout. Checks and Gates run in the
+  background, as under Claude Code.
+- **ask in `opencode run`**: nobody can answer, so every ask of the run's
+  session and its subagents is rejected with the feedback "This
+  non-interactive run cannot ask the user for permission ... Continue without
+  this action", and questions are cancelled (`cli/src/run/noninteractive.ts`);
+  `opencode run --auto` instead approves each ask once. Denies and policies
+  hold either way. Here that rejects, in a run, any path outside the project
+  (`external_directory`), `webfetch` and `.env` reads; a factory run that
+  needs them runs in the TUI, or `--auto` where approving every ask is
+  acceptable.
+
+What differs from Claude Code: no Codex consultation; no superpowers,
+claude-obsidian (brain queries), impeccable or `run` skill; no `isolation`
+option (the factory makes its worktrees itself anyway); asks in `opencode
+run` are rejected; one model for everything; a project's `.claude` agents and
+skills (an agent override, a skill the `## Factory` Skills line names) are not
+loaded (`OPENCODE_DISABLE_CLAUDE_CODE`): the note tells the agent to read such
+a file and follow it, and to pass an override's text to the subagent.
 
 ## The server (placeholder)
 
@@ -162,6 +238,12 @@ the config against the schema opencode ships (`share/config.json`), that
 `opencode run` is a `POST /v1/chat/completions` to the configured address for
 `Qwen/Qwen3.8-27B` (no other host, no models.opencode.ai), that the system
 prompt carries the personal rules and nothing from a decoy `~/.claude`, that
+`opencode debug agents` lists `implementer`, `reviewer` and `ux-reviewer` as
+subagents on the Qwen model with their steps and `edit` rule, that the
+generated files hold no Claude Code tool name, that a scripted parent's
+`subagent` calls reach the reviewer (offered no editing tool, its write
+fails, its `.env` read is rejected as an ask in `run`) and the implementer
+(its write succeeds), that the factory skill is offered to the model, that
 `git push` and `opencode service set` tool calls come back blocked, that
 reading a decoy `~/.ssh` key and writing `opencode.jsonc` into the config
 directory are blocked from a session in HOME and in `~/.config` (HOME a git

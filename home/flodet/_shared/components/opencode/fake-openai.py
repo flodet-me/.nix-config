@@ -5,19 +5,24 @@ JSON body) and records every request it gets, as one JSON line per request,
 in the file given as the second argument. A request that offers tools and has
 no tool result yet gets the tool calls listed in the calls file (a JSON list
 of {"name", "arguments"}, read per request, so the test can change it between
-runs), all at once; every other request gets REPLY. It is also the
+runs), all at once; every other request gets REPLY. A call with "if" (or
+"unless", a list) is only made when the request's system messages contain that
+text (or none of those texts), so a parent session and a subagent's child session can
+get different calls; call ids are unique across requests. It is also the
 HTTP(S) proxy of the opencode under test: a request for any other host
 arrives here as CONNECT or with an absolute URL, is recorded and refused.
 
 Usage: fake-openai.py <port file> <request log> <calls file>
 """
 
+import itertools
 import json
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPLY = "pong from the fake server"
+ids = itertools.count()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -96,14 +101,21 @@ class Handler(BaseHTTPRequestHandler):
             return f"data: {json.dumps(event)}\n\n".encode()
 
         usage = {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
-        answered = any(m.get("role") == "tool" for m in body.get("messages", []))
+        messages = body.get("messages", [])
+        answered = any(m.get("role") == "tool" for m in messages)
+        system = json.dumps([m for m in messages if m.get("role") == "system"])
         with open(sys.argv[3]) as calls_file:
-            calls = json.load(calls_file)
+            calls = [
+                call
+                for call in json.load(calls_file)
+                if call.get("if", "") in system
+                and not any(text in system for text in call.get("unless", []))
+            ]
         if body.get("tools") and not answered and calls:
             tool_calls = [
                 {
                     "index": i,
-                    "id": f"call_{i}",
+                    "id": f"call_{next(ids)}",
                     "type": "function",
                     "function": {
                         "name": call["name"],

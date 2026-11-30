@@ -73,7 +73,9 @@ restart` (its background service keeps the old binary and environment). The
   are not, and a session started inside a denied directory is not covered
   (opencode.md, Permissions).
 - The personal rules name Claude Code skills and commands; opencode gets a
-  note to follow their intent; O2 brings the factory skill and agents.
+  note on how they read there. The factory skill and the implementer,
+  reviewer and ux-reviewer agents are generated from Claude Code's files
+  (`opencode/from-claude.nix`, [opencode.md](../opencode.md#agents-and-skills)).
 - opencode's bundled model catalog (models.dev snapshot) stays at the
   packaged version, since refreshing it would phone home.
 - Hard denies follow Claude Code's list automatically; a rule added there

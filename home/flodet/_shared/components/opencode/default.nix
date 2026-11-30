@@ -17,6 +17,11 @@ let
   qwen = "qwen/${model}";
 
   home = config.home.homeDirectory;
+  # agents, factory skill and rules from Claude Code's files
+  generated = import ./from-claude.nix {
+    inherit lib;
+    model = qwen;
+  };
 
   # Hard denies: Claude Code's deny list (claude-code/settings.json), so both
   # agents refuse the same commands and paths, plus what the personal rules
@@ -202,16 +207,26 @@ let
   };
 in
 {
-  home.packages = [ (pkgs.callPackage ./wrapper.nix { }) ];
+  home.packages = [
+    (pkgs.callPackage ./wrapper.nix {
+      # every opencode session (TUI, `!` commands, run, the background
+      # service) commits as the agent, unsigned, as Claude Code does: its git
+      # environment; a running service takes it after `opencode service restart`
+      env =
+        lib.filterAttrs (n: _: lib.hasPrefix "GIT_" n)
+          (lib.importJSON ../claude-code/settings.json).env;
+    })
+  ];
 
-  xdg.configFile."opencode/opencode.json".text = builtins.toJSON settings;
-  # The personal rules, from the same file as Claude Code's.
-  xdg.configFile."opencode/AGENTS.md".text = builtins.readFile ../claude-code/personal.md + ''
-
-    ## In opencode
-
-    These rules are shared with Claude Code. Where they name a Claude Code
-    skill, plugin or command that opencode does not have (`/consult-codex`,
-    superpowers, `/claude-obsidian:*`), follow the rule's intent without it.
-  '';
+  xdg.configFile = {
+    "opencode/opencode.json".text = builtins.toJSON settings;
+    # The personal rules, from the same file as Claude Code's.
+    "opencode/AGENTS.md".text = generated.rules;
+  }
+  // lib.mapAttrs' (
+    name: text: lib.nameValuePair "opencode/agents/${name}.md" { inherit text; }
+  ) generated.agents
+  // lib.mapAttrs' (
+    name: text: lib.nameValuePair "opencode/skills/${name}/SKILL.md" { inherit text; }
+  ) generated.skills;
 }
