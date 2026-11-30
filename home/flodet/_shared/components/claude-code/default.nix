@@ -263,6 +263,7 @@ in
     # Token tools (docs/claude-code.md, "Token tools")
     pkgs.ccusage
     pkgs.ast-grep
+    pkgs.ux-drive # ux-reviewer drives TUIs and CLIs through it (pkgs/ux-drive)
   ];
   home.sessionPath = [ "$HOME/.local/bin" ]; # uv tool binaries (graphify)
 

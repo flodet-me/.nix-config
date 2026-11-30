@@ -1,0 +1,100 @@
+# ux-drive's terminal driver at build time (part of checks.<system>.scripts):
+# a small bash TUI driven through every verb, and a CLI run piped and in a tty.
+# Every check runs; the failures are listed at the end.
+{
+  runCommand,
+  ux-drive,
+}:
+runCommand "ux-drive-test" { nativeBuildInputs = [ ux-drive ]; } ''
+  export HOME=$TMPDIR/home XDG_RUNTIME_DIR=$TMPDIR/run
+  mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
+  cd "$TMPDIR"
+  failed=()
+  check() { # DESCRIPTION COMMAND...
+    local d=$1
+    shift
+    if "$@" >"$TMPDIR/out" 2>&1; then echo "ok    $d"; else
+      echo "FAIL  $d"
+      sed 's/^/      | /' "$TMPDIR/out" | tail -n 30
+      failed+=("$d")
+    fi
+  }
+  has() { # REGEX COMMAND...: the command succeeds and a line of its output matches
+    local out
+    out=$("''${@:2}" 2>&1) || { echo "$out"; return 1; }
+    grep -qE -- "$1" <<<"$out" || { echo "$out"; echo "(no line matches $1)"; return 1; }
+  }
+  fails() { # EXIT REGEX COMMAND...: exits with EXIT and a line of its output matches
+    local rc=0 out
+    out=$("''${@:3}" 2>&1) || rc=$?
+    echo "$out"
+    [ "$rc" = "$1" ] || { echo "(exit $rc, not $1)"; return 1; }
+    grep -qE -- "$2" <<<"$out" || { echo "(no line matches $2)"; return 1; }
+  }
+  u() { ux-drive "$@"; }
+
+  # The TUI: its size and env, a red READY, the last key; redraws on resize.
+  cat >tui <<'EOF'
+  #!/usr/bin/env bash
+  draw() { printf '\033[H\033[2J'; echo "size $(stty size)"; echo "env NO_COLOR=''${NO_COLOR-} TERM=$TERM"; printf '\033[31mREADY\033[0m\n'; echo "got: ''${key-}"; }
+  trap draw WINCH
+  trap 'echo bye; exit 130' INT
+  draw
+  while :; do IFS= read -r -n1 -t 0.2 key && draw; done
+  EOF
+  # The CLI: where stdout goes, a line on stderr, exit 3.
+  cat >cli <<'EOF'
+  #!/usr/bin/env bash
+  if [ -t 1 ]; then echo "tty $(stty size)"; else echo pipe; fi
+  echo "oops ''${NO_COLOR-}" >&2
+  exit 3
+  EOF
+  chmod +x tui cli
+  patchShebangs tui cli
+
+  check "--help prints the usage" has '^usage: ux-drive term start' u --help
+  check "no arguments: usage on stderr, exit 2" fails 2 '^usage:' u
+  check "an unknown kind names the known ones" fails 2 "unknown kind 'gui'.*term" u gui start x
+  check "an unknown verb" fails 2 "unknown verb 'frob'" u term frob
+  check "a name with a slash is refused" fails 2 'NAME' u term start a/b -- ./tui
+  check "a bad size is refused" fails 2 'COLSxROWS' u term start t -s 80 -- ./tui
+
+  check "start 80x24" u term start t -e NO_COLOR=1 -- ./tui
+  check "start twice with one name fails" fails 1 "already running" u term start t -- ./tui
+  check "wait until the screen matches" u term wait t '^READY'
+  check "the size is 80x24" has '^size 24 80' u term capture t cap
+  check "-e sets the env, TERM defaults to xterm-256color" grep -q 'env NO_COLOR=1 TERM=xterm-256color' cap.txt
+  check "the plain capture has no escapes" bash -c "grep -q READY cap.txt && ! grep -q $'\e' cap.txt"
+  check "the escape capture keeps the red" grep -qF $'\e[31mREADY' cap.ansi
+  check "wait times out on a pattern that never shows" fails 1 'not on the screen after 1 s' u term wait t NEVER 1
+  check "keys" u term keys t x
+  check "the key reached the program" u term wait t '^got: x'
+  check "resize to 60x20" u term resize t 60x20
+  check "the program redrew at 60x20" u term wait t '^size 20 60'
+  check "status of a running command" fails 1 '^running$' u term status t 0
+  check "Ctrl-C" u term keys t C-c
+  check "status after Ctrl-C is 130" has '^130$' u term status t 5
+  check "the screen after the exit is still readable" has 'bye$' u term capture t after
+  check "stop" u term stop t
+  check "status after stop: no such session" fails 1 "no session 't'" u term status t
+  check "the socket is gone" test ! -e "$XDG_RUNTIME_DIR/ux-drive/t.sock"
+  check "start again right after stop (no server race)" \
+    bash -c 'for _ in 1 2 3 4 5; do ux-drive term start r -- sleep 9 && ux-drive term stop r || exit 1; done'
+  check "a command killed by a signal" bash -c 'ux-drive term start k -- sh -c "kill -TERM \$\$" && ux-drive term status k 5 | grep -qx 143; rc=$?; ux-drive term stop k; exit $rc'
+
+  check "run piped" has '^status 3' u term run piped -e NO_COLOR=1 -- ./cli
+  check "piped: stdout is not a tty" grep -qx pipe piped/stdout
+  check "piped: stderr apart" grep -qx 'oops 1' piped/stderr
+  check "piped: status file" grep -qx 3 piped/status
+  check "run in a tty" has '^status 3' u term run tty --tty -s 60x20 -- ./cli
+  check "tty: stdout is a 60x20 tty" grep -q '^tty 20 60' tty/stdout
+  check "tty: stderr apart" grep -qx 'oops ' tty/stderr
+  check "run without a command" fails 2 'COMMAND' u term run x
+
+  if [ "''${#failed[@]}" -gt 0 ]; then
+    echo "''${#failed[@]} check(s) failed:" >&2
+    printf '  %s\n' "''${failed[@]}" >&2
+    exit 1
+  fi
+  touch $out
+''
