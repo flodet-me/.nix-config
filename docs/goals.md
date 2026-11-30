@@ -172,8 +172,8 @@ switch`, `sops`, `nix flake update`, `sudo` denied; `.env` reads ask); Playwrigh
 
 Not in scope: the model server itself (an RTX 3070 with 8 GB cannot serve the 27B usefully); API keys; other models.
 
-Assumptions: the factory, rules and agents are shared text with per-harness wrappers; where opencode lacks a Claude
-Code feature (background tasks, messaging a running agent) its factory variant runs the step in the foreground.
+Assumptions: the factory, rules and agents are shared text with per-harness wrappers; opencode 2.3 has background shell
+commands and follow-ups to a running subagent, so its factory variant keeps Claude's flow (O2 checked the source).
 
 | Item | What                                                                     | Status | Commit  |
 | ---- | ------------------------------------------------------------------------ | ------ | ------- |
