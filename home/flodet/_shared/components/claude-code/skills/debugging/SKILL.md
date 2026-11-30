@@ -11,7 +11,7 @@ No fix without the root cause.
 
 1. **Reproduce** exactly, output to a log. It passes now: run it twice more; still passing, report it as flaky.
 2. **Read the first error**, not the last, and the code at its file and line and its callers. Look at what changed
-   (`git diff`, `git log`).
+   (`git diff`, `git log`). Find similar code that works and list every difference from the broken one.
 3. **One hypothesis** in one sentence ("it fails because X"), tested by the smallest experiment (a log line, an
    assertion, one changed input) before any fix. Disproved: note it, next hypothesis.
 4. **Confirmed:** a test that fails because of the cause (`test-first`), then one change that fixes the cause, not

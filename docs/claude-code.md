@@ -724,7 +724,7 @@ deep pass"), so it is installed but **off by default** (`optInPlugins` in
 ### Removed: agent-skills (`agent-skills@addy-agent-skills`) and frontend-design
 
 Removed 2026-11-25. agent-skills: 25 skills built around slash commands you
-drive by hand (`/spec`, `/planning`, `/build`); superpowers covers the same
+drive by hand (`/spec`, `/planning`, `/build`); superpowers (now off, ADR 0012) covers the same
 process for an autonomous loop with fewer skills. frontend-design: replaced by
 its successor impeccable. To restore, add the line back to `plugins` (and the
 `addy-agent-skills` marketplace) in `default.nix`.

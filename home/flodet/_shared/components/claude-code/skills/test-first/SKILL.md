@@ -12,7 +12,7 @@ No production code without a test that failed first. One behavior at a time:
 1. **Red.** Write one test for the behavior, named after it, calling the real code (a fake only for what cannot run
    here). Run it with the project's own test command (its `CLAUDE.md`, `AGENTS.md`, docs or dev shell name it).
 2. **Watch it fail for the right reason:** the behavior is missing, not a typo or a broken fixture. It passes: it
-   tests nothing new; change the test. Name the production change that would make it fail.
+   tests nothing new; change the test. Say which missing behavior it catches.
 3. **Green.** The smallest code that passes it; no options or code for later. Still red: fix the code, not the test.
 4. **Whole suite** (or the Check): everything passes, output clean. Another test fails: fix it now, or name it in
    your report.

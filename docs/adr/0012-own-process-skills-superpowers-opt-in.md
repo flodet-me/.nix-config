@@ -11,10 +11,11 @@ Code session: 15 skill listing lines (2,891 bytes, in the session and every
 subagent spawn) and a `SessionStart` hook that injects `using-superpowers`
 (3,417 bytes at every start, `/clear` and compaction) telling the model to
 invoke a skill on a 1% chance and `brainstorming` before any creative work.
-The factory replaces seven of its skills (`brainstorming`, `writing-plans`,
+The factory replaces five of its skills (`brainstorming`, `writing-plans`,
 `using-git-worktrees`, `subagent-driven-development`,
-`finishing-a-development-branch`, `executing-plans`,
-`requesting-code-review`), and the personal rules let `grill-me`, not
+`finishing-a-development-branch`), two more have other paths here
+(`executing-plans`: the factory or built-in plan mode;
+`requesting-code-review`: the `reviewer` agent and `/ponytail-review`), and the personal rules let `grill-me`, not
 `brainstorming`, plan with the user. Only three were used: the implementer
 preloaded `test-driven-development` and `verification-before-completion`
 (13,446 bytes per spawn, with TypeScript, jest and `npm test` examples the

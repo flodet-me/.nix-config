@@ -234,7 +234,7 @@ spawn (listings and instructions repeat in each).
   tool). Bundled skills: 8,683 bytes of listing; `schedule` (cloud agents)
   and `claude-in-chrome` contradict local first and are candidates for `off`,
   if `skillOverrides` reaches bundled skills (unverified; it reaches the user
-  skill `graphify`, absent from the listing).
+  skill `graphify`, absent from the listing). (C1: tested, see Switches.)
 
 ### After C1: what was cut, what stayed
 
@@ -243,17 +243,17 @@ exists without a switch; the rest is computed from the baseline's rows and
 marked so. The `session`/`spawn` rows of `agents-context` need a switch and a
 new session: W1 measures them.
 
-| Plugin or item               | Decision                                                                                                                                                                       | Cost now (session / per spawn)                         |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| superpowers                  | off (`optInPlugins`); own `test-first`, `debugging`, `verify` skills instead (ADR 0012)                                                                                        | 0; own skills: listing 446, implementer preload ~2,876 |
-| Artifact tools               | `disallowedTools: Artifact, ArtifactComments, ArtifactData` in implementer, reviewer, ux-reviewer                                                                              | session unchanged; spawn −36,963                       |
-| Bundled skills               | `simplify` (overlaps `/ponytail-review`), `schedule` (cloud agents), `claude-in-chrome` (Playwright is the browser driver): `user-invocable-only`                              | −1,119 listing, session and spawn                      |
-| claude-obsidian              | kept: the brain (hot.md, `wiki-query` in the personal rules) and your own `/save`, ingest, lint; no switch hides its other skills (tested, below), so `personal.md` rules them | 5,730 + 942 + 697 / 6,672                              |
-| ponytail                     | kept: the implementer's coding style, `/ponytail-review` and `/ponytail-audit`; `ponytail-gain`/`-help` cannot be hidden (plugin skills)                                       | 1,750 + 3,231 / 1,750 (+ 2,860 implementer)            |
-| frontend-slides              | kept: the only deck tool, cheap                                                                                                                                                | 347 / 347                                              |
-| Playwright MCP               | kept: the web UI driver (implementer, ux-reviewer)                                                                                                                             | 880 deferred names / 880                               |
-| graphify                     | kept, `user-invocable-only`                                                                                                                                                    | 227 / 227                                              |
-| language servers, impeccable | opt-in per project (G-20 P3b)                                                                                                                                                  | 0                                                      |
+| Plugin or item               | Decision                                                                                                                                                                       | Cost now (session / per spawn)                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| superpowers                  | off (`optInPlugins`); own `test-first`, `debugging`, `verify` skills instead (ADR 0012)                                                                                        | 0; own skills: listing 446, implementer preload ~2,876       |
+| Artifact tools               | `disallowedTools: Artifact, ArtifactComments, ArtifactData` in implementer, reviewer, ux-reviewer                                                                              | session unchanged; spawn −36,933 schemas, −30 deferred names |
+| Bundled skills               | `simplify` (overlaps `/ponytail-review`), `schedule` (cloud agents), `claude-in-chrome` (Playwright is the browser driver): `user-invocable-only`                              | −1,119 listing, session and spawn                            |
+| claude-obsidian              | kept: the brain (hot.md, `wiki-query` in the personal rules) and your own `/save`, ingest, lint; no switch hides its other skills (tested, below), so `personal.md` rules them | 5,730 + 942 + 697 / 6,672                                    |
+| ponytail                     | kept: the implementer's coding style, `/ponytail-review` and `/ponytail-audit`; `ponytail-gain`/`-help` cannot be hidden (plugin skills)                                       | 1,750 + 3,231 / 1,750 (+ 2,860 implementer)                  |
+| frontend-slides              | kept: the only deck tool, cheap                                                                                                                                                | 347 / 347                                                    |
+| Playwright MCP               | kept: the web UI driver (implementer, ux-reviewer)                                                                                                                             | 880 deferred names / 880                                     |
+| graphify                     | kept, `user-invocable-only`                                                                                                                                                    | 227 / 227                                                    |
+| language servers, impeccable | opt-in per project (G-20 P3b)                                                                                                                                                  | 0                                                            |
 
 Before and after, bytes:
 
@@ -275,7 +275,8 @@ How: `claude -p hi` in a scratch `CLAUDE_CONFIG_DIR` and `HOME` (the real
 `settings.json` with the change applied, `plugins/` linked, the repository's
 skills), a dummy API key and `ANTHROPIC_BASE_URL` on a local listener that
 saved the request; its message text (hook context and listings) went from
-31,500 to 25,404 bytes. That session runs without claude.ai login, so it has
+31,500 to 25,404 bytes: listing −2,636, hook context −3,460 (superpowers'
+3,417 bytes of text plus 43 of Claude Code's framing around it). That session runs without claude.ai login, so it has
 no Artifact tool and no `schedule` or `claude-in-chrome`; their sizes come
 from a factory spawn's transcript (`Artifact` 36,933; listing lines 381 and
 547); that their overrides work is read from the resolver (the same path as
@@ -353,8 +354,8 @@ language, framework or language tool. Found (2026-11-30):
 | generated `opencode/agents/ux-reviewer.md`                 | 113, 134, 163–166                                           | the `ux-reviewer.md` lines                                   |
 | superpowers `test-driven-development/SKILL.md` (preloaded) | 76, 95, 97, 118, 135, 151, 173, 187–188, 261, 270, 275, 286 | TypeScript code, jest, `npm test`, `pytest`, `cargo test`    |
 
-All of these but the ux-reviewer's and the superpowers lines are gone (G-20
-P3b): the rules now say the project's CLAUDE.md, AGENTS.md and docs name its
+All of these but the ux-reviewer's lines are gone (G-20 P3b; the superpowers
+lines with the plugin, C1, ADR 0012): the rules now say the project's CLAUDE.md, AGENTS.md and docs name its
 language, tools and commands; the three plugins stay only in `optInPlugins`,
 their servers come from the projects. `checks.scripts` (`claude-generic-test`)
 fails on a language name in Claude Code's and Codex's shared texts and
@@ -421,5 +422,6 @@ Planning paths: the factory (goal → items → implementer/reviewer), superpowe
 mode and the `Plan` agent, claude-obsidian `think`. Recommendation: the
 factory for anything needing more than one mergeable step (the personal rules
 already say so), built-in plan mode for a small thing, `grill-me` (the factory's planning
-stage) only when the user asks; the other superpowers planning skills and `think` hidden
-from the model.
+stage) only when the user asks. Applied (C1): plugin skills cannot be hidden
+(Switches), so superpowers is off as a whole (ADR 0012); `think` stays listed
+with claude-obsidian.
