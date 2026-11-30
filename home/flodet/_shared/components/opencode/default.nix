@@ -15,6 +15,14 @@ let
   qwenURL = "http://qwen:8000/v1";
   model = "Qwen/Qwen3.8-27B";
   qwen = "qwen/${model}";
+  # Assumed, not sourced: the context the server will run (its vLLM
+  # `--max-model-len` must be at least this). 262144 is only the model's
+  # maximum in an unverified vLLM recipe; a 27B model on one GPU serves less.
+  # opencode compacts at context - max(15%, 16000) tokens; a reply is at most
+  # `output`. checks.opencode keeps the generated rules, largest agent and
+  # factory skill within a fifth of it (docs/opencode.md, "The server").
+  context = 65536;
+  output = 16384;
 
   home = config.home.homeDirectory;
   # agents, factory skill and rules from Claude Code's files
@@ -121,10 +129,7 @@ let
       settings.baseURL = qwenURL;
       models.${model} = {
         name = "Qwen3.8 27B";
-        limit = {
-          context = 262144;
-          output = 32768;
-        };
+        limit = { inherit context output; };
         capabilities = {
           tools = true;
           reasoning.supported = true;
