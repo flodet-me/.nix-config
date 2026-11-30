@@ -55,24 +55,24 @@ jobs:
           extra-conf: ${{ env.NIX_EXTRA_CONF }}
 
       # Every flake check (formatting, scripts, sops-encrypted, ...) but the
-      # VM test: a new check is built without editing this file.
+      # VM tests: a new check is built without editing this file.
       - name: Build the flake checks
         run: |
           sys="$(nix eval --impure --raw --expr builtins.currentSystem)"
-          names="$(nix eval --raw ".#checks.$sys" --apply 'c: toString (builtins.attrNames (removeAttrs c [ "jail" ]))')"
+          names="$(nix eval --raw ".#checks.$sys" --apply 'c: toString (builtins.attrNames (removeAttrs c [ "jail" "ux-drive-desktop" ]))')"
           targets=()
           for n in $names; do targets+=(".#checks.$sys.$n"); done
           nix build --print-build-logs --no-link "${targets[@]}"
 
-      - name: Jail VM test
+      - name: VM tests (jail, ux-drive-desktop)
         if: ${{ !env.ACT }} # act: no KVM in the container
         run: |
           if [ ! -w /dev/kvm ]; then
-            echo "::notice title=jail VM test skipped::This runner has no KVM; run \`nix build .#checks.x86_64-linux.jail\` locally."
+            echo "::notice title=VM tests skipped::This runner has no KVM; run \`nix build .#checks.x86_64-linux.jail .#checks.x86_64-linux.ux-drive-desktop\` locally."
             exit 0
           fi
           sys="$(nix eval --impure --raw --expr builtins.currentSystem)"
-          nix build --print-build-logs --no-link ".#checks.$sys.jail"
+          nix build --print-build-logs --no-link ".#checks.$sys.jail" ".#checks.$sys.ux-drive-desktop"
 
       - name: How to fix
         if: failure()
@@ -80,7 +80,7 @@ jobs:
           {
             echo "### checks failed"
             echo "Reproduce one: \`nix build .#checks.x86_64-linux.<name>\` (the failing one is named in the log)."
-            echo "formatting: \`nix fmt\`. scripts: the shellcheck output is in the log. sops-encrypted: encrypt it with \`sops\` (docs/secrets.md). jail: docs/jail.md."
+            echo "formatting: \`nix fmt\`. scripts: the shellcheck output is in the log. sops-encrypted: encrypt it with \`sops\` (docs/secrets.md). jail: docs/jail.md. ux-drive-desktop: pkgs/ux-drive/desktop-test/test.sh runs on a workstation too."
           } >> "$GITHUB_STEP_SUMMARY"
 
   installer:

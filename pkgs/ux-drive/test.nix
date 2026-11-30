@@ -1,14 +1,17 @@
-# ux-drive's terminal driver at build time (part of checks.<system>.scripts):
+# ux-drive's terminal driver and the desktop driver's argument checks and
+# AT-SPI reader at build time (part of checks.<system>.scripts):
 # a small bash TUI driven through every verb, and a CLI run piped and in a tty.
 # Every check runs; the failures are listed at the end.
 {
   runCommand,
+  python3,
   tmux,
   ux-drive,
 }:
 runCommand "ux-drive-test"
   {
     nativeBuildInputs = [
+      python3 # a11y-test.py: the desktop reader against fake accessibles
       tmux # the server's pid, to see that stop ended it
       ux-drive
     ];
@@ -64,6 +67,17 @@ runCommand "ux-drive-test"
     check "no arguments: usage on stderr, exit 2" fails 2 '^usage:' u
     check "an unknown kind names the known ones" fails 2 "unknown kind 'gui'.*term" u gui start x
     check "an unknown verb" fails 2 "unknown verb 'frob'" u term frob
+    check "--help names the desktop kind" has '^ +ux-drive desktop start NAME' u --help
+    check "desktop: an unknown verb" fails 2 "unknown verb 'frob'" u desktop frob
+    check "desktop: a name with a slash is refused" fails 2 'NAME' u desktop start a/b -- true
+    check "desktop: a bad size is refused" fails 2 'WxH' u desktop start d -s 640 -- true
+    check "desktop: a scale that is not 1-4 is refused" fails 2 'scale' u desktop start d --scale 1.5 -- true
+    check "desktop: no command" fails 2 'COMMAND' u desktop start d
+    check "desktop: a11y of no session" fails 1 "no session 'd'" u desktop a11y d tree.txt
+    check "desktop: focus needs a step count" fails 2 'STEPS' u desktop focus d x dir
+    check "desktop: a session directory too long for a socket is refused" fails 1 'too long' \
+      env XDG_RUNTIME_DIR=$TMPDIR/$(printf 'x%.0s' {1..90}) ux-drive desktop start d -- true
+    check "desktop: the AT-SPI reader (fake accessibles)" python3 ${./a11y-test.py} ${./a11y.py}
     check "a name with a slash is refused" fails 2 'NAME' u term start a/b -- ./tui
     check "a bad size is refused" fails 2 'COLSxROWS' u term start t -s 80 -- ./tui
 

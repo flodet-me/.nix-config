@@ -319,8 +319,29 @@ term` (`pkgs/ux-drive`, on the workstations' PATH; `ux-drive --help`): tmux
   and piped output (`ux-drive term run`), `--help`, errors (what, why, next
   step, on stderr, exit not 0), Ctrl-C (exit, no stack trace, terminal
   restored) and feedback on work over 1 s. Its test: `pkgs/ux-drive/test.nix`
-  (in `checks.<system>.scripts`). Linux desktop and Windows drivers will be
-  further kinds of the same `ux-drive <kind> <verb>`.
+  (in `checks.<system>.scripts`). A Windows driver will be a further kind of
+  the same `ux-drive <kind> <verb>`.
+- A Linux desktop app: they drive it through `ux-drive desktop`: its own headless `cage` (wlroots
+  headless backend, pixman) under `$XDG_RUNTIME_DIR/ux-drive/desktop-NAME/`,
+  with its own session bus (nothing activated: no portals, gvfs, dconf or
+  systemd), AT-SPI bus and registry, and private XDG config, data and cache
+  dirs, so your GNOME session never sees it; `stop` kills the whole process
+  group. `start -s WxH --scale N --dark --large-text`: the size and scale
+  through `wlr-randr`, dark through GTK's `settings.ini` and
+  `ADW_DEBUG_COLOR_SCHEME`, large text (1.5x) through `gtk-xft-dpi` and
+  `GDK_DPI_SCALE`. `keys` types through `wtype`, `screenshot` is `grim`,
+  `a11y` dumps the AT-SPI tree (role, JSON-quoted name, states, bounds;
+  `clipped` past the window, `offscreen` when also outside an ancestor's box; the contrast of text measured in a screenshot), `focus` walks Tab
+  and records the focused element and a screenshot per step. `ux-reviewer`
+  checks 1280x800, 400x300 and 2x, light and dark, large text, names and
+  roles, the focus order and its visibility, clipping and contrast. Its test:
+  the NixOS VM test `checks.<system>.ux-drive-desktop` (a GTK 4 window with an
+  unnamed icon button, a button out of the Tab order and unwrapped text, and
+  the same window fixed; `pkgs/ux-drive/desktop-test/test.sh` also runs on a
+  workstation). Only GTK 4 on Wayland and through Xwayland is proven by
+  these tests; GTK 3, libadwaita, Qt, Avalonia and Electron are best effort
+  (`ux-reviewer` reports their dark, large text and accessibility results as
+  `not checked` unless the captures show them).
 - It replaces superpowers' `brainstorming`, `writing-plans`,
   `using-git-worktrees`, `subagent-driven-development` and
   `finishing-a-development-branch` (they ask the user, offer PRs, or merge at
