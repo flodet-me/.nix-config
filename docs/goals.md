@@ -104,3 +104,31 @@ transfer serves as the offline test remote.
 | K1   | LFS wherever git runs on workstations: system git config, jail; VM test | done   | 42ac0c2 |
 | K2   | `jail push` carries LFS objects (ADR); VM test                          | done   | e01042d |
 | K3   | docs: LFS on these machines, Nix flakes (`self.lfs`), treefmt excludes  | done   | d33bc20 |
+
+## G-18 UI/UX in the factory (status: open)
+
+Goal: "add skills / agents for ui ux to the factory"
+
+Accept:
+
+- A read-only `ux-reviewer` agent (`home/flodet/_shared/components/claude-code/agents/`) reviews the UI of one item
+  in the running app through Playwright MCP: each changed screen at phone (375 px) and desktop (1280 px) width, light
+  and dark where the app has both, keyboard only (focus order, visible focus, no trap), the accessibility tree
+  (names, roles, labels), contrast of text, and the empty, loading and error states; it saves screenshots under the
+  factory logs and ends with `verdict: merge` or `verdict: fix`.
+- The factory skill handles UI items: their Accept lines name screens, states and widths; the implementer leaves
+  screenshots; section 5 spawns `ux-reviewer` next to `reviewer` for an item that changes UI; the final report lists
+  the screenshots. The implementer and reviewer agents say the same where they touch UI.
+- Smoke test: on a scratch static page with planted faults (an input without label, low-contrast text, a focus trap
+  or invisible focus, a layout overflowing at 375 px), `ux-reviewer` finds each one, and finds none on the fixed page.
+- `docs/claude-code.md` describes the UI flow; `nix run .#check` and `nix run .#gate` pass.
+
+Not in scope: a design system or design generation (impeccable already covers that, opt-in per project); visual
+regression baselines; opencode (proposed separately).
+
+Assumptions: one agent plus factory rules is enough ("skills / agents"); the design skill stays impeccable's. Web UIs
+through Playwright; a desktop or TUI app is reviewed from the screenshots the implementer takes with the `run` skill.
+
+| Item | What                                                                   | Status | Commit |
+| ---- | ---------------------------------------------------------------------- | ------ | ------ |
+| U1   | `ux-reviewer` agent, factory/implementer/reviewer UI rules, smoke test | open   |        |
