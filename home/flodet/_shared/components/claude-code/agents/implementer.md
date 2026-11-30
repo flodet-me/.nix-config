@@ -1,6 +1,7 @@
 ---
 name: implementer
 description: Builds one factory work item in a given git worktree (code, tests, docs, ADR if needed), commits it and runs the project's Check. Use from the factory skill, one agent per item.
+disallowedTools: Artifact, ArtifactComments, ArtifactData
 model: inherit
 maxTurns: 150
 skills:

@@ -218,6 +218,12 @@ let
     WebFetch = "webfetch";
     WebSearch = "websearch";
   };
+  # Claude Code-only tools, denied to cut their schemas from a spawn: no opencode action
+  claudeOnlyTools = [
+    "Artifact"
+    "ArtifactComments"
+    "ArtifactData"
+  ];
   agent =
     name:
     let
@@ -232,9 +238,12 @@ let
         "skills" # superpowers' skills: ./qwen procedures instead (`procedures`)
       ] (lib.attrNames f);
       denied = lib.unique (
-        map (
-          t: actions.${t} or (throw "opencode: agent ${name}: no opencode action for Claude tool ${t}")
-        ) (lib.filter (t: t != "") (lib.splitString ", " (f.disallowedTools or "")))
+        map (t: actions.${t} or (throw "opencode: agent ${name}: no opencode action for Claude tool ${t}"))
+          (
+            lib.filter (t: t != "" && !lib.elem t claudeOnlyTools) (
+              lib.splitString ", " (f.disallowedTools or "")
+            )
+          )
       );
       # opencode appends agent rules after the global ones: only `*` of one
       # action here, never `* *`, which would lift the global asks

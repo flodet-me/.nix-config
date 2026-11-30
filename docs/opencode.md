@@ -92,7 +92,9 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
   becomes `steps`; `disallowedTools` becomes `permissions` (`Edit`, `Write`,
   `NotebookEdit` → `edit` denied; so `reviewer` and `ux-reviewer` are
   read-only: opencode does not even offer them `edit`, `write` or `patch`);
-  an agent without denies gets `edit` allowed (`implementer`). `skills`
+  an agent without denies gets `edit` allowed (`implementer`); Claude
+  Code-only tools (`Artifact`, `ArtifactComments`, `ArtifactData`) are
+  skipped: opencode has no such action. `skills`
   (superpowers' TDD and verification) is replaced by the procedures below. A
   frontmatter key or tool name without a mapping, or another model, fails
   the evaluation. Shell is not limited for the reviewers, as in Claude Code
