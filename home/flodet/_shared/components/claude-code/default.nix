@@ -272,7 +272,10 @@ in
   home.file.".claude/rules/personal.md".source = ./personal.md;
   # what to do in a repository jail (pkgs/jail): worded for $JAIL, like codex/AGENTS.md
   home.file.".claude/rules/jail.md".source = ./jail.md;
-  home.file.".codex/AGENTS.md".source = ./codex/AGENTS.md;
+  # the machine (NixOS, the flake, impermanence, sandboxed builds): shared by every harness
+  home.file.".claude/rules/machine.md".source = ./machine.md;
+  home.file.".codex/AGENTS.md".text =
+    builtins.readFile ./codex/AGENTS.md + "\n" + builtins.readFile ./machine.md;
   home.file.".codex/jail.config.toml".source = ./codex/jail.config.toml;
 
   # Goal -> merged code: the factory skill and its agents (docs/claude-code.md, "Factory").

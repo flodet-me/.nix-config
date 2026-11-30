@@ -79,6 +79,13 @@ merging into the local main branch.
   the project uses an older style, match it and note the upgrade separately.
 - Strict types and null safety, warnings clean, no swallowed errors, no
   exceptions or panics as control flow.
+- Small modules, each behind a descriptive interface: names, types and a
+  short doc that state what it does, its inputs, outputs, errors and side
+  effects (in Nix: options with types and descriptions). The interface is
+  enough to use the module and to judge how it integrates; its body should
+  rarely be worth reading. Read a module's interface first, its body only
+  when you change it or the interface leaves a question open, and then fix
+  the interface.
 
 ## Done
 

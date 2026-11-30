@@ -36,12 +36,12 @@ are denied to the agent.
 
 Nix writes the global config; every file is a read-only link into the store:
 
-| File                                         | From                                                                                                          |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `~/.config/opencode/opencode.json`           | `settings` in `default.nix` (provider, model, policies, permissions, MCP)                                     |
-| `~/.config/opencode/AGENTS.md`               | the personal rules, `claude-code/personal.md` (the same file Claude Code reads), plus an opencode note        |
-| `~/.config/opencode/agents/*.md`             | `implementer`, `reviewer`, `ux-reviewer` from `claude-code/agents/` ([Agents and skills](#agents-and-skills)) |
-| `~/.config/opencode/skills/factory/SKILL.md` | `claude-code/skills/factory/SKILL.md`                                                                         |
+| File                                         | From                                                                                                                         |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `~/.config/opencode/opencode.json`           | `settings` in `default.nix` (provider, model, policies, permissions, MCP)                                                    |
+| `~/.config/opencode/AGENTS.md`               | the personal rules and the machine, `claude-code/{personal,machine}.md` (the files Claude Code reads), plus an opencode note |
+| `~/.config/opencode/agents/*.md`             | `implementer`, `reviewer`, `ux-reviewer` from `claude-code/agents/` ([Agents and skills](#agents-and-skills))                |
+| `~/.config/opencode/skills/factory/SKILL.md` | `claude-code/skills/factory/SKILL.md`                                                                                        |
 
 opencode never writes these files in normal use (the only thing it writes into
 its config is a changed default shell, which then fails). The directory itself
@@ -97,7 +97,7 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
 - **Skill**: `skills/factory/SKILL.md`, frontmatter as is (`name`,
   `description`), body mapped. `consult-codex` is Claude Code's only (Codex
   is authorized for Claude), so opencode has no copy.
-- **Rules**: `AGENTS.md` is `personal.md`, mapped, plus the note.
+- **Rules**: `AGENTS.md` is `personal.md` and `machine.md`, mapped, plus the note.
 - **Mapping** (every generated text): `run_in_background` → the shell tool's
   `background: true`; `SendMessage` → the `subagent` tool with the agent's
   `sessionID`; "die at 10 minutes" → their timeout (2 minutes);

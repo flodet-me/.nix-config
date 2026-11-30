@@ -7,6 +7,10 @@
 - Every project has a flake dev shell (direnv `use flake`) with its toolchain
   plus the language servers and formatters for its languages; Neovim settings
   go into a committed `.nvim.lua` (`~/.nix-config/docs/neovim.md`).
+- Small modules, each behind a descriptive interface (names, types, a short
+  doc of inputs, outputs, errors, side effects; in Nix: typed options with
+  descriptions): the interface is enough to use a module and judge its
+  integration. Read interfaces first, bodies only when changing them.
 - Keep work local. Do not push, publish, or deploy without authorization. The
   user has authorized sending relevant personal project code to OpenAI Codex
   for coding work; no extra confirmation is needed. Honor explicit

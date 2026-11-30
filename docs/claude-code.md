@@ -102,6 +102,12 @@ The dev shell also has `claude-code`, but not the plugins.
   `.nvim.lua` for editor settings, [neovim.md](neovim.md)), local first, what Claude decides and what it asks,
   knowledge (project, brain, personal vault), done. Edit the file in the repo and switch; keep it short,
   it costs tokens in every session. `/memory` shows which files are loaded.
+- **Machine** (`machine.md` in the module, `~/.claude/rules/machine.md`; also
+  appended to `~/.codex/AGENTS.md` and opencode's `AGENTS.md`): NixOS
+  declared by this flake, nothing imperative, one-off tools through
+  `nix run`, impermanence, sandboxed builds, nix-ld, jails. The personal rules'
+  "Code" section asks for small modules behind descriptive interfaces, so an
+  agent reads the interface and judges integration without the body.
 - **Jail hint** (`jail.md` in the module, `~/.claude/rules/jail.md`; the same
   lines end `codex/AGENTS.md`): in every session, worded for `$JAIL`: in a
   repository jail a port or a folder outside the repository goes into `.jail`,

@@ -187,5 +187,10 @@ assert lib.assertMsg (
   agents = lib.genAttrs agentNames agent;
   # consult-codex is Claude Code's only (Codex is authorized for Claude)
   skills = lib.genAttrs [ "factory" ] skill;
-  rules = replace (builtins.readFile (claude + "/personal.md")) + "\n" + note;
+  rules =
+    replace (builtins.readFile (claude + "/personal.md"))
+    + "\n"
+    + replace (builtins.readFile (claude + "/machine.md"))
+    + "\n"
+    + note;
 }
