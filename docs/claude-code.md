@@ -178,6 +178,9 @@ graphify is pinned (`graphifyVersion` in `default.nix`).
 
 ## Adding or removing a plugin
 
+First the rules for adding one and its measured cost (`agents-context`):
+[docs/agents.md](agents.md).
+
 1. Edit the `marketplaces` / `plugins` / `pluginConfigs` / `mcpServers`
    lists in `home/flodet/_shared/components/claude-code/default.nix`. The
    marketplace name must match `name` in the repo's
