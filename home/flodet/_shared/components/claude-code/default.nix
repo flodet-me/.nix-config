@@ -274,11 +274,12 @@ in
   home.file.".codex/AGENTS.md".source = ./codex/AGENTS.md;
   home.file.".codex/jail.config.toml".source = ./codex/jail.config.toml;
 
-  # Goal -> merged code: the factory skill and its two agents (docs/claude-code.md, "Factory").
+  # Goal -> merged code: the factory skill and its agents (docs/claude-code.md, "Factory").
   home.file.".claude/skills/factory/SKILL.md".source = ./skills/factory/SKILL.md;
   home.file.".claude/skills/consult-codex/SKILL.md".source = ./skills/consult-codex/SKILL.md;
   home.file.".claude/agents/implementer.md".source = ./agents/implementer.md;
   home.file.".claude/agents/reviewer.md".source = ./agents/reviewer.md;
+  home.file.".claude/agents/ux-reviewer.md".source = ./agents/ux-reviewer.md;
 
   home.activation.claudeCodeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     settings="${config.home.homeDirectory}/.claude/settings.json"
