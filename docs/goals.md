@@ -270,3 +270,33 @@ Claude Code and Codex items wait for G-20 P3, which edits the same files.
 | C1   | Claude Code: cut what loads unused, one review path per job, plugin choices | open   |         |
 | X1   | Codex: rules generated from the shared facts plus terse personal rules      | open   |         |
 | W1   | Skills and agents: token use and clarity, smokes rerun; after-measurement   | open   |         |
+
+## G-22 Optional planning stage: grilling the goal (status: open)
+
+Goal: "Also add an optional planning stage based on the skill grill-me by mattpocock. Should be considered"
+
+Accept:
+
+- A `grill-me` skill, adapted from Matt Pocock's `grill-me`/`grilling` (MIT, source commit and license kept with
+  it): the goal's open decisions as a design tree, asked in numbered rounds of the current frontier, each question
+  with a recommended answer; facts are looked up by the agent (subagents), never asked; decisions are the user's; it
+  ends when the frontier is empty and the user confirms; it names no programming language.
+- The factory has an optional planning stage before the items: run when the user asks (`grill-me`, "grill", "plan
+  it with me") and offered in one line when the goal has open product decisions or hard-to-reverse choices the user
+  did not make; skipped otherwise. Its answers land in the goal's entry in `docs/goals.md` (Decisions), not only in
+  the conversation; the personal rules say when it runs (replacing the line about superpowers' `brainstorming`).
+- opencode gets the skill and the stage too, with the Qwen detail ADR 0011 asks for (numbered steps, stop condition,
+  what to write where); `opencode run`, which cannot ask, skips the stage and says so. Codex gets it if it has skills.
+- `checks.opencode`, the frontmatter check, `nix run .#check` and `nix run .#gate` pass; `docs/claude-code.md` and
+  `docs/opencode.md` describe it.
+
+Not in scope: Matt Pocock's other skills (`grill-with-docs`, domain modeling, glossary); installing his repository as
+a plugin (one vendored, pinned skill instead).
+
+Assumptions: "should be considered" means the factory weighs it for every goal and proposes it when it pays off,
+instead of running it always; the stage is part of the factory, not a separate workflow; it waits for G-20 P3b,
+which edits the same factory and opencode files.
+
+| Item | What                                                                          | Status | Commit |
+| ---- | ----------------------------------------------------------------------------- | ------ | ------ |
+| R1   | `grill-me` skill and the factory's optional planning stage, in both harnesses | open   |        |
