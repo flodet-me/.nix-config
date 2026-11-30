@@ -74,7 +74,7 @@ context.
 | -------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------- |
 | Global rules               | `~/.claude/CLAUDE.md` 227 (graphify), `rules/personal.md` 4,742, `rules/jail.md` 502    | `~/.codex/AGENTS.md`: 3,306 generated (1,847 deployed) | `opencode/AGENTS.md` 8,502 (personal + machine + jail + a 1.6 KB note)     |
 | Project rules              | project `CLAUDE.md` + its `@AGENTS.md` (here 1,459 + 8,265), `MEMORY.md` 136            | project `AGENTS.md`                                    | project `AGENTS.md` only; the note tells it to read `CLAUDE.md`            |
-| Skill listing              | 57 skills, 19,995: plugins 10,706 (their `plugin` rows: 10,718), bundled 8,683, own 606 | none                                                   | 1 skill (factory)                                                          |
+| Skill listing              | 57 skills, 19,995: plugins 10,706 (their `plugin` rows: 10,718), bundled 8,683, own 606 | none                                                   | 2 skills (factory, grill-me)                                               |
 | Agent listing              | 12 types, 6,165: built-in 4,603, claude-obsidian 1,032, own 519, 11 newlines            | none                                                   | 3 agents (implementer, reviewer, ux-reviewer)                              |
 | Hook context per session   | 7,345: superpowers 3,417, ponytail 3,231, claude-obsidian 697                           | none                                                   | none                                                                       |
 | Tool schemas               | 17 tools, 80,093 (Artifact alone 36,933); 30+ deferred tools as names only, 1,184       | built in                                               | built in; Playwright MCP through `execute`                                 |
@@ -180,12 +180,12 @@ spawn (listings and instructions repeat in each).
 | graphify                                      | `CLAUDE.md` 227; skill `user-invocable-only`     | 227 / 227                        | 681      | keep                               |
 
 - **superpowers.** Used: `test-driven-development`, `systematic-debugging`,
-  `verification-before-completion` (implementer), `brainstorming` on request.
+  `verification-before-completion` (implementer); `brainstorming` is replaced by `grill-me` too.
   Replaced by the factory (its SKILL.md says so): `brainstorming` (unless
   asked), `writing-plans`, `using-git-worktrees`,
   `subagent-driven-development`, `finishing-a-development-branch`; with them
   `executing-plans` and `requesting-code-review`, which the factory's reviewer
-  replaces. The personal rules forbid `brainstorming` unless asked. The listing
+  replaces. The personal rules name `grill-me`, not `brainstorming`, for planning with the user. The listing
   lines of those seven are 1,216 bytes; the larger cost is the hook: 3,417
   bytes of `using-superpowers` every start, clear and compaction, telling the
   model to invoke a skill on a 1% chance, and each invocation reads 6–20 KB.

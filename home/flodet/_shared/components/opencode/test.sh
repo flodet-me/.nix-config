@@ -83,6 +83,9 @@ largest=$(for f in "$tree"/agents/*.md; do wc -c <"$f"; done | sort -n | tail -n
 tokens=$((($(wc -c <"$rules") + largest + $(wc -c <"$tree/skills/factory/SKILL.md")) / 3))
 echo "$tokens tokens of a $context-token context"
 [ "$tokens" -le $((context / 5)) ] || fail "$tokens tokens exceed 20% of the $context-token context"
+# grill-me loads with the factory, in a session that holds no agent: the
+# bound above covers it while it is smaller than the largest agent
+[ "$(wc -c <"$tree/skills/grill-me/SKILL.md")" -le "$largest" ] || fail "grill-me is larger than the largest agent"
 python3 -I -c '
 import json, sys, jsonschema
 schema, config = (json.load(open(p)) for p in sys.argv[1:])

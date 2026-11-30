@@ -37,12 +37,13 @@ service ([In a jail](#in-a-jail)).
 
 Nix writes the global config; every file is a read-only link into the store:
 
-| File                                         | From                                                                                                                                              |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `~/.config/opencode/opencode.json`           | `settings` in `default.nix` (provider, model, policies, permissions, MCP)                                                                         |
-| `~/.config/opencode/AGENTS.md`               | the personal rules, the machine and the jail lines, `claude-code/{personal,machine,jail}.md` (the files Claude Code reads), plus an opencode note |
-| `~/.config/opencode/agents/*.md`             | `implementer`, `reviewer`, `ux-reviewer` from `claude-code/agents/` ([Agents and skills](#agents-and-skills))                                     |
-| `~/.config/opencode/skills/factory/SKILL.md` | `claude-code/skills/factory/SKILL.md`                                                                                                             |
+| File                                          | From                                                                                                                                              |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `~/.config/opencode/opencode.json`            | `settings` in `default.nix` (provider, model, policies, permissions, MCP)                                                                         |
+| `~/.config/opencode/AGENTS.md`                | the personal rules, the machine and the jail lines, `claude-code/{personal,machine,jail}.md` (the files Claude Code reads), plus an opencode note |
+| `~/.config/opencode/agents/*.md`              | `implementer`, `reviewer`, `ux-reviewer` from `claude-code/agents/` ([Agents and skills](#agents-and-skills))                                     |
+| `~/.config/opencode/skills/factory/SKILL.md`  | `claude-code/skills/factory/SKILL.md`                                                                                                             |
+| `~/.config/opencode/skills/grill-me/SKILL.md` | `claude-code/skills/grill-me/SKILL.md` (the factory's planning stage)                                                                             |
 
 opencode never writes these files in normal use (the only thing it writes into
 its config is a changed default shell, which then fails). The directory itself
@@ -97,9 +98,12 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
   the evaluation. Shell is not limited for the reviewers, as in Claude Code
   (their text says what they may run); a shell `ask` would be rejected in
   `opencode run` anyway.
-- **Skill**: `skills/factory/SKILL.md`, frontmatter as is (`name`,
-  `description`), body rendered. `consult-codex` is Claude Code's only (Codex
-  is authorized for Claude), so opencode has no copy.
+- **Skills**: `skills/factory/SKILL.md` and `skills/grill-me/SKILL.md`,
+  frontmatter as is (`name`, `description`; grill-me's
+  `disable-model-invocation` is dropped: opencode's factory loads it with the
+  `skill` tool, where Claude Code's reads it by path), body rendered.
+  `consult-codex` is Claude Code's only (Codex is authorized for Claude), so
+  opencode has no copy.
 - **Rules**: `AGENTS.md` is `personal.md`, `machine.md` and `jail.md`,
   rendered, plus the note ("In opencode": Bash is `shell`, spawning an agent
   is the `subagent` tool, skills load with the `skill` tool, Playwright MCP
@@ -138,15 +142,21 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
   smallest experiment, stop after 2 failed fixes) and `verify` (run it now,
   quote the last lines, `not checked:` for the rest). The implementer gets
   all three, the reviewer `verify`, the factory skill `verify` and
-  `factory`.
+  `factory`, grill-me `grill` (the question format, rounds until no question
+  is left, confirm, then `Decisions:` in the goal's entry; in `opencode run`,
+  where a question is rejected, it takes the recommended answers as
+  Assumptions and reports the stage skipped).
 - **Factory, linear**: one item and one subagent at a time (the parallel
   sentence is removed, ux-reviewer runs after the reviewer), and
   `qwen/factory.md` walks sections 1 to 7 as a numbered checklist (resume
   and status included) with the stop-and-report points: a failed round is
   counted before the item goes back to its implementer, an aborted rebase
-  sends it back without a merge. It refers to the skill's sections and
+  sends it back without a merge. Its step 6 is the planning stage: run
+  grill-me when the user asks, otherwise offer it in one line and go on; in
+  `opencode run` skip it and say so. It refers to the skill's sections and
   quotes their headings and commands; a heading, command or restated limit
-  the skill no longer contains fails the evaluation.
+  the skill no longer contains fails the evaluation (`qwen/grill.md` likewise
+  against grill-me).
 
 How opencode 2.3 runs them (from its source, `packages/core/src/tool/plugin/`):
 
@@ -201,7 +211,9 @@ served with less), so the server's `--max-model-len` must be at least
 size plus a full reply fits. `checks.opencode`
 keeps `AGENTS.md`, the largest agent and the factory skill together, at
 bytes / 3 as tokens (conservative), within a fifth of `context`, which leaves the rest for
-opencode's own prompt and tools and the work.
+opencode's own prompt and tools and the work. grill-me is not added: it loads
+with the factory, in a session that holds no agent, and the check keeps it
+smaller than the largest agent.
 
 Server recipe (from recipes.vllm.ai, **unverified**: not run here; its
 `--max-model-len 262144` lowered to `context`):
