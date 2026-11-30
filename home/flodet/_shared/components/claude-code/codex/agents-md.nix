@@ -29,7 +29,7 @@ let
       # the lead, Codex consultation and the factory are Claude Code's
       section = "Deciding";
       keys = [
-        "Inside a goal you decide"
+        "Hard-to-reverse choices"
         "Ask me only about"
       ];
     }
@@ -54,7 +54,14 @@ let
       keys = all;
     }
   ];
+  # terse: what Codex, the user or the project already states goes
   cut = {
+    "Inside a goal you decide: design, dependencies, refactors, schema and API changes, merging into local main. " =
+      "";
+    " Editor settings, servers and format on save go into a committed `.nvim.lua` (`~/.nix-config/docs/neovim.md`)." =
+      "";
+    " The interface is enough to use the module and to judge how it integrates; its body should rarely be worth reading. Read a module's interface first, its body only when you change it or the interface leaves a question open, and then fix the interface." =
+      " Read a module's interface first.";
     " other than the authorized Codex consultation for personal coding" = "";
     " Auto memory only for what the repo can't hold; a standing project rule goes into the project's CLAUDE.md instead." =
       " A standing project rule goes into the project's CLAUDE.md.";
