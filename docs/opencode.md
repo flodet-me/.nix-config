@@ -21,9 +21,16 @@ opencode 2 starts a background service (`opencode service status|stop`) that
 can outlive the command that started it (seen after `opencode models`
 followed by `opencode run`; the TUI was not tried) and keeps the environment
 and binary it was started with: after a switch that changed opencode, run
-`opencode service restart`. It listens on a fixed loopback port (49374) and
-writes its address to `~/.config/opencode/service.json`; a second HOME on the
-same machine cannot start its own while one runs (use `--standalone`).
+`opencode service restart`. It listens on 127.0.0.1 at a fixed port (49374),
+with a password; its registration (address, pid) is
+`~/.local/state/opencode/service.json`, its settings and that password are
+`~/.config/opencode/service.json` (mode 0600). A second HOME on the same
+machine cannot start its own while one runs (use `--standalone`). A running
+service is reused as it is: one started by an opencode without the wrapper
+(`nix run nixpkgs#opencode`, say) keeps running without its switches until
+`opencode service restart`. `opencode service set|unset` (which can change
+the service's environment, address and remote access) and `opencode upgrade`
+are denied to the agent.
 
 ## Config
 
@@ -36,14 +43,21 @@ Nix writes the global config; both files are read-only links into the store:
 
 opencode never writes these files in normal use (the only thing it writes into
 its config is a changed default shell, which then fails). The directory itself
-stays writable (`service.json`); opencode also loads an `opencode.jsonc` there
-after `opencode.json`, so editing anything in it is denied by policy, as
-Claude Code's own config is for Claude. Agents and skills for opencode
-(`agents/`, `skills/`) are agents and skills for opencode (`agents/`, `skills/`) are
-linked next to it the same way. Its state (sessions database, logs,
-snapshots) is in `~/.local/share/opencode`. A project can add its own
-`opencode.json` and `AGENTS.md`; it cannot lift the global policies
-(opencode's docs, `policies.mdx`; not tested here).
+stays writable (for `service.json`); agents and skills for opencode (`agents/`,
+`skills/`) are linked into it the same way. opencode also loads an
+`opencode.jsonc` there, which could change settings, so the agent may not edit
+anything in that directory (as Claude Code's own config is denied to Claude).
+Its state (sessions database, logs, snapshots) is in
+`~/.local/share/opencode`.
+
+Besides the global config opencode always reads `~/.agents` and, from the
+session's directory up, each project's `opencode.json`, `AGENTS.md`,
+`.agents` and `.opencode` (agents, skills, commands, plugins); only `.claude`
+is switched off. A project config can change settings, including the Qwen
+provider's address (see below), but not lift a global policy: per the loader
+(`core/src/config.ts`, `config/plugin/policy.ts`), the earliest-loaded file
+that has a matching policy decides, and the global one is loaded before every
+project file.
 
 Some switches only exist as environment variables; the installed `opencode`
 is a wrapper (`wrapper.nix`) that sets them:
@@ -92,6 +106,18 @@ Like Claude Code here: everything is allowed except what is denied or asks.
   `make-installer-stick`, `provision-server`. A project config, an agent or
   "allow always" cannot lift a policy (they can lift a permission). A denied
   call fails with "Blocked by configuration policy".
+- Shell denies match the command text, so another spelling of the same
+  command is not denied (`git -C x push`, `env git push`, `sh -c 'git push'`),
+  and a shell command can read any file the path denies cover (as for Claude
+  Code, [claude-code.md](claude-code.md)).
+- Path denies: opencode names a file inside the session's directory or its
+  git worktree by its path relative to that directory, so each absolute
+  path rule also gets the forms it takes from any directory above it
+  (`.ssh/*`, `flodet/.ssh/*`, `*../.ssh/*`, a dotfile's bare name). These
+  also deny the same relative paths in any project (a project's own `.ssh/`,
+  `secrets/`, `ssh/`, `opencode/`, `.claude/agents/`, ...). Not covered: a
+  session started inside a denied directory itself (`cd ~/.ssh`), or in the
+  directory of a denied file whose name does not start with a dot.
 - **Ask** (`permissions`): any path outside the project
   (`external_directory`), `webfetch`, reading `.env` / `.env.*` (not
   `.env.example`).
@@ -111,7 +137,11 @@ Nothing by itself: the flake check proves it for `opencode models` and
 `opencode run` (the TUI is not covered). What can, only when used: `webfetch` (asks), the shell
 tool (the model's commands), Playwright's browser, plugins or providers a
 project config adds as npm packages (fetched from npm when such a project is
-opened), and `opencode upgrade` by hand.
+opened), and `opencode upgrade` by hand. A project's `opencode.json` can
+point `providers.qwen.settings.baseURL` somewhere else (policies allow or
+deny a provider by its id, not its address), so a session in an untrusted
+repository can send its prompts and files to the address that repository
+names: look at a foreign project's `opencode.json` and `.opencode/` first.
 
 ## Check
 
@@ -124,10 +154,15 @@ the config against the schema opencode ships (`share/config.json`), that
 `opencode run` is a `POST /v1/chat/completions` to the configured address for
 `Qwen/Qwen3.8-27B` (no other host, no models.opencode.ai), that the system
 prompt carries the personal rules and nothing from a decoy `~/.claude`, that
-a `git push` tool call from the model comes back blocked, that the Playwright
+`git push` and `opencode service set` tool calls come back blocked, that
+reading a decoy `~/.ssh` key and writing `opencode.jsonc` into the config
+directory are blocked from a session in HOME and in `~/.config` (HOME a git
+repository), that the Playwright
 MCP server connects, that opencode wrote nothing into its config directory
 but `service.json`, and that neither the CLI's nor the service's log shows a
-model or update fetch or a config warning.
+config warning. A positive control runs opencode without the wrapper first
+and asserts the proxy saw its models.opencode.ai fetch, so "no other host"
+means opencode does go through the proxy.
 
 ```sh
 nix build -L .#checks.x86_64-linux.opencode

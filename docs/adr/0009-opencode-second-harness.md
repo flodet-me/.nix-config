@@ -59,9 +59,16 @@ offline against a fake server.
 - One more agent to keep current: opencode moves fast (V1 to V2 changed most
   config keys); a nixpkgs bump can break the config, and the flake check
   (schema, run, policy) is what notices.
-- The config cannot be changed from inside opencode; a change is a Nix
-  change and a switch, then `opencode service restart` (its background
-  service keeps the old binary and environment).
+- The global config files cannot be changed through opencode's own tools
+  (read-only links, the config directory edit-denied, `opencode service
+set` denied); a change is a Nix change and a switch, then `opencode service
+restart` (its background service keeps the old binary and environment). The
+  agent's shell can still write an `opencode.jsonc` or the service's
+  settings, and a project config can change settings (not policies): the
+  shell is as open as Claude Code's.
+- opencode names files inside the session's directory by relative paths, so
+  the path denies are generated in every relative form; they over-deny the
+  same relative paths in projects (opencode.md, Permissions).
 - The personal rules name Claude Code skills and commands; opencode gets a
   note to follow their intent; O2 brings the factory skill and agents.
 - opencode's bundled model catalog (models.dev snapshot) stays at the

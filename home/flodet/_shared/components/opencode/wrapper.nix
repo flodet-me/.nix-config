@@ -19,5 +19,6 @@ symlinkJoin {
       --set OPENCODE_DISABLE_CLAUDE_CODE 1 \
       --set OPENCODE_DISABLE_FREE_MODELS 1
   '';
+  passthru.unwrapped = opencode; # the check's positive control
   meta.mainProgram = "opencode";
 }

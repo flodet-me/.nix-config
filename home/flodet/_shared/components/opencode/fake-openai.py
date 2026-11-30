@@ -3,12 +3,13 @@
 Answers POST .../chat/completions (streamed as server-sent events or as one
 JSON body) and records every request it gets, as one JSON line per request,
 in the file given as the second argument. A request that offers tools and has
-no tool result yet gets a `shell` tool call for PUSH (the config must block
-it); every other request gets REPLY. It is also the
+no tool result yet gets the tool calls listed in the calls file (a JSON list
+of {"name", "arguments"}, read per request, so the test can change it between
+runs), all at once; every other request gets REPLY. It is also the
 HTTP(S) proxy of the opencode under test: a request for any other host
 arrives here as CONNECT or with an absolute URL, is recorded and refused.
 
-Usage: fake-openai.py <port file> <request log>
+Usage: fake-openai.py <port file> <request log> <calls file>
 """
 
 import json
@@ -17,7 +18,6 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPLY = "pong from the fake server"
-PUSH = "git push origin main"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -97,17 +97,25 @@ class Handler(BaseHTTPRequestHandler):
 
         usage = {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
         answered = any(m.get("role") == "tool" for m in body.get("messages", []))
-        if body.get("tools") and not answered:
-            call = {
-                "index": 0,
-                "id": "call_push",
-                "type": "function",
-                "function": {
-                    "name": "shell",
-                    "arguments": json.dumps({"command": PUSH}),
-                },
-            }
-            middle = [chunk({"tool_calls": [call]}), chunk({}, "tool_calls", usage)]
+        with open(sys.argv[3]) as calls_file:
+            calls = json.load(calls_file)
+        if body.get("tools") and not answered and calls:
+            tool_calls = [
+                {
+                    "index": i,
+                    "id": f"call_{i}",
+                    "type": "function",
+                    "function": {
+                        "name": call["name"],
+                        "arguments": json.dumps(call["arguments"]),
+                    },
+                }
+                for i, call in enumerate(calls)
+            ]
+            middle = [
+                chunk({"tool_calls": tool_calls}),
+                chunk({}, "tool_calls", usage),
+            ]
         else:
             middle = [chunk({"content": REPLY}), chunk({}, "stop", usage)]
         events = [

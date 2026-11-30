@@ -244,7 +244,7 @@
               export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state XDG_CACHE_HOME=$HOME/.cache
               mkdir -p $HOME
               cd $TMPDIR
-              bash ${dir}/test.sh ${lib.getExe opencode} \
+              bash ${dir}/test.sh ${lib.getExe opencode} ${lib.getExe opencode.unwrapped} \
                 ${hm.xdg.configFile."opencode/opencode.json".source} ${
                   hm.xdg.configFile."opencode/AGENTS.md".source
                 } \

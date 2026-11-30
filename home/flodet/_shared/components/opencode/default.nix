@@ -62,11 +62,43 @@ let
     "sudo"
     "make-installer-stick"
     "provision-server"
+    # the service's own settings (service.json next to the config): its
+    # environment (the wrapper's switches), bind address, remote access
+    "opencode service set"
+    "opencode service unset"
+    "opencode upgrade"
   ];
-  # its own config: a writable opencode.jsonc next to opencode.json would be
-  # loaded after it and could lift these policies (as Claude's own Edit denies)
+  # its own config: an opencode.jsonc next to opencode.json would be loaded
+  # too and could change settings (not policies: the first-loaded file's
+  # policy wins), as Claude's own Edit denies keep Claude off its settings
   ownConfig = [ "edit:${config.xdg.configHome}/opencode/*" ];
-  denied = lib.unique (lib.concatMap fromClaude claudeDeny ++ reserved ++ ownConfig);
+  # opencode matches a file inside the session's directory or its git
+  # worktree by its path relative to that directory (core/src/file-access.ts),
+  # so an absolute rule also gets the forms the path takes there: every
+  # suffix (`b/c/*`, `c/*`), each also after `../` (`*../c/*`), and a dotfile's
+  # bare name. They also match the same relative path in any project.
+  relative =
+    rule:
+    let
+      m = builtins.match "([a-z]+):/(.*)" rule;
+      action = builtins.elemAt m 0;
+      parts = lib.splitString "/" (builtins.elemAt m 1);
+      name = lib.last parts;
+      suffixes =
+        map (k: lib.concatStringsSep "/" (lib.drop k parts)) (lib.range 0 (builtins.length parts - 2))
+        ++ lib.optional (lib.hasPrefix "." name) name;
+    in
+    if m == null then
+      [ rule ]
+    else
+      [ rule ]
+      ++ lib.concatMap (s: [
+        "${action}:${s}"
+        "${action}:*../${s}"
+      ]) suffixes;
+  denied = lib.unique (
+    lib.concatMap relative (lib.concatMap fromClaude claudeDeny ++ reserved ++ ownConfig)
+  );
 
   settings = {
     "$schema" = "https://opencode.ai/config.json";
