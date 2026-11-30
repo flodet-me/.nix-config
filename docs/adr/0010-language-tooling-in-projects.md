@@ -72,7 +72,9 @@ assumption says.
 - Plugins cannot be unloaded: after leaving a project its packs stay until
   Neovim restarts.
 - A pack directory is code that runs in the editor: it is trusted like a
-  `.nvim.lua` (prompt, `:trust`), once per directory name.
+  `.nvim.lua` (prompt, `:trust`), once per resolved path, not per content:
+  safe for store paths, while a writable directory stays trusted whatever
+  is put into it later.
 - A project-enabled Claude Code plugin must be installed on the machine; if
   it is not, Claude Code reports it and names
   `claude plugin install <plugin> --scope project`. When P3 removes the

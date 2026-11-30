@@ -375,8 +375,10 @@ Every project brings its own tools through its flake and direnv
    `pack/<name>/opt/<plugin>`); nixpkgs' `vimUtils.packDir` builds one from
    `vimPlugins`. Neovim appends each directory to `packpath` once you trust
    it: the same prompt as for `.nvim.lua`, where `a` (allow) trusts it, or
-   `:trust <dir>`. A directory is trusted by its name; a store path gets a
-   new name, and so a new prompt, when its content changes. Started inside
+   `:trust <dir>`. A directory is trusted by its resolved path, not its
+   content: a store path gets a new name, and so a new prompt, when its
+   content changes, while a writable directory stays trusted whatever is put
+   into it later (keep packs in the store). Started inside
    the dev shell, the packs are there before the project's `.nvim.lua` runs:
    it can `require` the start plugins' modules (their `plugin/` files run
    after it, as for every start plugin) and `vim.cmd.packadd` the opt ones.
@@ -414,11 +416,18 @@ Every project brings its own tools through its flake and direnv
    ```
 
    ```lua
-   require('some-plugin').setup({})
-   vim.cmd.packadd('neotest-some')
-   require('neotest').setup_project(vim.fn.getcwd(), { adapters = { require('neotest-some') } })
    vim.g.build_cmd = 'make'
+   -- no pack when Neovim started outside the dev shell or its directory isn't trusted
+   local ok, plugin = pcall(require, 'some-plugin')
+   if ok then
+     plugin.setup({})
+     vim.cmd.packadd('neotest-some')
+     require('neotest').setup_project(vim.fn.getcwd(), { adapters = { require('neotest-some') } })
+   end
    ```
+
+   Without the `pcall` the `require` fails with an error at startup whenever
+   the pack is missing; the rest of the file then doesn't run.
 
    The flake check `neovim-packs` (`packs-test.sh`) proves it with a dummy
    pack: loaded only with the variable and a trusted directory, required

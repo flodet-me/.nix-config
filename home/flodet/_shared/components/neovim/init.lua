@@ -37,8 +37,10 @@ o.exrc = true
 -- `packadd` the opt ones, or when direnv.vim loads the project later.
 local project_packs = {} -- every directory seen, trusted or not: one prompt each
 local function load_project_packs()
-  for dir in vim.gsplit(vim.env.NVIM_PROJECT_PACKS or '', ':', { trimempty = true }) do
-    if not project_packs[dir] and vim.fn.isdirectory(dir) == 1 then
+  for entry in vim.gsplit(vim.env.NVIM_PROJECT_PACKS or '', ':', { trimempty = true }) do
+    -- the resolved path: what is trusted (vim.secure resolves it too) is what loads
+    local dir = vim.uv.fs_realpath(entry)
+    if dir and not project_packs[dir] and vim.fn.isdirectory(dir) == 1 then
       project_packs[dir] = true
       if vim.secure.read(dir) then
         o.packpath:append(dir)

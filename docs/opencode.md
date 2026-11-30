@@ -233,12 +233,22 @@ the source of opencode 2.3.0:
   (`packages/core/src/config/plugin/formatter.ts`, `resolve`). A formatter
   runs after opencode writes a file with a matching extension, `$FILE`
   replaced by its path, in the session's directory, with `environment`
-  added (`packages/core/src/formatter.ts`). For example, the same bytes as
-  `nix fmt` (treefmt from the dev shell):
+  added (`packages/core/src/formatter.ts`). Any `formatter` object (or
+  `true`) also turns on opencode's built-in formatters
+  (`packages/core/src/formatter/builtins.ts`): each one whose tool it finds
+  on `PATH` (`nixfmt`, `shfmt`, ...), and `prettier`, `oxfmt`, `biome`
+  when the project's `package.json` lists them or has a `biome.json`,
+  which opencode then installs from npm. For a file the first of them in
+  the built-in order that exits 0 wins, the project's own entries come
+  after them, so to have only treefmt (the same bytes as `nix fmt`, from
+  the dev shell) disable the built-ins for its extensions by name:
 
   ```json
   {
     "formatter": {
+      "nixfmt": { "disabled": true },
+      "prettier": { "disabled": true },
+      "biome": { "disabled": true },
       "treefmt": {
         "command": ["treefmt", "$FILE"],
         "extensions": [".nix", ".md", ".toml"]
@@ -255,7 +265,9 @@ Nothing by itself: the flake check proves it for `opencode models` and
 `opencode run` (the TUI is not covered). What can, only when used: `webfetch` (asks), the shell
 tool (the model's commands), Playwright's browser, plugins or providers a
 project config adds as npm packages (fetched from npm when such a project is
-opened), and `opencode upgrade` by hand. A project's `opencode.json` can
+opened), the built-in `prettier`, `oxfmt` and `biome` formatters once a
+project config turns formatters on (fetched from npm when its `package.json`
+or `biome.json` asks for them), and `opencode upgrade` by hand. A project's `opencode.json` can
 point `providers.qwen.settings.baseURL` somewhere else (policies allow or
 deny a provider by its id, not its address), so a session in an untrusted
 repository can send its prompts and files to the address that repository

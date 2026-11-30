@@ -34,44 +34,51 @@ mkdir untrusted
 cp project/.nvim.lua untrusted/
 
 # headless Neovim in DIR with the environment after it (env's arguments),
-# prints g:dummy_setup, g:dummy_plugin and g:dummy_extra (0: unset); stdin is
+# prints g:dummy_setup, g:dummy_plugin (how often it loaded), g:dummy_extra
+# (0: unset) and whether init.lua ran to its end (its last mapping); stdin is
 # closed, so a trust prompt is answered with its default (ignore)
-state='[get(g:, "dummy_setup", 0), get(g:, "dummy_plugin", 0), get(g:, "dummy_extra", 0)]'
+err=$PWD/nvim-stderr
+state='[get(g:, "dummy_setup", 0), get(g:, "dummy_plugin", 0), get(g:, "dummy_extra", 0), maparg("<C-_>", "n") != ""]'
 run() {
   local dir=$1
   shift
   (cd "$dir" && timeout 30 env "$@" "$nvim" --headless "${extra[@]}" \
-    +"lua io.stdout:write(vim.fn.string(vim.fn.eval('$state')))" +qa! </dev/null 2>/dev/null)
+    +"lua io.stdout:write(vim.fn.string(vim.fn.eval('$state')))" +qa! </dev/null 2>"$err")
 }
 check() {
   local got
   got=$(run "${@:3}") || {
     echo "FAIL: $2: Neovim failed or hung (got $got)" >&2
+    cat "$err" >&2
     exit 1
   }
   [ "$got" = "$1" ] || {
     echo "FAIL: $2: got $got, want $1" >&2
+    cat "$err" >&2
     exit 1
   }
   echo "ok: $2"
 }
 extra=()
-check "['missing', 0, 0]" "without the variable no pack (the .nvim.lua runs)" \
+check "['missing', 0, 0, 1]" "without the variable no pack (the .nvim.lua runs)" \
   project NVIM_PROJECT_PACKS=
-check "['missing', 0, 0]" "an untrusted pack directory is not loaded" \
+check "['missing', 0, 0, 1]" "an untrusted pack directory is not loaded" \
   project NVIM_PROJECT_PACKS="$packs"
 trust "directory $packs"
-check "['hi', 1, 1]" "a trusted pack: the .nvim.lua requires it and adds its opt plugin, its start plugin loads" \
+check "['hi', 1, 1, 1]" "a trusted pack: the .nvim.lua requires it and adds its opt plugin, its start plugin loads" \
   project NVIM_PROJECT_PACKS="$packs"
-check "['hi', 1, 1]" "a missing directory in the list is skipped" \
+check "['hi', 1, 1, 1]" "a missing directory in the list is skipped" \
   project NVIM_PROJECT_PACKS="$PWD/none:$packs"
+ln -s "$packs" packs-link
+check "['hi', 1, 1, 1]" "a link to a trusted pack loads it" \
+  project NVIM_PROJECT_PACKS="$PWD/packs-link"
 # Neovim's exrc prompt answered with ignore: the pack loads, the file doesn't run
-check "[0, 1, 0]" "an untrusted .nvim.lua doesn't run" \
+check "[0, 1, 0, 1]" "an untrusted .nvim.lua doesn't run" \
   untrusted NVIM_PROJECT_PACKS="$packs"
 # direnv.vim loads the dev shell after startup: it sets the variable and
 # fires User DirenvLoaded (once more on every BufEnter in the project)
 extra=(+"let \$NVIM_PROJECT_PACKS = '$packs'" +'doautocmd User DirenvLoaded' +'doautocmd User DirenvLoaded'
   +"lua vim.g.dummy_setup = require('dummy').hello()")
-check "['hi', 1, 0]" "a pack direnv loads after startup: start plugin loaded, its modules found" \
+check "['hi', 1, 0, 1]" "a pack direnv loads after startup: start plugin loaded, its modules found" \
   project NVIM_PROJECT_PACKS=
 echo ok
