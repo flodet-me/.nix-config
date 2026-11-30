@@ -12,10 +12,11 @@ language packs to copy.
 
 - **LSP:** Neovim's built-in client with the server definitions of
   `nvim-lspconfig`. A server from the list in `init.lua` is enabled as soon as
-  its binary is on `PATH`: `nixd`, `lua_ls`, `bashls`, `basedpyright`,
-  `ruff`, `clangd`, `gopls`, `jsonls`, `yamlls`, `taplo`, `marksman`,
-  `typos_lsp` (spelling, with the project's `_typos.toml`). Any other server
-  a project enables in its `.nvim.lua` (below).
+  its binary is on `PATH`: the ones for nix-config's own files and every
+  project's (`nixd`, `lua_ls`, `bashls`, `jsonls`, `yamlls`, `taplo`,
+  `marksman`, `typos_lsp` for spelling with the project's `_typos.toml`).
+  A project enables its language's server in its `.nvim.lua`:
+  `vim.lsp.enable('<name>')` (below).
 - **Code lenses** (Neovim 0.12's `vim.lsp.codelens`, every server that has
   them): a line above functions and tests, e.g. `▶ Run`, `Debug`,
   implementations and references; `Space c l` runs the one of the
@@ -245,10 +246,10 @@ Every project brings its own tools through its flake and direnv
 (`.envrc`: `use flake`):
 
 1. **Server and formatter in the dev shell.** Add the language server to the
-   flake's `devShells.default` packages, e.g. `basedpyright` and `ruff`.
-   With a server from the list above that is all: Neovim started in the project (or `:cd` into
-   it, direnv.vim loads the environment) enables it, and the project's version
-   wins over a global one. For formatting and lint the dev shell adds
+   flake's `devShells.default` packages and enable it in `.nvim.lua`:
+   `vim.lsp.enable('<name>')` (nvim-lspconfig's name). Neovim started in the
+   project (or `:cd` into it, direnv.vim loads the environment) starts it, and
+   the project's version wins over a global one. For formatting and lint the dev shell adds
    `treefmt` with the formatters its `treefmt.toml` names (the flake's
    `formatter` runs the same, so `nix fmt` and saving agree), `typos-lsp`
    (with `_typos.toml`) and `markdownlint-cli2` (with
@@ -262,10 +263,8 @@ Every project brings its own tools through its flake and direnv
    associated with a file". Example:
 
    ```lua
-   vim.lsp.config('basedpyright', {   -- a server's settings (nvim-lspconfig's names)
-     settings = { basedpyright = { analysis = { typeCheckingMode = 'strict' } } },
-   })
-   vim.lsp.enable('some_ls')      -- a server outside the default list
+   vim.lsp.config('<name>', { settings = { ... } })   -- a server's settings (nvim-lspconfig's names)
+   vim.lsp.enable('<name>')       -- the project's language server
    vim.g.format_on_save = true    -- LSP format on save; with treefmt.toml on by default, false turns it off
    vim.g.build_cmd = 'make -j8'   -- Space m b (a shell command, in the project root)
    vim.g.build_efm = '%f:%l:%c: %m'   -- its errorformat (:help errorformat), else the global 'errorformat'
