@@ -80,6 +80,14 @@ restart` (its background service keeps the old binary and environment). The
   packaged version, since refreshing it would phone home.
 - Hard denies follow Claude Code's list automatically; a rule added there
   reaches opencode at the next switch, a rule removed there too.
+- In a repository jail (G-19 O3) opencode gets the host's config read-only
+  (bound like `~/.claude`), its own state, Claude Code's jail lines in
+  `AGENTS.md`, and no background service: the jail binds a read-only
+  `service.json` with `disabled: true`, because the shared jail and its
+  one-offs share the registration but not network and PID namespaces, and
+  opencode stops a service whose registration another replaced. A command
+  in a jail runs its own private server; a TUI's background shells end with
+  it ([opencode.md](../opencode.md#in-a-jail)).
 - The server itself, its GPU and an API key are outside this decision.
 
 ## Evidence

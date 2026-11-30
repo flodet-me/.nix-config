@@ -30,7 +30,8 @@ service is reused as it is: one started by an opencode without the wrapper
 (`nix run nixpkgs#opencode`, say) keeps running without its switches until
 `opencode service restart`. `opencode service set|unset` (which can change
 the service's environment, address and remote access) and `opencode upgrade`
-are denied to the agent.
+are denied to the agent. In a repository jail there is no background
+service ([In a jail](#in-a-jail)).
 
 ## Config
 
@@ -226,6 +227,63 @@ point `providers.qwen.settings.baseURL` somewhere else (policies allow or
 deny a provider by its id, not its address), so a session in an untrusted
 repository can send its prompts and files to the address that repository
 names: look at a foreign project's `opencode.json` and `.opencode/` first.
+
+## In a jail
+
+In a repository jail ([jail.md](jail.md)) `opencode` runs as outside, from
+the jail's shell, with these differences:
+
+- **Config read-only**: the host's `~/.config/opencode` entries
+  (`opencode.json`, `AGENTS.md`, `agents/`, `skills/`) are bound read-only,
+  as `~/.claude` is: neither opencode nor a shell inside can write, remove
+  or replace them. The directory around them is the jail home's, so a file
+  written next to them (an `opencode.jsonc`) stays in that jail; it cannot
+  lift a policy, as on the host.
+- **State per jail**: sessions database, logs and snapshots
+  (`~/.local/share/opencode`), `~/.local/state/opencode` and
+  `~/.cache/opencode` are the jail's own. Another jail never sees its
+  sessions, also not one of the same project (opencode's project is the
+  repository's root commit, so a clone is the same project), and the host's
+  are not visible inside.
+- **No background service**: `~/.config/opencode/service.json` inside is a
+  read-only `{"disabled": true}` (from `pkgs/jail`), so every command starts
+  a private server for itself on a free loopback port (as `--standalone`
+  does) that ends with it, so a TUI's background shells end with the TUI
+  (from the source: the private server ends when its client's pipe closes;
+  not tried). The
+  host's service settings and its password stay outside. Why: the shared
+  jail and its one-off commands share the jail home but not their network
+  and PID namespaces, so their services would share one registration
+  (`~/.local/state/opencode/service.json`) while each listens in its own
+  namespace; opencode 2.3 stops a service whose registration another one
+  replaced (`cli/src/services/service-registration.ts`, checked every 5 s),
+  so they would stop each other, and `opencode service stop` would signal
+  a PID of another namespace. `opencode service start` fails inside (it
+  cannot store its password).
+- **Network**: the jail's own namespace ([jail.md](jail.md#network-and-d-bus)):
+  the host's service on `127.0.0.1:49374` is out of reach, and a server in
+  the jail on that port is not reachable from the host (the VM test runs
+  both at once). The model server is ordinary outbound traffic, which every
+  jail has (there is no egress allowlist), so nothing needs approving for
+  `qwenURL`: its host name must resolve (DNS, or `/etc/hosts`, which the
+  jail reads) and it must not be the workstation's own loopback. A model
+  served on the host's `127.0.0.1` is unreachable from every jail (`.jail`'s
+  `port` forwards only from the host into the jail): serve it on another
+  address of the host or on another machine.
+- **Rules**: `AGENTS.md` carries Claude Code's lines for jails
+  (`claude-code/jail.md`): when a port or a path outside the repository is
+  unreachable and `$JAIL` is set, edit `.jail` and tell the user.
+
+The jail VM test (`checks.jail`) starts opencode there against a fake Qwen
+on another test machine, named `qwen` in the host's `/etc/hosts`, with the
+generated config unchanged (`http://qwen:8000/v1`): the reply arrives, the
+request goes to `qwen:8000` for `Qwen/Qwen3.8-27B` with the personal rules
+and the jail lines, writing, removing and renaming the config files fail,
+no service registration appears, a `git push` tool call is blocked by
+policy, a second one-off of the same jail lists its sessions while the jail
+of a clone and the host list none, the host's service (running on its port
+meanwhile) is unreachable inside and keeps its PID, and once it stops, the
+host does not reach a server the jail runs on the same port.
 
 ## Check
 

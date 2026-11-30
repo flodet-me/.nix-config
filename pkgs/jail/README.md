@@ -13,10 +13,11 @@ repository.
 - **read-write:** the repository; its own `~/.cache`; the Claude Code and
   Codex logins; `~/brain/inbox`; the Nix daemon; `/dev/kvm`; the `rw` paths
   of an approved `.jail`.
-- **read-only:** `/nix`, `/etc`, the system; `~/brain`; your `~/.claude`
-  and `~/.codex` config; the `ro` paths of an approved `.jail`.
+- **read-only:** `/nix`, `/etc`, the system; `~/brain`; your `~/.claude`,
+  `~/.codex` and `~/.config/opencode` config; the `ro` paths of an approved
+  `.jail`.
 - **its own:** a home (`~/.local/share/jails/<name>/home`) with your
-  home-manager dotfiles linked in, its own Claude Code and Codex state,
+  home-manager dotfiles linked in, its own Claude Code, Codex and opencode state,
   `/tmp`, a network namespace.
 - **hidden:** the rest of `/home` (other repositories, documents, SSH and
   GPG keys), gpg-agent and SSH agent, the session bus except notifications,
@@ -74,9 +75,11 @@ jail help                      # every command, by task (also jail --help)
 
 ## Inside
 
-- Start `claude`, `codex` and `nvim` from the jail's shell. `$JAIL` is set;
-  codex runs with its jail profile (no sandbox or prompts of its own: the
-  jail is the boundary).
+- Start `claude`, `codex`, `opencode` and `nvim` from the jail's shell.
+  `$JAIL` is set; codex runs with its jail profile (no sandbox or prompts of
+  its own: the jail is the boundary); opencode runs without its background
+  service (each command its own server) and reaches its model server only
+  as outbound traffic, not on the host's `127.0.0.1`.
 - direnv loads the repository's `.envrc` (`use flake`) without
   `direnv allow`: the jail writes a whitelist for the repository into its own
   `~/.config/direnv/direnv.toml` on every start. On the host `direnv allow`
@@ -339,8 +342,9 @@ it prints. It also asks about `.jail` again. The cache of a jail from before
 
 - No GUI programs or GPU compute inside (no Wayland, X11 or `/sys`; with
   `containers`, only the jail's own cgroup).
-- Writes to your `~/.claude` and `~/.codex` config fail inside (settings
-  toggles, plugin installs, codex's trusted folders): change them outside.
+- Writes to your `~/.claude`, `~/.codex` and `~/.config/opencode` config
+  fail inside (settings toggles, plugin installs, codex's trusted folders,
+  `opencode service start`): change them outside.
 - A running jail keeps its `.jail` config, its home-manager files and its
   copy of host files that the host replaces (a login refreshed outside, a
   switch) until it restarts.
