@@ -1,50 +1,174 @@
 # opencode's agents, factory skill and global rules, generated from Claude
-# Code's files (../claude-code), so the two harnesses share one text
-# (docs/opencode.md, "Agents and skills"). The frontmatter is rebuilt in
-# opencode's V2 format; the body is kept, with Claude Code's tool names
-# replaced (`replace`) and a note on how the rest reads in opencode (`note`).
+# Code's files (../claude-code): one set of facts, rendered for a 27B model
+# (docs/opencode.md, "Agents and skills"; ADR 0011). The frontmatter is
+# rebuilt in opencode's V2 format; the body is read as Markdown blocks (a
+# bullet, numbered item or paragraph with its wrapped lines joined), blocks
+# that exist only for Claude Code are dropped or rewritten (`blocks`),
+# Claude Code's names and phrases replaced (`mapping`), and step-by-step
+# procedures (./qwen) appended. Every key must match its source, or the
+# evaluation fails: a changed source is noticed, never silently passed.
 { lib, model }:
 let
   claude = ../claude-code;
 
-  # Claude Code name -> opencode, in every generated text. checks.opencode
-  # fails on a Claude Code tool name left in the output; a name no source
-  # contains any more fails the evaluation (`unused`).
+  # Claude Code name or phrase -> opencode, in every generated text (after
+  # `blocks`, on joined lines). checks.opencode fails on a Claude Code tool
+  # name, plugin or language name left in the output.
   mapping = {
     "`run_in_background`" = "`background: true` (shell tool)";
     "SendMessage" = "the `subagent` tool with its `sessionID`";
     "die at 10 minutes" = "die at their timeout (2 minutes)";
     ".claude/agents/" = ".opencode/agents/";
     ".claude/skills/" = ".opencode/skills/";
+    # Codex, the brain (claude-obsidian), superpowers, impeccable and the
+    # `run` skill exist only in Claude Code: their phrases go
+    " The user has authorized Claude to consult Codex using the user's OpenAI subscription; this does not require another confirmation." =
+      "";
+    "external actions other than the authorized Codex consultation for personal coding" =
+      "external actions";
+    ": run superpowers' `brainstorming` only when I ask for it." = ".";
+    "Auto memory only for what the repo can't hold; a standing project rule goes into the project's CLAUDE.md instead." =
+      "A standing project rule goes into the project's CLAUDE.md.";
+    "open questions, brain drafts, risks" = "open questions, risks";
+    "If the goal smells like a known problem class, `/claude-obsidian:wiki-query quick: <question>` (the brain's hot.md is already in context). " =
+      "";
+    ", relevant brain lessons" = "";
+    ", brain drafts to ingest" = "";
+    "(Not the subagent `isolation` option: the factory needs its own branch name and path to resume.) " =
+      "";
+    "README, `run` skill or code" = "README or code";
+    "the `run` skill or Playwright MCP" = "Playwright MCP";
+    "Playwright, the `run` skill, or what" = "Playwright, or what";
+    "; in a project that enables impeccable, UI work goes through `/impeccable:impeccable` (keep `\"telemetry\": false` in its `.impeccable/config.json`)" =
+      "";
+    " and runs impeccable's audit" = "";
+    "5. Stop everything you started" = "4. Stop everything you started"; # step 4 was impeccable's
+    "with `superpowers:systematic-debugging`" = "with the debugging procedure below";
+    # the factory one item and one subagent at a time (ADR 0011)
+    " Two may be built in parallel only when they touch disjoint directories; merges and Gates still run one at a time." =
+      "";
+    "spawn `ux-reviewer` at the same time with the same" =
+      "spawn `ux-reviewer` after the reviewer has reported, with the same";
+    # no language or language tool: a project names its own
+    "`npm run dev`, http://localhost:5173" = "`<start command>`, http://localhost:<port>";
   };
   replace = lib.replaceStrings (lib.attrNames mapping) (lib.attrValues mapping);
-  sources = lib.concatMapStrings builtins.readFile (
-    [
-      (claude + "/personal.md")
-      (claude + "/skills/factory/SKILL.md")
-    ]
-    ++ map (a: claude + "/agents/${a}.md") agentNames
-  );
-  unused = lib.filter (from: !lib.hasInfix from sources) (lib.attrNames mapping);
+
+  # A block that contains the key -> null (dropped) or this block instead.
+  blocks = {
+    "/consult-codex" = null;
+    "claude-obsidian vault" = null;
+    "~/brain/inbox" = null;
+    "superpowers skills, don't invoke them" = null;
+    "/impeccable:impeccable audit" = null;
+    # no language or language tool: a project names its own
+    "Main: C# / .NET" =
+      "- Every project has a Nix dev shell (flake + direnv) with its own toolchain; the project's CLAUDE.md, AGENTS.md and docs name its language, tools and commands. Add a tool to that dev shell; never install one globally or with a language's own package manager.";
+    "`dotnet build`" =
+      "- The project's gate is green (its `## Factory` section in CLAUDE.md, else the build and test commands its CLAUDE.md, AGENTS.md or docs name, else `nix flake check`), new behavior has tests, docs and ADRs match the code.";
+  };
+
+  # Markdown -> lines: a bullet, numbered item or paragraph becomes one line
+  # (its wrapped lines joined), so a key matches however the source wraps;
+  # blank lines, headings, table rows and fenced code stay as they are.
+  joined =
+    text:
+    (lib.foldl'
+      (
+        acc: line:
+        let
+          fence = builtins.match " *```.*" line != null;
+          verbatim = acc.fenced || fence || line == "" || builtins.match "(#|\\||<!--).*" line != null;
+          start = builtins.match " *([-*]|[0-9]+\\.) .*" line != null;
+        in
+        {
+          fenced = if fence then !acc.fenced else acc.fenced;
+          open = !verbatim;
+          lines =
+            if acc.open && !verbatim && !start then
+              lib.init acc.lines ++ [ "${lib.last acc.lines} ${lib.trim line}" ]
+            else
+              acc.lines ++ [ line ];
+        }
+      )
+      {
+        fenced = false;
+        open = false;
+        lines = [ ];
+      }
+      (lib.splitString "\n" text)
+    ).lines;
+  # `blocks` applied, no two blank lines in a row
+  kept =
+    text:
+    lib.foldl'
+      (acc: line: if line == "" && acc != [ ] && lib.last acc == "" then acc else acc ++ [ line ])
+      [ ]
+      (
+        lib.concatMap (
+          line:
+          let
+            hit = lib.filter (k: lib.hasInfix k line) (lib.attrNames blocks);
+          in
+          if hit == [ ] then
+            [ line ]
+          else if blocks.${lib.head hit} == null then
+            [ ]
+          else
+            [ blocks.${lib.head hit} ]
+        ) (joined text)
+      );
+  render = text: replace (lib.concatStringsSep "\n" (kept text));
+
+  files = [
+    (claude + "/personal.md")
+    (claude + "/machine.md")
+    (claude + "/jail.md")
+    (claude + "/skills/factory/SKILL.md")
+  ]
+  ++ map (a: claude + "/agents/${a}.md") agentNames;
+  unusedBlocks = lib.filter (
+    k: !lib.any (f: lib.any (lib.hasInfix k) (joined (builtins.readFile f))) files
+  ) (lib.attrNames blocks);
+  unused = lib.filter (
+    from: !lib.any (f: lib.hasInfix from (lib.concatStringsSep "\n" (kept (builtins.readFile f)))) files
+  ) (lib.attrNames mapping);
   agentNames = [
     "implementer"
     "reviewer"
     "ux-reviewer"
   ];
 
+  # Step-by-step procedures in place of the superpowers skills Claude Code's
+  # agents preload, and the factory's linear checklist (ADR 0011).
+  procedures = {
+    implementer = [
+      "test-first"
+      "debugging"
+      "verify"
+    ];
+    reviewer = [ "verify" ];
+    ux-reviewer = [ ];
+    factory = [
+      "verify"
+      "factory"
+    ];
+  };
+  supplement =
+    name: lib.concatMapStrings (p: "\n" + builtins.readFile (./qwen + "/${p}.md")) procedures.${name};
+
+  # Only at the end of AGENTS.md, which every session and subagent gets.
   note = ''
     ## In opencode
 
-    This text is shared with Claude Code; in opencode it reads as follows.
+    What the names in these rules mean here:
 
     - Bash is the `shell` tool. A command that can take longer than 2 minutes (a Check, a Gate, a build) runs with
       `background: true`: you are notified when it ends, so do not poll it.
     - Spawning an agent by name (`implementer`, `reviewer`, `ux-reviewer`) is the `subagent` tool with `agent` set to
       that name and the whole brief in `prompt`. It runs in the background and reports each time it goes idle; a
       follow-up to it is the `subagent` tool again with its `sessionID`. A subagent cannot spawn subagents.
-    - Skills are loaded with the `skill` tool (`factory`). Claude Code's plugins and their skills and commands do not
-      exist here (superpowers, `/consult-codex`, `/claude-obsidian:*`, `/impeccable:*`, the `run` skill): follow the
-      rule's intent without them and say in your report what was skipped.
+    - Skills are loaded with the `skill` tool (`factory`).
     - Playwright MCP tools (`browser_resize`, `browser_take_screenshot`, ...) are called through the `execute` tool
       (Code Mode), by the exact path its tool catalog shows.
     - A project's `CLAUDE.md` (its rules, its `## Factory` section) applies here too: read it, opencode loads only
@@ -121,7 +245,7 @@ let
         "model"
         "maxTurns"
         "disallowedTools"
-        "skills" # superpowers' skills: no such skills in opencode (`note`)
+        "skills" # superpowers' skills: ./qwen procedures instead (`procedures`)
       ] (lib.attrNames f);
       denied = lib.unique (
         map (
@@ -163,8 +287,8 @@ let
         permissions: ${json permissions}
         ---
 
-        ${note}
-        ${replace src.body}'';
+        ${render src.body}
+        ${supplement name}'';
 
   skill =
     name:
@@ -172,28 +296,47 @@ let
       file = claude + "/skills/${name}/SKILL.md";
       src = split file;
       header = lib.head (lib.splitString "\n---\n" (builtins.readFile file));
+      body = render src.body;
+      # the factory checklist quotes the skill: each `...` it holds must still
+      # be in the skill's text, unless it is opencode's own
+      own = [
+        "AGENTS.md"
+        "subagent"
+        "sessionID"
+        "$logs/gate-main.log"
+        "$logs/<item>-check.log"
+        "blocking" # the reviewers' mark
+        "blocked" # an item's status
+      ];
+      quoted = lib.filter lib.isList (builtins.split "`([^`]+)`" (builtins.readFile ./qwen/factory.md));
+      stale = lib.filter (q: !lib.hasInfix "`${q}`" body && !lib.elem q own) (map lib.head quoted);
     in
+    assert lib.assertMsg (
+      name != "factory" || stale == [ ]
+    ) "opencode: qwen/factory.md quotes ${toString stale}, which the factory skill no longer contains";
     ''
       ${replace header}
       ---
 
-      ${note}
-      ${replace src.body}'';
+      ${body}
+      ${supplement name}'';
 in
 assert lib.assertMsg (
   unused == [ ]
 ) "opencode: mapping for ${toString unused}, which no Claude Code file contains";
+assert lib.assertMsg (
+  unusedBlocks == [ ]
+) "opencode: blocks rule for ${toString unusedBlocks}, which no Claude Code file contains";
 {
   agents = lib.genAttrs agentNames agent;
   # consult-codex is Claude Code's only (Codex is authorized for Claude)
   skills = lib.genAttrs [ "factory" ] skill;
   # personal, this machine, what to do in a repository jail (Claude Code's rules)
   rules =
-    replace (builtins.readFile (claude + "/personal.md"))
-    + "\n"
-    + replace (builtins.readFile (claude + "/machine.md"))
-    + "\n"
-    + replace (builtins.readFile (claude + "/jail.md"))
-    + "\n"
+    lib.concatMapStrings (f: render (builtins.readFile (claude + "/${f}")) + "\n") [
+      "personal.md"
+      "machine.md"
+      "jail.md"
+    ]
     + note;
 }

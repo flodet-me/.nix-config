@@ -28,6 +28,48 @@ done
 [ -f "$tree/skills/factory/SKILL.md" ] || fail "no factory skill"
 claude_only=$(grep -RnoE 'mcp__[a-z_]*|subagent_type|SendMessage|run_in_background|Agent tool|\.claude/(agents|skills)|10 minutes' "$tree/agents" "$tree/skills" "$tree/AGENTS.md" || true)
 [ -z "$claude_only" ] || fail "Claude Code names in the generated files: $claude_only"
+
+# from-claude.nix: what exists only in Claude Code is dropped, not negated in
+# a note; language details come from each project (a rule whose key no
+# longer matches its source fails the evaluation, before this check runs)
+texts=("$rules" "$tree"/agents/*.md "$tree/skills/factory/SKILL.md")
+echo "==> generated texts: no Claude-only names, no language names"
+# shellcheck disable=SC2016 # literal backticks
+plugins=$(grep -noiE 'codex|superpowers|obsidian|impeccable|brain|auto memory|`run` skill|`isolation` option' "${texts[@]}" || true)
+[ -z "$plugins" ] || fail "Claude-only names in the generated texts: $plugins"
+# languages and their tools as whole words, any case; Nix (the machine) is allowed
+languages='rust|rustc|cargo|clippy|rustfmt|dotnet|\.net|asp\.net|c#|csharp|f#|nuget|msbuild|typescript|javascript|npm|npx|pnpm|yarn|node|nodejs|node\.js|deno|python3?|pip|pytest|golang|java|kotlin|gradle|maven|ruby|php|haskell|elixir'
+named=$(grep -noiE "(^|[^[:alnum:]_])($languages)([^[:alnum:]_]|\$)" "${texts[@]}" || true)
+[ -z "$named" ] || fail "language names in the generated texts: $named"
+
+echo "==> step-by-step procedures (opencode/qwen) in the right texts"
+for want in \
+  "agents/implementer.md:test first;debugging;verify before reporting:the factory, step by step" \
+  "agents/reviewer.md:verify before reporting:test first;debugging;the factory, step by step" \
+  "agents/ux-reviewer.md::test first;debugging;verify before reporting;the factory, step by step" \
+  "skills/factory/SKILL.md:verify before reporting;the factory, step by step:test first;debugging" \
+  "AGENTS.md::test first;debugging;verify before reporting;the factory, step by step"; do
+  IFS=: read -r file present absent <<<"$want"
+  IFS=";" read -ra list <<<"$present"
+  for p in "${list[@]}"; do
+    grep -qxF "## Procedure: $p" "$tree/$file" || fail "$file: no procedure \"$p\""
+  done
+  IFS=";" read -ra list <<<"$absent"
+  for p in "${list[@]}"; do
+    ! grep -qxF "## Procedure: $p" "$tree/$file" || fail "$file: procedure \"$p\" does not belong there"
+  done
+done
+
+# what a session starts with must leave most of the context for the work
+# (opencode's own prompt and tools, files, output, its compaction margin):
+# rules + the largest agent + the factory skill (never all in one session,
+# so an upper bound), at bytes/4 tokens, within a fifth of the context
+echo "==> size: rules, largest agent and factory skill within 20% of the context"
+context=$(jq -r --arg m "$model" '.providers.qwen.models[$m].limit.context' "$config")
+largest=$(for f in "$tree"/agents/*.md; do wc -c <"$f"; done | sort -n | tail -n 1)
+tokens=$((($(wc -c <"$rules") + largest + $(wc -c <"$tree/skills/factory/SKILL.md")) / 4))
+echo "$tokens tokens of a $context-token context"
+[ "$tokens" -le $((context / 5)) ] || fail "$tokens tokens exceed 20% of the $context-token context"
 python3 -I -c '
 import json, sys, jsonschema
 schema, config = (json.load(open(p)) for p in sys.argv[1:])
