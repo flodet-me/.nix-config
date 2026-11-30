@@ -231,33 +231,25 @@
           [ "$status" = 0 ] && touch $out
           exit $status
         '';
-        # Neovim's cheat sheet with the desktop's home-manager config (docs/neovim.md).
+        # Neovim with the desktop's home-manager config: the cheat sheets, editing, git, formatting,
+        # a project's hooks (language server, debugger, tests, build) with fakes (docs/neovim.md).
         neovim =
           let
             hm = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
           in
-          pkgs.runCommandCC "neovim-check"
+          pkgs.runCommand "neovim-check"
             {
               # git: gitsigns stops at a "Press ENTER" prompt without it;
-              # cargo, rustc, lldb (and cc, runCommandCC): the debugger test's Rust project;
-              # treefmt, stylua, nixfmt, rustfmt, typos-lsp, markdownlint-cli2: what a project's dev shell brings;
-              # curl: crates.nvim's, offline in the sandbox
+              # treefmt, stylua, nixfmt, typos-lsp, markdownlint-cli2: what a project's dev shell brings
               nativeBuildInputs = [
                 pkgs.tmux
                 pkgs.git
-                pkgs.cargo
-                pkgs.rustc
-                pkgs.lldb
                 pkgs.treefmt
                 pkgs.stylua
                 pkgs.nixfmt
-                pkgs.rustfmt
                 pkgs.typos-lsp
                 pkgs.markdownlint-cli2
-                pkgs.curl
               ];
-              # rust-analyzer finds the standard library here (as in a Rust dev shell)
-              RUST_SRC_PATH = pkgs.rustPlatform.rustLibSrc;
             }
             ''
               export HOME=$TMPDIR/home
@@ -266,8 +258,7 @@
               ln -s ${hm.xdg.dataFile."nvim/site/pack/hm".source} $XDG_DATA_HOME/nvim/site/pack/hm
               cd $TMPDIR
               timeout 300 bash ${./home/flodet/_shared/components/neovim/test.sh} \
-                ${hm.programs.neovim.finalPackage}/bin/nvim ${hm.xdg.configFile."nvim/init.lua".source} \
-                ${pkgs.rust-analyzer}/bin
+                ${hm.programs.neovim.finalPackage}/bin/nvim ${hm.xdg.configFile."nvim/init.lua".source}
               touch $out
             '';
         # A project's Neovim plugins from its dev shell (NVIM_PROJECT_PACKS), with a dummy pack (docs/neovim.md).

@@ -362,17 +362,15 @@ require('blink.cmp').setup({
 })
 vim.lsp.config('*', { capabilities = require('blink.cmp').get_lsp_capabilities() })
 
--- Language servers. Definitions come from nvim-lspconfig; a server is enabled
--- once its binary is on PATH, so adding it to a dev shell is all a project
--- needs. Neovim's defaults: K hover, grn rename, gra code action, [d ]d
+-- Language servers. Definitions come from nvim-lspconfig; a server of this
+-- list is enabled once its binary is on PATH, so adding it to a dev shell is
+-- all a project needs. A project enables others in its .nvim.lua
+-- (vim.lsp.enable), language packs too (docs/neovim.md). Neovim's defaults: K hover, grn rename, gra code action, [d ]d
 -- diagnostics; grr, gri, gO and gd open fzf-lua's lists (LspAttach below).
 local servers = {
   nixd = 'nixd',
   lua_ls = 'lua-language-server',
   bashls = 'bash-language-server',
-  -- rust-analyzer: rustaceanvim starts it (Rust, at the end)
-  roslyn_ls = 'roslyn-language-server',
-  ts_ls = 'typescript-language-server',
   basedpyright = 'basedpyright-langserver',
   ruff = 'ruff',
   clangd = 'clangd',
@@ -432,22 +430,6 @@ vim.api.nvim_create_autocmd('LspAttach', {
     if client:supports_method('textDocument/codeLens') then
       map('n', '<leader>cl', vim.lsp.codelens.run, opts('Run the code lens of the line'))
     end
-    if client.name == 'rust-analyzer' then -- rustaceanvim's :RustLsp
-      require('which-key').add({ { '<leader>r', group = 'Rust', buffer = ev.buf } })
-      local function rust(key, cmd, desc)
-        map('n', '<leader>r' .. key, function()
-          vim.cmd.RustLsp(cmd)
-        end, opts(desc))
-      end
-      rust('r', 'runnables', 'Run (cargo run, examples, benches)')
-      rust('t', 'testables', 'Tests (in a terminal)')
-      rust('d', 'debuggables', 'Debug (the targets rust-analyzer lists)')
-      rust('m', 'expandMacro', 'Expand the macro')
-      rust('e', 'explainError', 'Explain the error (rustc --explain)')
-      rust('x', 'renderDiagnostic', 'The error as cargo prints it')
-      rust('c', 'openCargo', 'Open Cargo.toml')
-      rust('p', 'parentModule', 'Parent module')
-    end
   end,
 })
 -- Code lenses (above functions: run, debug, references) where a server has them
@@ -459,9 +441,7 @@ vim.lsp.codelens.enable(true)
 -- matches stays as it is. Elsewhere the language server formats, on save only
 -- with `vim.g.format_on_save = true`. treefmt gets a copy of the buffer next to
 -- the file (.conform.<n>.<name>), whose name its excludes miss: whether it
--- formats the file is asked first, for the real path. Rust goes to
--- rust-analyzer, else rustfmt on stdin: rustfmt on a copy follows `mod x;`
--- (it rewrites the child modules on disk).
+-- formats the file is asked first, for the real path.
 local conform = require('conform')
 local copies = {} -- treefmt's copies (path -> buffer), for the cleanup at exit
 
@@ -502,7 +482,7 @@ local function format_opts(buf, saving)
   if saving and on == false then
     return nil
   end
-  local opts = { timeout_ms = 5000 } -- dotnet format takes over a second
+  local opts = { timeout_ms = 5000 } -- some formatters take over a second
   local root = treefmt_root(buf)
   if root then
     return treefmt_formats(vim.api.nvim_buf_get_name(buf), root, true) and opts or nil
@@ -515,7 +495,7 @@ local function format_opts(buf, saving)
 end
 
 conform.setup({
-  formatters_by_ft = { _ = { 'treefmt' }, rust = { 'rustfmt', lsp_format = 'prefer' } },
+  formatters_by_ft = { _ = { 'treefmt' } },
   default_format_opts = { lsp_format = 'fallback' },
   formatters = {
     treefmt = {
@@ -685,11 +665,10 @@ vim.api.nvim_create_autocmd('CursorHold', {
 })
 
 -- Debugging: nvim-dap with nvim-dap-view (opens with a session, stays after
--- it; values of variables inline). F5 builds the project and starts it
--- under the debugger: Rust with cargo and lldb-dap, C# with dotnet and
--- netcoredbg. The debuggers come from the project's dev shell (`lldb`,
--- `netcoredbg`), like the language servers. More configurations:
--- .vscode/launch.json, or require('dap').configurations.<filetype> in .nvim.lua.
+-- it; values of variables inline). F5 starts a configuration: from the
+-- project's .nvim.lua (require('dap').adapters.<name> and
+-- .configurations.<filetype>, a language pack's) or .vscode/launch.json.
+-- The debuggers come from the project's dev shell, like the language servers.
 local dap = require('dap')
 require('dap-view').setup({
   auto_toggle = 'open', -- stays after the program ended, with its output; Space dv hides it
@@ -712,72 +691,6 @@ vim.fn.sign_define('DapBreakpointCondition', { text = '◆', texthl = 'Diagnosti
 vim.fn.sign_define('DapBreakpointRejected', { text = '○', texthl = 'DiagnosticWarn' })
 vim.fn.sign_define('DapStopped', { text = '▶', texthl = 'DiagnosticWarn', linehl = 'Visual' })
 
--- Runs `cmd` in the project (inside nvim-dap's coroutine, so the editor stays
--- responsive) and returns the program it built, one of programs(stdout);
--- asks when there are several, dap.ABORT when the build fails or a tool is
--- missing.
-local function build(cmd, programs, debugger)
-  for _, tool in ipairs({ cmd[1], debugger }) do
-    if vim.fn.executable(tool) == 0 then
-      vim.notify(tool .. " is not on PATH: add it to the project's dev shell (flake.nix)", vim.log.levels.ERROR)
-      return dap.ABORT
-    end
-  end
-  local co = coroutine.running()
-  vim.notify(table.concat(cmd, ' '))
-  vim.system(cmd, { text = true }, function(r)
-    vim.schedule(function()
-      coroutine.resume(co, r)
-    end)
-  end)
-  local r = coroutine.yield()
-  if r.code ~= 0 then
-    -- cargo's errors are on stderr (stdout: JSON), dotnet's on stdout
-    local out = vim.split(vim.trim(r.stderr ~= '' and r.stderr or r.stdout), '\n')
-    vim.notify(
-      table.concat(cmd, ' ') .. ' failed:\n' .. table.concat(vim.list_slice(out, math.max(1, #out - 20)), '\n'),
-      vim.log.levels.ERROR
-    )
-    return dap.ABORT
-  end
-  local found = programs(r.stdout)
-  if #found == 0 then
-    vim.notify(table.concat(cmd, ' ') .. ' built no program', vim.log.levels.ERROR)
-    return dap.ABORT
-  end
-  return require('dap.ui').pick_if_many(found, 'Program:', function(p)
-    return vim.fn.fnamemodify(p, ':~:.')
-  end) or dap.ABORT
-end
-
--- cargo's JSON messages: the executables it built
-local function cargo_programs(out)
-  local found = {}
-  for line in vim.gsplit(out, '\n', { trimempty = true }) do
-    local ok, msg = pcall(vim.json.decode, line)
-    if ok and type(msg) == 'table' and msg.reason == 'compiler-artifact' and type(msg.executable) == 'string' then
-      table.insert(found, msg.executable)
-    end
-  end
-  return found
-end
-
--- dotnet build's "Project -> /path/Project.dll" lines
-local function dotnet_programs(out)
-  local found = {}
-  for line in vim.gsplit(out, '\n', { trimempty = true }) do
-    local dll = line:match('%->%s+(/.+%.dll)%s*$')
-    -- a program has a runtimeconfig.json next to it, a class library doesn't
-    if dll and vim.uv.fs_stat((dll:gsub('%.dll$', '.runtimeconfig.json'))) then
-      table.insert(found, dll)
-    end
-  end
-  return found
-end
-
--- Both write the program's output to the REPL tab (no terminal: lldb would
--- stop on every SIGWINCH of it), so a program can't read input yet.
-dap.adapters.lldb = { type = 'executable', command = 'lldb-dap', name = 'lldb' }
 -- launch.json entries that need VS Code (its tasks, its SSH transport, e.g.
 -- the ones `winvm vscode setup` writes) would start without that here: skip them
 local launch_json = dap.providers.configs['dap.launch.json']
@@ -786,44 +699,6 @@ dap.providers.configs['dap.launch.json'] = function(bufnr)
     return not (c.preLaunchTask or c.pipeTransport)
   end, launch_json(bufnr))
 end
-dap.adapters.coreclr = { type = 'executable', command = 'netcoredbg', args = { '--interpreter=vscode' } }
-dap.configurations.rust = {
-  {
-    name = 'Build and debug',
-    type = 'lldb',
-    request = 'launch',
-    cwd = '${workspaceFolder}',
-    program = function()
-      return build({ 'cargo', 'build', '--message-format=json-render-diagnostics' }, cargo_programs, 'lldb-dap')
-    end,
-  },
-  {
-    name = 'Build and debug the tests',
-    type = 'lldb',
-    request = 'launch',
-    cwd = '${workspaceFolder}',
-    program = function()
-      return build(
-        { 'cargo', 'test', '--no-run', '--message-format=json-render-diagnostics' },
-        cargo_programs,
-        'lldb-dap'
-      )
-    end,
-  },
-}
-dap.configurations.cs = {
-  {
-    name = 'Build and debug',
-    type = 'coreclr',
-    request = 'launch',
-    cwd = '${workspaceFolder}',
-    program = function()
-      -- -tl:off: the classic logger, whose "->" lines name the built files
-      return build({ 'dotnet', 'build', '-nologo', '-tl:off' }, dotnet_programs, 'netcoredbg')
-    end,
-  },
-}
-
 -- Keys as in Visual Studio, and under Space d (which-key lists them).
 -- Terminals send Shift-F5 / Shift-F11 as F17 / F23 too.
 local function debug_keys(keys, fn, desc)
@@ -850,105 +725,10 @@ debug_keys({ '<leader>dl' }, dap.run_last, 'Debug: run the last again')
 debug_keys({ '<leader>dv' }, '<cmd>DapViewToggle<cr>', 'Debug: show / hide the panel')
 debug_keys({ '<leader>dw' }, '<cmd>DapViewWatch<cr>', 'Debug: watch the word')
 
--- Rust: rustaceanvim starts rust-analyzer (in place of nvim-lspconfig's
--- rust_analyzer) with the client commands its code lenses (Run, Debug) and
--- Space r need. A project's .nvim.lua configures it with
--- vim.lsp.config('rust-analyzer', ...) or nvim-lspconfig's name rust_analyzer,
--- whose settings are merged in when it starts; rustaceanvim picks clippy for
--- `check` when cargo-clippy is on PATH. Debugging stays with lldb-dap and the
--- F5 configurations above: none are added from rust-analyzer's targets.
-vim.g.rustaceanvim = {
-  tools = { test_executor = 'neotest' }, -- test lenses and :RustLsp testables
-  server = {
-    settings = function(root, settings)
-      local bridged = vim.lsp.config.rust_analyzer
-      settings = vim.tbl_deep_extend('force', bridged and bridged.settings or {}, settings)
-      return require('rustaceanvim.config.server').load_rust_analyzer_settings(root, { default_settings = settings })
-    end,
-  },
-  dap = {
-    adapter = dap.adapters.lldb, -- not codelldb, not from mason
-    -- no console = 'integratedTerminal' (lldb would stop on its SIGWINCH)
-    configuration = { name = 'Rust (rust-analyzer)', type = 'lldb', request = 'launch' },
-    autoload_configurations = false, -- it would cargo build each target for F5's list
-  },
-}
-
--- Cargo.toml (crates.nvim): versions inline, fetched from crates.io (offline
--- they stay at "Loading"); completion and K through its in-process language
--- server, which blink.cmp's LSP source reads.
-local crates = require('crates')
-crates.setup({
-  lsp = {
-    enabled = true,
-    completion = true,
-    hover = true,
-    actions = true,
-    on_attach = function(_, buf)
-      require('which-key').add({ { '<leader>r', group = 'Rust', buffer = buf } })
-      map('n', '<leader>ru', crates.update_crate, { buffer = buf, desc = 'Update the crate (newest in its range)' })
-      map('n', '<leader>rU', crates.upgrade_crate, { buffer = buf, desc = 'Upgrade the crate (newest version)' })
-      map('n', '<leader>rv', crates.show_versions_popup, { buffer = buf, desc = 'Versions of the crate' })
-    end,
-  },
-})
-
--- C# (easy-dotnet.nvim): a test runner and the dotnet commands of a
--- solution, through its server EasyDotnet (pkgs/easydotnet, on nvim's PATH;
--- it runs on the dev shell's dotnet). Nix cut out its self-install
--- (default.nix). roslyn_ls (above) stays the C# language server: easy-dotnet's
--- own Roslyn client is off, and so is its .csproj server. Tests run through
--- neotest too (Space t, below); Space n t opens its runner window.
-require('easy-dotnet').setup({
-  lsp = { enabled = false, suggest_updates = false },
-  projx_lsp = { enabled = false },
-  -- would fill an empty .cs file with a namespace and a class (or a class
-  -- made from JSON in the clipboard): nothing is written that you didn't type
-  auto_bootstrap_namespace = { enabled = false },
-  picker = 'fzf',
-  test_runner = {
-    -- the server starts at first use: by then direnv has loaded the dev shell
-    auto_start_testrunner = false,
-    neotest_integration = true, -- no signs and keys of its own in the code
-    -- in its window, without Space: Space d and Space g are groups here
-    mappings = {
-      run = { lhs = 'r' },
-      run_all = { lhs = 'R' },
-      debug_test = { lhs = 'd' },
-      go_to_file = { lhs = 'gf' },
-      peek_stacktrace = { lhs = 'p' },
-      get_build_errors = { lhs = 'e' },
-    },
-  },
-})
--- its F5 entry (a launch profile through its server) would make F5 ask every
--- time; its debug adapter, which the runner's d uses, stays
-dap.configurations.cs = vim.tbl_filter(function(c)
-  return c.name ~= 'easy-dotnet'
-end, dap.configurations.cs)
-local function dotnet_keys(ev)
-  require('which-key').add({ { '<leader>n', group = '.NET', buffer = ev.buf } })
-  for key, cmd in pairs({
-    t = { 'testrunner', 'Test runner' },
-    r = { 'run', 'Run a project' },
-    a = { 'add package', 'Add a NuGet package' },
-    s = { 'secrets', 'User secrets' },
-    n = { '', 'Every :Dotnet command' },
-  }) do
-    map('n', '<leader>n' .. key, '<cmd>Dotnet ' .. cmd[1] .. '<cr>', { buffer = ev.buf, desc = cmd[2] })
-  end
-end
-vim.api.nvim_create_autocmd('FileType', { pattern = { 'cs', 'fsharp', 'razor' }, callback = dotnet_keys })
-vim.api.nvim_create_autocmd(
-  'BufEnter',
-  { pattern = { '*.csproj', '*.fsproj', '*.sln', '*.slnx' }, callback = dotnet_keys }
-)
-
--- Tests (neotest), one adapter per language: Rust's comes from rustaceanvim
--- (rust-analyzer finds the tests), C#'s from easy-dotnet (its server finds
--- them). After vim.g.rustaceanvim and nvim-dap: loading the adapter reads both.
+-- Tests (neotest): no adapter here; a project's .nvim.lua adds its own with
+-- require('neotest').setup_project(root, { adapters = { ... } }) (a language pack's).
 local neotest = require('neotest')
-neotest.setup({ adapters = { require('rustaceanvim.neotest'), require('easy-dotnet.neotest') } })
+neotest.setup({ adapters = {} })
 require('which-key').add({ { '<leader>t', group = 'Tests' } })
 local function tests(key, fn, desc)
   map('n', '<leader>t' .. key, fn, { desc = desc })
@@ -983,20 +763,10 @@ end, 'Output panel')
 -- the project's check in a terminal split (long output, colours, the tools'
 -- own formats); Space m s stops either. A project sets the shell commands in
 -- .nvim.lua: vim.g.build_cmd, vim.g.check_cmd and the build's errorformat
--- vim.g.build_efm (vim.b.* wins). Else the nearest marker above the file picks
--- them (in one directory the first in this list), with the errorformat of
--- Neovim's :compiler for it (else the global 'errorformat').
+-- vim.g.build_efm (vim.b.* wins; else the global 'errorformat'). Else the
+-- nearest marker above the file picks them (in one directory the first in
+-- this list).
 local projects = {
-  { 'Cargo.toml', build = 'cargo build', check = 'cargo test', compiler = 'cargo' },
-  {
-    function(name)
-      return name:match('%.slnx?$') ~= nil or name:match('%.csproj$') ~= nil
-    end,
-    -- the classic logger (-tl:off), each error once (NoSummary)
-    build = 'dotnet build -nologo -tl:off -consoleloggerparameters:NoSummary',
-    check = 'dotnet test',
-    compiler = 'dotnet',
-  },
   -- before flake.nix: a flake next to a Makefile is often only its dev shell
   { 'Makefile', build = 'make', check = 'make check' },
   { 'flake.nix', build = 'nix build', check = 'nix flake check' },
@@ -1011,39 +781,19 @@ end
 local function project(kind)
   local root = vim.fs.root(here(), function(name)
     return vim.iter(projects):any(function(p)
-      return type(p[1]) == 'function' and p[1](name) or p[1] == name
+      return p[1] == name
     end)
   end)
   local found = root and vim.iter(projects):find(function(p)
     return vim.fs.root(here(), p[1]) == root
   end)
-  if found and found.compiler == 'cargo' and vim.fn.executable('cargo') == 1 then
-    -- cargo prints paths relative to its workspace's root
-    local r = vim
-      .system({ 'cargo', 'locate-project', '--workspace', '--message-format', 'plain' }, { cwd = root })
-      :wait()
-    if r.code == 0 then
-      root = vim.fs.dirname(vim.trim(r.stdout))
-    end
-  end
-  return vim.b[kind .. '_cmd'] or vim.g[kind .. '_cmd'] or (found and found[kind]), root or vim.fn.getcwd(), found
-end
-
--- the errorformat :compiler name sets (in a scratch buffer: the file's own stays)
-local function compiler_efm(name)
-  local buf, efm = vim.api.nvim_create_buf(false, true), nil
-  vim.api.nvim_buf_call(buf, function()
-    vim.cmd.compiler(name)
-    efm = vim.bo.errorformat
-  end)
-  vim.api.nvim_buf_delete(buf, { force = true })
-  return efm
+  return vim.b[kind .. '_cmd'] or vim.g[kind .. '_cmd'] or (found and found[kind]), root or vim.fn.getcwd()
 end
 
 local build -- the running build (vim.system), in its own process group
 local function stop_build()
   if build then
-    vim.uv.kill(-build.pid, 'sigterm') -- the group: sh, cargo, rustc
+    vim.uv.kill(-build.pid, 'sigterm') -- the group: sh and the compilers it started
     build = nil
     return true
   end
@@ -1052,21 +802,18 @@ end
 vim.api.nvim_create_autocmd('VimLeavePre', { callback = stop_build })
 
 local function run_build()
-  local cmd, root, p = project('build')
+  local cmd, root = project('build')
   if not cmd then
     vim.notify('Nothing to build here: set vim.g.build_cmd in .nvim.lua', vim.log.levels.WARN)
     return
   end
   stop_build() -- building again replaces a running build
-  local efm = vim.b.build_efm
-    or vim.g.build_efm
-    or (p and p.compiler and compiler_efm(p.compiler))
-    or vim.go.errorformat
+  local efm = vim.b.build_efm or vim.g.build_efm or vim.go.errorformat
   local start = vim.uv.hrtime()
   vim.notify('Building: ' .. cmd)
   local proc
-  -- one stream in the order it was written (cargo's errors are on stderr, dotnet's on stdout)
-  local opts = { cwd = root, text = true, detach = true, env = { CARGO_TERM_COLOR = 'never' } }
+  -- one stream in the order it was written (compilers write errors to either)
+  local opts = { cwd = root, text = true, detach = true }
   proc = vim.system({ 'sh', '-c', 'exec 2>&1\n' .. cmd }, opts, function(r)
     vim.schedule(function()
       vim.api.nvim_exec_autocmds('User', { pattern = 'BuildFinished' })
@@ -1082,7 +829,7 @@ local function run_build()
       if r.code ~= 0 and not vim.iter(vim.fn.getqflist()):any(function(e)
         return e.bufnr > 0
       end) then
-        -- no error at a position (dotnet restore, MSBuild, a missing tool): the output as it is
+        -- no error at a position (a failed restore, a missing tool): the output as it is
         vim.fn.setqflist({}, 'r', { title = cmd, lines = lines, efm = '%+G%.%#' })
       end
       if r.code == 0 then
