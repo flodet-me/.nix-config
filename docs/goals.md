@@ -223,7 +223,7 @@ command, formatter) are tested with language-free fakes. `pkgs/winvm` (a Windows
 | P1   | Extension points in Neovim, Claude Code, opencode; check with a dummy pack; ADR              | done   | 1414dce           |
 | P2   | Language packs in the templates repo (rust, dotnet, web), with their tests                   | done   | templates 1a57b8b |
 | P3a  | Remove the language tooling from Neovim (plugins, EasyDotnet, init.lua, tests, check inputs) | open   |                   |
-| P3b  | Claude Code LSP plugins opt-in, servers out; language lines out of the shared rules          | open   |                   |
+| P3b  | Claude Code LSP plugins opt-in, servers out; language lines out of the shared rules          | done   | 8b69451           |
 
 ## G-21 Tune the three coding agents: Claude Code, Codex, opencode with Qwen (status: open)
 
