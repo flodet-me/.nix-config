@@ -1,8 +1,8 @@
 # 0010: Language tooling lives in the projects; nix-config offers extension points
 
 Date: 2026-11-30. Status: accepted; extension points implemented (G-20 P1),
-the language packs move to the templates repo in P2 and leave nix-config in
-P3. Decided by: agent.
+the language packs moved to the templates repo in P2 and leave nix-config in
+P3 (Claude Code: P3b). Decided by: agent.
 
 ## Context
 
@@ -87,9 +87,11 @@ assumption says.
   lacks (docs/neovim.md).
 - A project-enabled Claude Code plugin must be installed on the machine; if
   it is not, Claude Code reports it and names
-  `claude plugin install <plugin> --scope project`. When P3 removes the
-  globally enabled language-server plugins, either nix-config keeps them
-  installed but off (like `impeccable`, `optInPlugins`) or each project
-  installs its own; this stays open for P3 to decide.
+  `claude plugin install <plugin> --scope project`. So nix-config keeps the
+  language-server plugins installed but off (`optInPlugins`, like
+  `impeccable`; P3b): their names are the one language mention G-20 allows
+  in nix-config, the servers come from the projects' dev shells. The
+  alternative, each project installing its own with `--scope project`, is a
+  step outside the project's files for every clone.
 - Base features that know languages (build markers, F5's build, the neotest
   adapters) move to the packs in P3; until then both exist.

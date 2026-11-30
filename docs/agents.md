@@ -174,7 +174,7 @@ spawn (listings and instructions repeat in each).
 | claude-obsidian                               | listing 5,730 (15) + agents 942 (3) + hot.md 697 | 6,672 / 6,672                    | 20,713   | cut skills                         |
 | ponytail                                      | listing 1,750 (6) + hook 3,231                   | 1,750 + 2,860 / 1,750            | 11,341   | keep, cut 2 skills                 |
 | frontend-slides                               | listing 347                                      | 347 / 347                        | 1,041    | keep (cheap) or opt-in per project |
-| rust-analyzer-lsp, typescript-lsp, csharp-lsp | 0 (the LSP tool is deferred)                     | 0                                | 0        | move to projects (Generic)         |
+| rust-analyzer-lsp, typescript-lsp, csharp-lsp | 0 (the LSP tool is deferred)                     | 0                                | 0        | done: opt-in (G-20 P3b)            |
 | impeccable                                    | 0 (off; projects enable it)                      | 0                                | 0        | keep opt-in                        |
 | Playwright MCP                                | 880 of deferred names                            | 880 / 880                        | ~2,600   | keep                               |
 | graphify                                      | `CLAUDE.md` 227; skill `user-invocable-only`     | 227 / 227                        | 681      | keep                               |
@@ -214,7 +214,8 @@ spawn (listings and instructions repeat in each).
   and their binaries (`claude-code/default.nix:33-36`, `:259-261`) are global.
   The Generic line wants language tooling from the projects: move them to
   `optInPlugins` and the projects' `.claude/settings.json` and dev shells
-  (ADR 0010 already brings language servers from the dev shell).
+  (ADR 0010 already brings language servers from the dev shell). Done in
+  G-20 P3b.
 - **Not plugins, but the largest items:** the built-in Artifact tool's schema
   is 36,933 bytes (~9,200 tokens) in the session and every implementer and
   reviewer spawn, a third of a spawn's fixed cost, and no implementer or
@@ -298,7 +299,14 @@ language, framework or language tool. Found (2026-11-30):
 | generated `opencode/agents/ux-reviewer.md`                 | 113, 134, 163–166                                           | the `ux-reviewer.md` lines                                   |
 | superpowers `test-driven-development/SKILL.md` (preloaded) | 76, 95, 97, 118, 135, 151, 173, 187–188, 261, 270, 275, 286 | TypeScript code, jest, `npm test`, `pytest`, `cargo test`    |
 
-To decide (not a project's language, but named):
+All of these but the ux-reviewer's and the superpowers lines are gone (G-20
+P3b): the rules now say the project's CLAUDE.md, AGENTS.md and docs name its
+language, tools and commands; the three plugins stay only in `optInPlugins`,
+their servers come from the projects. `checks.scripts` (`claude-generic-test`)
+fails on a language name in Claude Code's and Codex's shared texts and
+settings, with `checks.opencode`'s word list and exemption.
+
+Decided (G-20 P3b; not a project's language, but named), they stay:
 
 - Nix, the machine's package manager: `personal.md:15` (the dev shell),
   `:23` (NixOS, nix-ld), `:84` ("in Nix: options with types and
@@ -309,7 +317,7 @@ To decide (not a project's language, but named):
   `~/.codex/AGENTS.md:11` plus its `machine.md` part. The dev shell and
   `machine.md` are facts about this machine (every project has a Nix dev
   shell); in the module rule, the gate list and consult-codex Nix is a
-  language detail.
+  language detail, but of every project (each has a flake), so it stays.
 - Neovim's `.nvim.lua` (`personal.md:21–22`, `codex/AGENTS.md:9`, generated
   `opencode/AGENTS.md:21–22`): the editor's project file, not a language;
   a machine fact.
@@ -318,12 +326,14 @@ To decide (not a project's language, but named):
   Playwright, the web driver; both are driver details, not project languages.
   W1 decides whether they move into the drivers' docs.
 - "panics" (`personal.md:81`, generated `opencode/AGENTS.md:81`), a Rust and
-  Go word in "no exceptions or panics as control flow".
+  Go word in "no exceptions or panics as control flow": the general term
+  for an abort, as "exceptions" is; it stays.
 - Playwright, a UI driver: `agents/implementer.md:28`,
   `skills/factory/SKILL.md:31,86`, `agents/ux-reviewer.md:3,10,55,75,77,159`.
   It is one of several drivers next to `ux-drive`; not a language.
 
-The deployed `hm_personal.md` (older) carries the same Stack and Done lines.
+The deployed `hm_personal.md` carries the old Stack and Done lines until
+the next switch.
 
 ## Overlaps and one path per job
 

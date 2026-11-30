@@ -114,9 +114,7 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
   - `blocks` drops a block that contains a key (Codex consultation, the
     brain and its drafts, the superpowers paragraph of the factory,
     impeccable's audit step) or replaces it; a block that two keys hit
-    fails the evaluation (the two bullets of
-    `personal.md` that named languages and their tools become the project's
-    own dev shell, toolchain and commands);
+    fails the evaluation;
   - `mapping` rewrites names and phrases: `run_in_background` → the shell
     tool's `background: true`; `SendMessage` → the `subagent` tool with the
     agent's `sessionID`; "die at 10 minutes" → their timeout (2 minutes);
@@ -124,7 +122,7 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
     likewise: opencode loads a project's `.opencode` ones, the note says to
     read the `.claude` ones by hand); the Codex, brain ("relevant lessons"),
     superpowers, impeccable and `run` skill phrases inside kept bullets; the
-    factory's parallel items; the `npm run dev` example;
+    factory's parallel items;
   - HTML comments (notes for maintainers) are dropped, and no line ends in
     a space.
 
