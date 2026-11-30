@@ -16,6 +16,7 @@ in
     ./components/qmk
     ./components/yubikey-gpg.nix
     ./components/claude-code
+    ./components/opencode
     ./components/stream-controller
     ./components/easyeffects
     ./desktop-environments/gnome

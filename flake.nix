@@ -220,6 +220,37 @@
                 ${pkgs.rust-analyzer}/bin
               touch $out
             '';
+        # opencode as installed on the desktop, offline against a fake Qwen
+        # server: the configured address and model only, no other host, the
+        # global rules, git push blocked (docs/opencode.md).
+        opencode =
+          let
+            hm = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
+            opencode = lib.findFirst (
+              p: lib.getName p == "opencode"
+            ) (throw "opencode is not in home.packages") hm.home.packages;
+            dir = ./home/flodet/_shared/components/opencode;
+          in
+          pkgs.runCommand "opencode-check"
+            {
+              nativeBuildInputs = [
+                (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
+                pkgs.jq
+                pkgs.git
+              ];
+            }
+            ''
+              export HOME=$TMPDIR/home
+              export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state XDG_CACHE_HOME=$HOME/.cache
+              mkdir -p $HOME
+              cd $TMPDIR
+              bash ${dir}/test.sh ${lib.getExe opencode} \
+                ${hm.xdg.configFile."opencode/opencode.json".source} ${
+                  hm.xdg.configFile."opencode/AGENTS.md".source
+                } \
+                ${dir}/fake-openai.py ${opencode}/share/config.json
+              touch $out
+            '';
         # VM test: what a repository jail can see and do (docs/jail.md).
         jail = pkgs.testers.runNixOSTest (import ./pkgs/jail/test.nix { inherit home-manager; });
       });
