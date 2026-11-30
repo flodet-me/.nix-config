@@ -12,7 +12,8 @@ get different calls; call ids are unique across requests. It is also the
 HTTP(S) proxy of the opencode under test: a request for any other host
 arrives here as CONNECT or with an absolute URL, is recorded and refused.
 
-Usage: fake-openai.py <port file> <request log> <calls file>
+Usage: fake-openai.py <port file> <request log> <calls file> [<address>:<port>]
+(default 127.0.0.1:0, any free port; the jail VM test listens on 0.0.0.0:8000)
 """
 
 import itertools
@@ -141,7 +142,8 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("fake-openai: " + (format % args) + "\n")
 
 
-server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+address, port = (sys.argv[4] if len(sys.argv) > 4 else "127.0.0.1:0").rsplit(":", 1)
+server = ThreadingHTTPServer((address, int(port)), Handler)
 with open(sys.argv[1], "w") as port_file:
     port_file.write(str(server.server_address[1]))
 server.serve_forever()

@@ -6,25 +6,48 @@
 {
   name = "jail";
 
-  # another host on the test network, for outbound connections from a jail
+  # another host on the test network, for outbound connections from a jail;
+  # also the Qwen server opencode's config names (qwen:8000), a fake one
   nodes.server =
     { pkgs, ... }:
     {
-      networking.firewall.allowedTCPPorts = [ 8000 ];
+      networking.firewall.allowedTCPPorts = [
+        8000
+        8001
+      ];
+      environment.systemPackages = [ pkgs.jq ];
       systemd.services.remote-listener = {
         wantedBy = [ "multi-user.target" ];
-        serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP-LISTEN:8000,reuseaddr,fork SYSTEM:'echo remote'";
+        serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP-LISTEN:8001,reuseaddr,fork SYSTEM:'echo remote'";
+      };
+      # requests in /var/lib/fake-qwen/requests.jsonl, tool calls from calls.json there
+      systemd.services.fake-qwen = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          StateDirectory = "fake-qwen";
+          WorkingDirectory = "/var/lib/fake-qwen";
+        };
+        script = ''
+          echo '[]' > calls.json
+          exec ${pkgs.python3}/bin/python3 -I ${../../home/flodet/_shared/components/opencode/fake-openai.py} port requests.jsonl calls.json 0.0.0.0:8000
+        '';
       };
     };
 
   nodes.machine =
-    { lib, pkgs, ... }:
+    {
+      lib,
+      pkgs,
+      nodes,
+      ...
+    }:
     {
       imports = [
         home-manager.nixosModules.home-manager
         ../../hosts/_shared/components/git.nix # git and its system config, as on the workstations
       ];
       services.resolved.enable = true; # as on the hosts: resolv.conf names 127.0.0.53
+      networking.hosts.${nodes.server.networking.primaryIPAddress} = [ "qwen" ]; # opencode's model server
       virtualisation.memorySize = 2048;
       nix.settings = {
         experimental-features = [ "nix-command" ];
@@ -86,6 +109,7 @@
         pkgs.zsh # the completion under zsh's bashcompinit
         pkgs.dig
         pkgs.curl
+        pkgs.jq
         (pkgs.callPackage ../../home/flodet/_shared/components/claude-code/codex/wrapper.nix { })
         (pkgs.callPackage ../winvm { }) # as on the workstations; Windows VMs in a jail
         pkgs.qemu-utils
@@ -102,6 +126,7 @@
         useGlobalPkgs = true;
         useUserPackages = true;
         users.alice = {
+          imports = [ ../../home/flodet/_shared/components/opencode ]; # as on the workstations
           home.stateVersion = "26.05";
           home.file.probe.text = "from-home-manager";
           home.file.".codex/AGENTS.md".text = "from-home-manager"; # also bound read-only
@@ -388,6 +413,62 @@
         jail("codex features list >/dev/null && codex -c 'model=\"m\"' features list >/dev/null")
         assert "danger-full-access" in jail("codex -c 'model=\"m\"' " + sandbox.removeprefix("codex "), repo="~/repo")
 
+    with subtest("opencode in a jail: the Qwen address, config read-only, state per jail, no background service"):
+        server.wait_for_unit("fake-qwen.service")
+        server.wait_for_open_port(8000)
+        fake = "/var/lib/fake-qwen"
+
+        def fake_calls(calls):
+            server.succeed(f"echo {shlex.quote(calls)} > {fake}/calls.json")
+
+        def fake_requests():
+            return int(server.succeed(f"wc -l < {fake}/requests.jsonl 2>/dev/null || echo 0"))
+
+        # oc2 is a clone: the same root commit, so the same opencode project
+        alice("git init -q ~/oc1 && git -C ~/oc1 commit -q --allow-empty -m root && git clone -q ~/oc1 ~/oc2")
+        # control: the host's opencode and its background service on its fixed port
+        alice("cd ~/oc1 && opencode service start")
+        url = alice("jq -r .url ~/.local/state/opencode/service.json").strip()
+        port = url.rsplit(":", 1)[1]
+        host_pid = alice("jq -r .pid ~/.local/state/opencode/service.json").strip()
+        alice(f"curl -s -o /dev/null --max-time 5 {url}/ && jq -e .password ~/.config/opencode/service.json")
+        # inside: the host's service is out of reach and its settings (password) absent;
+        # a read-only service.json turns the service off (a private server per command)
+        jail(f"! curl -s -o /dev/null --max-time 5 {url}/", repo="~/oc1")
+        jail("""jq -e '. == {"disabled": true}' ~/.config/opencode/service.json""", repo="~/oc1")
+        # the config is the host's, read-only: no write, removal or rename
+        for f in ["opencode.json", "AGENTS.md", "agents/reviewer.md", "skills/factory/SKILL.md", "service.json"]:
+            jail(f"p=~/.config/opencode/{f}; ! (echo x >> $p) 2>/dev/null && ! rm -f $p 2>/dev/null"
+                 " && ! mv $p $p.x 2>/dev/null && test -s $p && ! grep -qx x $p", repo="~/oc1")
+        jail("! touch ~/.config/opencode/agents/new.md 2>/dev/null && grep -q qwen:8000 ~/.config/opencode/opencode.json", repo="~/oc1")
+        # a run reaches the configured address (resolved through the host's /etc/hosts) with the model
+        before = fake_requests()
+        out = jail("opencode run Hello && test ! -e ~/.local/state/opencode/service.json", repo="~/oc1")
+        assert "pong from the fake server" in out, out
+        new = f"tail -n +{before + 1} {fake}/requests.jsonl"
+        server.succeed(f"{new} | jq -se 'map(select(.method == \"POST\" and .path == \"/v1/chat/completions\""
+                       f" and .host == \"qwen:8000\" and .body.model == \"Qwen/Qwen3.8-27B\")) | length > 0'")
+        # with the personal rules and the jail's lines
+        server.succeed(f"{new} | grep -q '# How I work' && {new} | grep -q 'you are in a repository jail'")
+        # the policies hold: git push is blocked
+        before = fake_requests()
+        fake_calls('[{"name": "shell", "arguments": {"command": "git push origin main"}}]')
+        jail("opencode run 'Push it'", repo="~/oc1")
+        fake_calls("[]")
+        server.succeed(f"tail -n +{before + 1} {fake}/requests.jsonl | grep -q 'Blocked by configuration policy'")
+        # state per jail: another one-off of the jail sees the sessions (control), the
+        # jail of the same project in oc2 and the host do not
+        jail("opencode session list --format json | jq -e 'length >= 2'", repo="~/oc1")
+        jail("opencode session list --format json | jq -e 'length == 0'", repo="~/oc2")
+        alice("cd ~/oc1 && opencode session list --format json | jq -e 'length == 0'")
+        alice(f"test \"$(jq -r .pid ~/.local/state/opencode/service.json)\" = {host_pid} && curl -s -o /dev/null --max-time 5 {url}/")
+        # a server in the jail on the service's port, next to the host's: the host does not reach it
+        alice(f"systemd-run --user --quiet --unit=oc-serve /run/current-system/sw/bin/jail /home/alice/oc1 -- sh -c"
+              f" 'opencode serve --hostname 127.0.0.1 --port {port} & until curl -s -o /dev/null {url}/; do sleep 1; done; touch serving; wait'")
+        machine.wait_until_succeeds("test -e /home/alice/oc1/serving", timeout=90)
+        alice(f"cd ~ && opencode service stop && ! curl -s -o /dev/null --max-time 5 {url}/")
+        alice("systemctl --user stop oc-serve && rm ~/oc1/serving")
+
     with subtest("commits and tags in a jail are unsigned, the host still signs"):
         alice("""
           git init -q ~/repos && cd ~/repos
@@ -463,8 +544,8 @@
         machine.succeed("systemd-run --unit=lo6-listener socat TCP6-LISTEN:8125,bind=[::1],reuseaddr,fork SYSTEM:'echo lo'")
         machine.wait_for_open_port(8123)
         machine.wait_for_open_port(8125, addr="::1")
-        alice("socat -u TCP:server:8000 - | grep -q remote && socat -u TCP:127.0.0.1:8123 - | grep -q lo && socat -u TCP6:[::1]:8125 - | grep -q lo")
-        jail("socat -u TCP:server:8000 - | grep -q remote")
+        alice("socat -u TCP:server:8001 - | grep -q remote && socat -u TCP:127.0.0.1:8123 - | grep -q lo && socat -u TCP6:[::1]:8125 - | grep -q lo")
+        jail("socat -u TCP:server:8001 - | grep -q remote")
         jail("socat -u TCP:127.0.0.1:8123 - | grep -q lo", ok=False)
         jail("socat -u TCP6:[::1]:8125 - | grep -q lo", ok=False)
         # nor through the namespace's gateway, which pasta maps to host loopback by default
@@ -1028,7 +1109,7 @@
         machine.sleep(2)  # let a client that would exec the command finish
         alice("! ls /tmp/marker-* 2>/dev/null")
         # the shared jail has its network and D-Bus proxy too, both end with it
-        alice(f"tmux -S {sock} send-keys -t main '{notify} && socat -u TCP:server:8000 - > ~/repo/probe3' Enter")
+        alice(f"tmux -S {sock} send-keys -t main '{notify} && socat -u TCP:server:8001 - > ~/repo/probe3' Enter")
         machine.wait_until_succeeds("grep -q remote /home/alice/repo/probe3", timeout=30)
         alice("pgrep -u alice '^xdg-dbus-proxy$' && pgrep -u alice '^(passt|pasta)'")
         # the shared jail's processes (here its keepalive's sleep) ignore no signal
@@ -1331,7 +1412,7 @@
         jail("podman run --rm -v \"$PWD/out:/out\" localhost/jailtest sh -c 'mkdir /out/p && touch /out/p/f && chown -R 4321 /out/p && chmod 700 /out/p'"
              " && ! rm -rf out 2>/dev/null && test -d out/p && podman unshare rm -rf out && test ! -e out", repo=k)
         # the same network as every jail: out yes, host loopback and the gateway no
-        jail("socat -u TCP:server:8000 - | grep -q remote && ! socat -u TCP:127.0.0.1:8123,connect-timeout=5 - | grep -q lo"
+        jail("socat -u TCP:server:8001 - | grep -q remote && ! socat -u TCP:127.0.0.1:8123,connect-timeout=5 - | grep -q lo"
              ' && gw=$(ip route show default | cut -d" " -f3) && test -n "$gw" && ! socat -u TCP:$gw:8123,connect-timeout=5 - | grep -q lo', repo=k)
         # cgroup limits fail loudly (no delegated cgroup)
         jail("! podman run --rm --memory 64m localhost/jailtest true 2> err && grep -q cgroup err", repo=k)
