@@ -6,7 +6,8 @@ Use it before every report, and before you say that anything works, passes or is
 2. For each claim, name the command whose output proves it.
 3. Run that command now. A run from before the last change (yours, or the change under review) does not count.
    - The Check or the Gate: run it with `background: true`. Wait for the notice that it ended. Do not poll it. Its
-     output goes to a log file under `$logs`; if you may not write files (a reviewer), read the output it returns.
+     output goes to a log file, where your instructions say (the factory: `$logs`); if you may not write files (a
+     reviewer), read the output it returns.
 4. Read the output: the exit code, the last 30 lines, the number of failures and errors.
 5. The output proves the claim: quote the line that proves it. It does not: report the claim as failed, with the
    output. Never report "almost passes" as "passes".
@@ -30,6 +31,6 @@ Example, in a project whose Check is `nix run .#check` (its real last lines):
 Check: nix run .#check -> exit 0
   all checks passed!
   check passed
-criterion 1: empty input is rejected -> tests/parse_test rejects_empty_input -> 1 passed, 0 failed
-not checked: the reply of the real server (no server here)
+criterion 1: the generated texts name no language -> nix build .#checks.x86_64-linux.opencode -> opencode: ok
+not checked: the replies of the real Qwen server (no server here)
 ```

@@ -54,11 +54,11 @@ nothing, stop.
     read its exit code before the next one.
 19. After `git -C "$wt" rebase main || { git -C "$wt" rebase --abort; }`, run this check:
     `git -C "$wt" merge-base --is-ancestor main HEAD`. It fails (the rebase was aborted): no merge; send the
-    implementer back to rebase and resolve (step 17, not a failed round), then step 18 again.
+    implementer back to rebase and resolve (as in step 17, not a failed round); it goes on at step 11.
 20. The merge or the Gate fails: follow the bullets of section 6 exactly. Never `--hard`, `stash`, `checkout --`,
     `clean` or `--force`.
 21. Gate green: run `git worktree remove "$wt" && git -C "$main" branch -d factory/<item>`. Refused: report
-    `git -C "$wt" status --porcelain -uall` and stop; never `--force`. Then mark the item `done` with the merge commit
+    `git -C "$wt" status --porcelain -uall`; never `--force`. Then mark the item `done` with the merge commit
     and commit the goals file. Next item: go to step 9.
 
 `## 7. Finish`:

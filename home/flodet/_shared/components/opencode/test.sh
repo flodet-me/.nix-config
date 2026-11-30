@@ -48,6 +48,9 @@ named=$(for f in "${texts[@]}"; do
     grep -noiE "(^|[^[:alnum:]_])($languages)([^[:alnum:]_]|\$)" | sed "s|^|${f#"$tree"/}:|"
 done || true)
 [ -z "$named" ] || fail "language names in the generated texts: $named"
+# rendering: maintainers' HTML comments dropped, no trailing spaces
+rendering=$(grep -nE '<!--| $' "${texts[@]}" || true)
+[ -z "$rendering" ] || fail "HTML comment or trailing space in the generated texts: $rendering"
 
 echo "==> step-by-step procedures (opencode/qwen) in the right texts"
 for want in \
