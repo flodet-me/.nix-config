@@ -214,11 +214,11 @@ asks); new languages.
 Assumptions: packs are vendored into each project by its template (a project owns its copy and works in a jail
 without other repos), not a shared flake input.
 
-| Item | What                                                                                  | Status | Commit  |
-| ---- | ------------------------------------------------------------------------------------- | ------ | ------- |
-| P1   | Extension points in Neovim, Claude Code, opencode; check with a dummy pack; ADR       | done   | 1414dce |
-| P2   | Language packs in the templates repo (rust, dotnet, web), with their tests            | open   |         |
-| P3   | Remove the language tooling from nix-config (plugins, EasyDotnet, LSP plugins, tests) | open   |         |
+| Item | What                                                                                  | Status | Commit            |
+| ---- | ------------------------------------------------------------------------------------- | ------ | ----------------- |
+| P1   | Extension points in Neovim, Claude Code, opencode; check with a dummy pack; ADR       | done   | 1414dce           |
+| P2   | Language packs in the templates repo (rust, dotnet, web), with their tests            | done   | templates 1a57b8b |
+| P3   | Remove the language tooling from nix-config (plugins, EasyDotnet, LSP plugins, tests) | open   |                   |
 
 ## G-21 Tune the three coding agents: Claude Code, Codex, opencode with Qwen (status: open)
 
@@ -261,7 +261,7 @@ Claude Code and Codex items wait for G-20 P3, which edits the same files.
 | Item | What                                                                        | Status | Commit  |
 | ---- | --------------------------------------------------------------------------- | ------ | ------- |
 | A1   | Baseline: what each harness loads, plugin costs, overlaps; `docs/agents.md` | done   | 7173af2 |
-| Q1   | opencode: Qwen variant of rules, agents and factory; ADR                    | open   |         |
+| Q1   | opencode: Qwen variant of rules, agents and factory; ADR                    | done   | 656bcb3 |
 | C1   | Claude Code: cut what loads unused, one review path per job, plugin choices | open   |         |
 | X1   | Codex: rules generated from the shared facts plus terse personal rules      | open   |         |
 | W1   | Skills and agents: token use and clarity, smokes rerun; after-measurement   | open   |         |
