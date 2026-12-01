@@ -302,7 +302,7 @@ but this repo uses Codex only as a read-only reviewer (consult-codex) and deploy
 | ---- | ----------------------------------------------------------------------------- | ------ | ------- |
 | R1   | `grill-me` skill and the factory's optional planning stage, in both harnesses | done   | 093a688 |
 
-## G-23 A free hosted Qwen 3.8 for testing opencode (status: done)
+## G-23 A free hosted Qwen 3.8 for testing opencode (status: open)
 
 Goal: "And add a free qwn 3.8 provider for now to test"
 
@@ -326,8 +326,9 @@ service set` is reserved); a real request to Hetzner from the agent (needs the u
 Assumptions: Hetzner is the provider because it is the only one found serving Qwen3.8-27B for free (checked
 2026-12-01: OpenRouter's `:free` variant is gone, OpenCode Zen has no free Qwen 3.8, AMD's endpoint does not
 resolve); it ends 2026-12-08 ("for now"); the configured context stays 65536 so the generated texts' budget is
-unchanged; tool calling and streaming are not documented by Hetzner and stay unverified until the user's first run. Built as: the switch is the default of an `opencode.provider` option (the check and the jail test set it; a let cannot be overridden); the provider id is `hetzner-experiment` (with `hetzner`, opencode's bundled catalog merges in another model); Hetzner's newer Inference API docs list no Qwen 3.8 and models.dev marks it deprecated, so the model may already be gone: the user's first step with a token is `GET /v1/models` (docs/opencode.md). Where the token is created is unverified (probably Hetzner Console → Project → Inference). With the hosted provider active, opencode refuses without the key, inside a jail too (the jail clears the environment).
+unchanged; tool calling and streaming are not documented by Hetzner and stay unverified until the user's first run. Built as: the switch is the default of an `opencode.provider` option (the check and the jail test set it; a let cannot be overridden); the provider id is `hetzner-experiment` (with `hetzner`, opencode's bundled catalog merges in another model); Hetzner's newer Inference API docs list no Qwen 3.8 and models.dev marks it deprecated, so the model may already be gone: the user's first step with a token is `GET /v1/models` (docs/opencode.md). Where the token is created is unverified (probably Hetzner Console → Project → Inference). With the hosted provider active, opencode refuses without the key, inside a jail too (the jail clears the environment). 2026-12-01, after the user's `update`: "hetzner won't work i think any open api available?" Hetzner's Qwen 3.8 is taken as gone; checked that day (models.dev, the providers' endpoints): AMD Token Lab (`https://api.tokenlab.amd.com/v1`, `Qwen3.8-27B`, context 262144, free with the free AMD AI Developer Program, no card, a key valid 30 days, unverified credit terms) is the only free one that fits; Groq's free plan has Qwen3.8-27B but 8,000 tokens per minute, below one opencode request; Cerebras has only a starter credit; OpenRouter and the rest are paid. Hetzner's provider is removed, not kept beside it (one job, one provider).
 
-| Item | What                                                                 | Status | Commit  |
-| ---- | -------------------------------------------------------------------- | ------ | ------- |
-| H1   | Hetzner's free Qwen3.8-27B as opencode's active provider, one switch | done   | 4fab8c3 |
+| Item | What                                                                           | Status | Commit  |
+| ---- | ------------------------------------------------------------------------------ | ------ | ------- |
+| H1   | Hetzner's free Qwen3.8-27B as opencode's active provider, one switch           | done   | 4fab8c3 |
+| H2   | Replace Hetzner by AMD Token Lab's free Qwen3.8-27B (same switch, key, checks) | open   |         |
