@@ -89,6 +89,12 @@ restart` (its background service keeps the old binary and environment). The
   in a jail runs its own private server; a TUI's background shells end with
   it ([opencode.md](../opencode.md#in-a-jail)).
 - The server itself, its GPU and an API key are outside this decision.
+- Until the server exists (G-23, 2026-12-01), the same model comes from
+  Hetzner's free hosted experiment (ends 2026-12-08), a second allowed
+  provider chosen by one line (`opencode.provider`): prompts and the files
+  the model reads leave the machine to Hetzner while it is active, and its
+  token comes from the user's shell (`HETZNER_API_KEY`). Switching back is
+  that line ([opencode.md](../opencode.md#hosted-qwen-for-now)).
 
 ## Evidence
 

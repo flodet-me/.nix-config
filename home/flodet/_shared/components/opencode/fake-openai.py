@@ -2,7 +2,7 @@
 
 Answers POST .../chat/completions (streamed as server-sent events or as one
 JSON body) and records every request it gets, as one JSON line per request,
-in the file given as the second argument. A request that offers tools and has
+in the file given as the second argument (with its Authorization header). A request that offers tools and has
 no tool result yet gets the tool calls listed in the calls file (a JSON list
 of {"name", "arguments"}, read per request, so the test can change it between
 runs), all at once; every other request gets REPLY. A call with "if" (or
@@ -34,6 +34,7 @@ class Handler(BaseHTTPRequestHandler):
             "method": self.command,
             "path": self.path,
             "host": self.headers.get("Host"),
+            "authorization": self.headers.get("Authorization"),
             "body": body,
         }
         with open(sys.argv[2], "a") as log:

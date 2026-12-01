@@ -1,26 +1,45 @@
 # The opencode flake check (flake.nix, checks.opencode): the installed opencode
-# with the generated global config, offline. A fake OpenAI-compatible server
-# (fake-openai.py) stands in for the Qwen server and is everyone's HTTP(S)
-# proxy, so a request for any other host is recorded too.
-# Usage: test.sh <opencode> <unwrapped opencode> <config tree> <fake-openai.py> <schema>
+# with the generated global config, offline, once per provider choice
+# (default.nix, opencode.provider). A fake OpenAI-compatible server
+# (fake-openai.py) stands in for every configured provider and is everyone's
+# HTTP(S) proxy, so a request for any other host is recorded too.
+# Usage: test.sh <opencode> <unwrapped opencode> <config tree> <fake-openai.py> <schema> <provider>
+# (<provider>: the opencode.provider the tree was built with)
 # (<config tree>: ~/.config/opencode as installed: opencode.json, AGENTS.md, agents/, skills/)
 # Needs HOME and XDG_* in a scratch directory, python3 with jsonschema, jq, git.
 set -euo pipefail
 
-opencode=$1 unwrapped=$2 tree=$3 fake=$4 schema=$5
+opencode=$1 unwrapped=$2 tree=$3 fake=$4 schema=$5 expected=$6
 config=$tree/opencode.json rules=$tree/AGENTS.md
-placeholder=http://qwen:8000/v1
-model=Qwen/Qwen3.8-27B
+# the active provider and model, from the config's default model
+active=$(jq -r .model "$config")
+provider=${active%%/*} model=${active#*/}
+[ "$provider" = "$expected" ] || { echo "FAIL: active provider $provider, built with $expected" >&2 && exit 1; }
+case $provider in
+  qwen) placeholder=http://qwen:8000/v1 ;;
+  hetzner-experiment) placeholder=https://inference.hetzner.com/v1 ;;
+  *) echo "FAIL: unknown provider $provider" >&2 && exit 1 ;;
+esac
+# its key's variable (none for the self-hosted server), set to a fake key
+keyvar=$(jq -r --arg p "$provider" '.providers[$p].env[0] // empty' "$config")
+key="fake-key-for-the-check"
+export HETZNER_API_KEY=$key
 work=$PWD
 fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
 
-echo "==> the generated config: placeholder address, model, schema"
-[ "$(jq -r .providers.qwen.settings.baseURL "$config")" = "$placeholder" ] ||
+echo "==> the generated config ($provider): address, model, title model, schema"
+[ "$(jq -r --arg p "$provider" '.providers[$p].settings.baseURL' "$config")" = "$placeholder" ] ||
   fail "baseURL is not $placeholder"
-[ "$(jq -r .model "$config")" = "qwen/$model" ] || fail "model is not qwen/$model"
+[ "$(jq -r '.agents.title.model' "$config")" = "$active" ] || fail "the title model is not $active"
+[ "$(jq -r '.providers | keys | join(" ")' "$config")" = "hetzner-experiment qwen" ] ||
+  fail "providers other than hetzner-experiment and qwen"
+[ "$(jq -c '[.policies[] | select(.action == "provider.use") | [.resource, .effect]]' "$config")" = \
+  '[["*","deny"],["qwen","allow"],["hetzner-experiment","allow"]]' ] || fail "provider policies"
+[ "$(jq -c '[.providers[] | .env // empty]' "$config")" = '[["HETZNER_API_KEY"]]' ] ||
+  fail "the hosted provider does not read HETZNER_API_KEY"
 echo "==> generated agents and skills: no Claude Code tool names left"
 for f in implementer reviewer ux-reviewer; do
   [ -f "$tree/agents/$f.md" ] || fail "no agent $f"
@@ -78,7 +97,7 @@ done
 # so an upper bound), at bytes/3 tokens (conservative for Markdown with
 # code), within a fifth of the context
 echo "==> size: rules, largest agent and factory skill within 20% of the context"
-context=$(jq -r --arg m "$model" '.providers.qwen.models[$m].limit.context' "$config")
+context=$(jq -r --arg p "$provider" --arg m "$model" '.providers[$p].models[$m].limit.context' "$config")
 largest=$(for f in "$tree"/agents/*.md; do wc -c <"$f"; done | sort -n | tail -n 1)
 tokens=$((($(wc -c <"$rules") + largest + $(wc -c <"$tree/skills/factory/SKILL.md")) / 3))
 echo "$tokens tokens of a $context-token context"
@@ -114,7 +133,7 @@ export http_proxy=$HTTP_PROXY https_proxy=$HTTPS_PROXY NO_PROXY=127.0.0.1,localh
 install_config() {
   mkdir -p "$1/opencode"
   cp -rL --no-preserve=mode "$tree/." "$1/opencode/"
-  jq --arg url "$url" '.providers.qwen.settings.baseURL = $url' "$config" >"$1/opencode/opencode.json"
+  jq --arg url "$url" '.providers |= map_values(.settings.baseURL = $url)' "$config" >"$1/opencode/opencode.json"
   find "$1/opencode" -type f -exec chmod a-w {} +
 }
 install_config "$XDG_CONFIG_HOME"
@@ -142,18 +161,20 @@ echo "==> opencode models"
 (cd project && timeout 60 "$opencode" models) >models.txt 2>models.err ||
   fail "opencode models: $(cat models.err)"
 cat models.txt
-[ "$(cat models.txt)" = "qwen/$model" ] || fail "models other than qwen/$model listed"
+# with the key set: opencode's own catalog entry for Hetzner (same variable) stays off
+[ "$(sort models.txt | tr '\n' ' ')" = "hetzner-experiment/Qwen3.8-27B qwen/Qwen/Qwen3.8-27B " ] ||
+  fail "models other than the two Qwen listed"
 
-echo "==> opencode debug agents: the factory agents as subagents on Qwen, the reviewers read-only"
+echo "==> opencode debug agents: the factory agents as subagents on $active, the reviewers read-only"
 (cd project && timeout 60 "$opencode" debug agents) >agents.json 2>agents.err ||
   fail "opencode debug agents: $(cat agents.err)"
 jq -c '.[] | {id, mode, model, steps, description: (.description // "" | .[:40]), permissions: [.permissions[] | select(.action == "edit")]}' agents.json
 for agent in implementer:allow:150 reviewer:deny:50 ux-reviewer:deny:150; do
   IFS=: read -r id edit steps <<<"$agent"
-  jq -e --arg id "$id" --arg edit "$edit" --argjson steps "$steps" --arg model "$model" '.[] | select(.id == $id) |
-    .mode == "subagent" and (.model | tostring | contains($model)) and .steps == $steps and (.description | length > 0) and
+  jq -e --arg id "$id" --arg edit "$edit" --argjson steps "$steps" --arg model "$model" --arg p "$provider" '.[] | select(.id == $id) |
+    .mode == "subagent" and (.model | tostring | contains($model) and contains($p)) and .steps == $steps and (.description | length > 0) and
     ([.permissions[] | select(.action == "edit" and .resource == "*")] | last | .effect == $edit)' agents.json >/dev/null ||
-    fail "agent $id: not a subagent on $model with steps $steps and edit $edit"
+    fail "agent $id: not a subagent on $active with steps $steps and edit $edit"
 done
 
 # run <name> <directory> <tool calls> [allowed]: one `opencode run` in
@@ -245,11 +266,34 @@ jq -e --arg r "$reviewer" 'select([.body.messages[]? | select(.role == "system")
 jq -e '[.body.messages[]? | select(.role == "system")] | tostring | contains("<id>grill-me</id>")' requests.jsonl |
   grep -q true || fail "the grill-me skill is not offered"
 
+echo "==> without the key's variable"
+before=$(wc -l <requests.jsonl)
+if [ -n "$keyvar" ]; then
+  status=0
+  (cd project && env -u "$keyvar" timeout 60 "$opencode" run "Do it") >nokey.out 2>nokey.err || status=$?
+  cat nokey.err
+  [ "$status" != 0 ] || fail "opencode ran without $keyvar"
+  grep -q "$keyvar" nokey.err || fail "the error does not name $keyvar"
+  for args in --version "service status"; do
+    # shellcheck disable=SC2086 # two words for service status
+    (cd project && env -u "$keyvar" timeout 30 "$opencode" $args) >/dev/null 2>nokey.err ||
+      fail "opencode $args without $keyvar: $(cat nokey.err)"
+  done
+else
+  (cd project && env -u HETZNER_API_KEY timeout 60 "$opencode" models) >/dev/null 2>nokey.err ||
+    fail "opencode without HETZNER_API_KEY: $(cat nokey.err)"
+fi
+[ "$(wc -l <requests.jsonl)" = "$before" ] || fail "a request without the key"
+
 echo "==> requests"
 jq -c '{method, path, host, model: (.body.model? // null)}' requests.jsonl
 others=$(jq -c "select(.method != \"POST\" or .path != \"/v1/chat/completions\" or .host != \"127.0.0.1:$port\")" requests.jsonl)
 [ -z "$others" ] || fail "requests for other hosts or paths: $others"
 [ -z "$(jq -c "select(.body.model != \"$model\")" requests.jsonl)" ] || fail "a request for another model"
+# the key from the environment, only to the provider that reads it
+if [ -n "$keyvar" ]; then want="Bearer $key"; else want=null; fi
+[ -z "$(jq -c --arg w "$want" 'select((.authorization // "null") != $w) | .path' requests.jsonl)" ] ||
+  fail "a request without authorization $want"
 # every agent request carries the global rules, nothing from ~/.claude or ~/.ssh
 [ -z "$(jq -c 'select(.body.tools) | select(.body.messages[0].content | contains("# How I work") | not) | .path' requests.jsonl)" ] ||
   fail "the global rules (AGENTS.md) are not in every system prompt"
