@@ -269,7 +269,7 @@ Claude Code and Codex items wait for G-20 P3, which edits the same files.
 | Q1   | opencode: Qwen variant of rules, agents and factory; ADR                    | done   | 656bcb3 |
 | C1   | Claude Code: cut what loads unused, one review path per job, plugin choices | done   | 9fbc28a |
 | X1   | Codex: rules generated from the shared facts plus terse personal rules      | done   | d6d0a43 |
-| W1   | Skills and agents: token use and clarity, smokes rerun; after-measurement   | open   |         |
+| W1   | Skills and agents: token use and clarity, smokes rerun; after-measurement   | done   | 61f6ffc |
 
 ## G-22 Optional planning stage: grilling the goal (status: done)
 
