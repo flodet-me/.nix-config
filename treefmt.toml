@@ -88,8 +88,6 @@ excludes = [
   "scripts/check-cves/*.sh",
   "scripts/nix-config-checkout/*.sh",
   "scripts/provision-server/*.sh",
-  # SC2155 and SC2034 warnings, not built by Nix: fix them, then drop this line
-  "home/flodet/_shared/components/stream-controller/scripts/*.sh",
 ]
 priority = 1
 

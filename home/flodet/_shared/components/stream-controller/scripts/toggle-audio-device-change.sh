@@ -1,4 +1,6 @@
-#!/usr/bin/env bash
+# shellcheck shell=bash
+# Switches the default output and input to the next allowed pair; built with
+# its tools on PATH (../default.nix).
 
 # List of allowed output and corresponding input devices
 ALLOWED_DEVICES=(
@@ -33,8 +35,8 @@ set_input_device() {
 }
 
 switch_devices() {
-  local current_output_device=$(get_current_output_device)
-  local current_input_device=$(get_current_input_device)
+  local current_output_device
+  current_output_device=$(get_current_output_device)
 
   # Iterate through the allowed devices and match output/input pair
   for device_pair in "${ALLOWED_DEVICES[@]}"; do

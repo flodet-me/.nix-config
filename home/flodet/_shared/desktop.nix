@@ -32,6 +32,7 @@ in
   stylix.targets.rofi.enable = false;
 
   home.packages = with pkgs; [
+    libreoffice-qt # the default app for office files (desktop-environments/gnome)
     cameractrls
     cameractrls-gtk3
     spotify
