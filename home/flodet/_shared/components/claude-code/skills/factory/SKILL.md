@@ -141,7 +141,8 @@ git -C "$main" merge --no-ff factory/<item> -m "<item>: <what changed>" -m "Goal
 
 ## 7. Finish
 
-The goal is done when every Accept line is shown true by output you saw. Set the goal's status and commit.
+The goal is done when every Accept line is shown true by output you saw. Set the goal's status and commit; a done goal's section
+is removed from `docs/goals.md` in that commit (git history keeps it), so the file holds open goals only.
 
 Stop early and report when: a step needs the user (the personal rules' "ask me only about", or reserved), two items
 in a row end blocked, or the same Gate failure returns after a fix.
