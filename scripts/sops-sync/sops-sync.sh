@@ -84,7 +84,7 @@ recipients() {
   # admins only, so the file is re-encrypted without that host.
   for f in hosts/*/secrets.yaml; do
     s=$(basename "$(dirname "$f")")
-    [[ -e $f && $s != _shared && " ${servers[*]} " != *" $s "* ]] || continue
+    [[ -e $f && $s != _shared && ! -e keys/hosts/$s.age ]] || continue
     echo "  - path_regex: hosts/$s/secrets\\.yaml\$"
     echo "    key_groups:"
     recipients

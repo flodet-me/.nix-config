@@ -148,8 +148,9 @@ The dev shell also has `claude-code`, but not the plugins.
   `browser_run_code_unsafe`, `browser_evaluate` (run arbitrary code) and
   `browser_file_upload` and `browser_drop` (both send local files to a page) are not on the allow
   list (prompt or auto mode classifier decides). This repository's own
-  `.claude/settings.json` adds `nix eval .#*` (this flake's outputs only: a
-  free `nix eval --impure --expr` reads any file) and `git check-ignore`.
+  `.claude/settings.json` adds `nix eval .#*` (narrower than `nix eval *`, which
+  covered `--impure --expr` reading any file; no sandbox: `--apply` still
+  runs an expression, and `nix eval --raw .#x` is no longer covered) and `git check-ignore`.
   In every mode there is a long deny list (secrets and sops files, gpg/ykman,
   privilege escalation, disk tools, pushes and `gh`, `nixos-rebuild`/`nh`)
   and `disableBypassPermissionsMode`. The Bash denies match the command text,

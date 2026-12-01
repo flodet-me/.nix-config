@@ -163,7 +163,7 @@ if [[ $role == server ]]; then
   fi
   ssh-keygen -y -f "$hostkey" >"$work/hosts/$host/ssh_host_ed25519_key.pub"
   keep+=("hosts/$host/ssh_host_ed25519_key.pub")
-  hostfp=$(ssh-keygen -lf "$hostkey.pub" | cut -d' ' -f2)
+  hostfp=$(ssh-keygen -lf "$work/hosts/$host/ssh_host_ed25519_key.pub" | cut -d' ' -f2)
 fi
 
 mapfile -t secret_files < <(cd "$work" && find hosts home -name '*secrets.yaml' | sort)

@@ -40,7 +40,9 @@ host key, which you would replace by reinstalling.
   silently: `ykman openpgp keys set-touch aut on` (once, on the YubiKey).
 - The server's SSH host key is generated locally before installing and pinned
   on the workstations (`programs.ssh.knownHosts`), so there is never a
-  trust-on-first-use moment.
+  trust-on-first-use moment. A server installed from the stick (`moon`) makes
+  its key during the install: you fetch the public half once and compare its
+  fingerprint with the one the install printed (docs/installer.md).
 - Agent forwarding is disabled on the server side.
 
 **Secrets:** each server has its own `hosts/<host>/secrets.yaml`, readable only

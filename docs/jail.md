@@ -91,7 +91,7 @@ content (also from a `file://` remote inside the repository, git-lfs's
 standalone transfer), and a commit stores a pointer. `jail push` carries the
 LFS objects of the pushed commits (below).
 
-Codex: with `JAIL` set, the `codex` wrapper
+Codex: in a jail (`JAIL` set and `/nix/store` not root's, which is so only there), the `codex` wrapper
 (`home/flodet/_shared/components/claude-code/codex/wrapper.nix`) adds
 `--profile jail`, which layers `~/.codex/jail.config.toml` (read-only in the
 jail like `config.toml`) on your config: `sandbox_mode = "danger-full-access"`
