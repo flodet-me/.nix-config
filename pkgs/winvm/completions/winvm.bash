@@ -53,7 +53,7 @@ _winvm() {
   local commands="fetch build start stop status list images reset snapshot commit destroy
         new recipes apply seal ssh scp rdp wait ssh-config info ps kill service apps events
         ports windows key reboot run crashes debug uitest screenshot netcap proxy trace usb
-        completion home help"
+        completion deploy vscode rider home help"
 
   # The command is the first word after the global -n NAME / --vm=NAME.
   for ((i = 1; i < COMP_CWORD; i++)); do
@@ -122,8 +122,8 @@ _winvm() {
 
   local n=${#words[@]} flags="" args=""
   case $cmd in
-    fetch) flags="--refresh" ;;
-    build) flags="--image --force --headless --offline --online --no-updates" ;;
+    fetch) flags="--image --refresh" ;;
+    build) flags="--image --force --headless --offline --online --updates --no-updates" ;;
     start) flags="--headless --gui --wait --temp --online --offline --image --kd --gdb" ;;
     stop) flags="--force" ;;
     status) flags="--json" ;;

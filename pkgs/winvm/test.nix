@@ -166,6 +166,12 @@ runCommand "winvm-test"
     check "destroy --all with read-only base images: refused, saying why" has 'read-only' bash -c '! winvm destroy --all --yes'
     check "destroy --all with read-only base images: the VMs stay" test -f "$WINVM_HOME/state/vms/foo/disk.qcow2"
     chmod u+w "$WINVM_HOME/state/images" "$WINVM_HOME/state/images/win10"
+    check "fetch --image: the image is selected" has "unknown image 'nope'" bash -c '! winvm fetch --image nope'
+    check "events --since 08h: no octal" bash -c '! winvm -n foo events --since 08h 2>&1 | grep -q "too great"'
+    check "events --since x: refused, saying how" has 'e.g. 30m' bash -c '! winvm -n foo events --since x'
+    echo 999999999 >"$WINVM_HOME/state/vms/foo/mitmproxy.pid"
+    check "proxy stop with a stale pidfile: ends well, says the VM is not running" has 'not running' w -n foo proxy stop
+    check "proxy stop with a stale pidfile: the pidfile is gone" test ! -e "$WINVM_HOME/state/vms/foo/mitmproxy.pid"
     check "build in a jail: refused, saying why" has 'not in a jail' bash -c '! JAIL=x winvm build --headless'
     check "a VM is still made and deleted" bash -c 'winvm new bar --image win10 && test -d "$WINVM_HOME/state/vms/bar" && winvm destroy bar --yes'
 

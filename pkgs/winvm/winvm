@@ -24,6 +24,8 @@ WINVM_HOME="${WINVM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/winvm}"
 source "$ROOT/config.env"
 # shellcheck disable=SC1091 # your settings, not in the package
 [[ -f "$WINVM_HOME/config.local.env" ]] && source "$WINVM_HOME/config.local.env"
+# as configured: an image file may change them for its image only (select_image)
+CONFIG_UI_LANGUAGE=$WIN_UI_LANGUAGE CONFIG_ISO_LANGUAGE=$WIN_ISO_LANGUAGE
 
 QEMU="${QEMU:-qemu-system-x86_64}"
 STATE="$WINVM_HOME/state"
@@ -45,6 +47,7 @@ note() { echo "    $*" >&2; }
 select_image() {
   [[ -f "$ROOT/images/$1.env" ]] || die "unknown image '$1' (winvm images lists them)"
   REQUIRES_UEFI=0 WIN_ISO_URL="" WIN_ISO_PAGE="" IMAGE_DESC=$1
+  WIN_UI_LANGUAGE=$CONFIG_UI_LANGUAGE WIN_ISO_LANGUAGE=$CONFIG_ISO_LANGUAGE
   # shellcheck disable=SC1090 # path from the image name
   source "$ROOT/images/$1.env"
   # shellcheck disable=SC1090 # path from the image name
@@ -475,6 +478,10 @@ cmd_fetch() {
   while (($#)); do
     case $1 in
       --refresh) refresh=(--refresh) ;;
+      --image)
+        select_image "${2:-}"
+        shift
+        ;;
       *) die "fetch: unknown option $1 (see winvm fetch --help)" ;;
     esac
     shift
@@ -671,8 +678,19 @@ cmd_build() {
     *) die "FIRMWARE must be uefi or bios" ;;
   esac
   vms=$(image_vms "$IMG" | paste -sd ' ')
+  if [[ -f "$BASE" ]] && ((! force)); then
+    die "the $IMG image exists; 'build --force' rebuilds it and deletes its VMs (${vms:-none})"
+  fi
+  # Everything that can refuse comes before the first delete.
+  [[ ! -d "$VMS/$vm" || " $vms " == *" $vm "* ]] ||
+    die "VM '$vm' exists and isn't a $IMG VM; delete it first: winvm destroy $vm"
+  ((online)) || offline_build_notice
+  # shellcheck disable=SC2119  # no fetch options in a build
+  cmd_fetch
+  if ((! online)) && [[ ! -f "$CACHE/openssh.msi" ]]; then
+    die "offline build needs cache/openssh.msi for SSH access; run 'winvm fetch' once with internet"
+  fi
   if [[ -f "$BASE" ]]; then
-    ((force)) || die "the $IMG image exists; 'build --force' rebuilds it and deletes its VMs (${vms:-none})"
     info "deleting the $IMG base image and its VMs: ${vms:-none}"
     chmod u+w "$BASE"
     rm -rf "$BASE" "$TPM_BASE" "$EFIVARS_BASE" "$EXPIRES_FILE"
@@ -693,13 +711,6 @@ cmd_build() {
       destroy_vm
     )
   done
-  [[ ! -d "$VMS/$vm" ]] || die "VM '$vm' exists and isn't a $IMG VM; delete it first: winvm destroy $vm"
-  ((online)) || offline_build_notice
-  # shellcheck disable=SC2119  # no fetch options in a build
-  cmd_fetch
-  if ((! online)) && [[ ! -f "$CACHE/openssh.msi" ]]; then
-    die "offline build needs cache/openssh.msi for SSH access; run 'winvm fetch' once with internet"
-  fi
 
   mkdir -p "$IMGDIR"
   rm -f "$FIRMWARE_FILE" "$SECUREBOOT_FILE"
@@ -733,7 +744,7 @@ cmd_build() {
   cdrom_args 2 "$IMGDIR/unattend.iso"
   QEMU_ARGS+=(-serial "file:$serial_log")
   info "installing Windows ($( ((online)) && echo online || echo OFFLINE)$( ((updates)) && echo ' + all updates'), unattended, typically $( ((updates)) && echo '1-2 h' || echo '20-60 min'); VM powers off when done)"
-  tail -n +1 -F "$serial_log" 2>/dev/null | tr -d '\r' | grep --line-buffered -a '^\[winvm\]' &
+  tail --pid=$$ -n +1 -F "$serial_log" 2>/dev/null | tr -d '\r' | grep --line-buffered -a '^\[winvm\]' &
   local tail_pid=$! key_pid=""
   if [[ $FIRMWARE == uefi ]]; then
     # The UEFI boot loader on the ISO waits for "Press any key to boot from CD".
@@ -808,7 +819,6 @@ need_image_defined() {
 
 need_vm() {
   need_image_defined
-  [[ -f "$BASE" ]] || die "no base image; run 'winvm build' first"
   [[ -f "$DISK" ]] || die "VM '$VM' does not exist ('winvm${VM_OPT} start' creates it)"
   [[ -f "$BASE" ]] || die "the $IMG image isn't built; run 'winvm build --image $IMG'"
 }
@@ -957,7 +967,7 @@ cmd_reset() {
     --image) to_image=1 ;;
     *) die "reset: unknown option $1 (see winvm reset --help)" ;;
   esac
-  [[ -f "$BASE" ]] || die "no base image; run 'winvm build' first"
+  [[ -f "$BASE" ]] || die "the $IMG image isn't built; run 'winvm build --image $IMG'"
   if is_running; then cmd_stop --force; fi
   if ((to_image)) && is_sealed; then
     chmod -R u+w "$VM_BASE" "$VM_TPM_BASE" 2>/dev/null || true
@@ -1009,6 +1019,7 @@ cmd_commit() {
   [[ "${1:-}" == "--yes" ]] && yes=1
   need_vm
   need_writable_images "commit on the host"
+  [[ -f $TEMP_MARKER ]] && is_running && die "'$VM' runs with --temp: its changes are thrown away, there's nothing to commit"
   is_sealed && die "'$VM' has its own reset point; 'winvm${VM_OPT} seal' updates that (commit would change the $IMG base image under it)"
   local others
   others=$(image_vms "$IMG" | grep -vx "$VM" | paste -sd " " || true)
@@ -1340,11 +1351,11 @@ cmd_events() {
       --since)
         since=${2:-}
         shift
+        [[ ${since%[mhd]} =~ ^[0-9]+$ ]] || die "--since: e.g. 30m, 2h, 1d"
+        minutes=$((10#${since%[mhd]})) # 10#: 08 is not octal
         case $since in
-          *m) minutes=${since%m} ;; *h) minutes=$((${since%h} * 60)) ;; *d) minutes=$((${since%d} * 1440)) ;;
-          *) minutes=$since ;;
+          *h) minutes=$((minutes * 60)) ;; *d) minutes=$((minutes * 1440)) ;;
         esac
-        [[ $minutes =~ ^[0-9]+$ ]] || die "--since: e.g. 30m, 2h, 1d"
         ;;
       --errors) level=error ;;
       --all) level=all ;;
@@ -2260,6 +2271,7 @@ cmd_run() {
   trap 'echo; note "stopped waiting; the program keeps running in the VM ($gdir)"; exit 130' INT
   note "waiting for it to exit$( ((timeout)) && echo " (at most ${timeout}s)") — Ctrl+C stops waiting"
   until [[ $(guest_tools "Get-WinvmRunState -Dir '$gdir'") == "done" ]]; do
+    is_running || die "VM '$VM' stopped while the program ran"
     if ((timeout && ! timedout && SECONDS - t0 >= timeout)); then
       guest_tools "Stop-WinvmRun -Dir '$gdir'"
       timedout=1
@@ -2379,7 +2391,7 @@ cmd_proxy() {
       need mitmweb
       ensure_running
       [[ -f $VMDIR/offline ]] && die "'$VM' runs --offline, so it can't reach the proxy on this host"
-      if [[ -f $pidfile ]] && kill -0 "$(<"$pidfile")" 2>/dev/null; then die "proxy already running"; fi
+      if pid_of "$pidfile" mitm >/dev/null; then die "proxy already running"; fi
       mkdir -p "$conf"
       local flows log="$VMDIR/mitmproxy.log"
       flows=$(capture_file proxy flows)
@@ -2409,13 +2421,17 @@ cmd_proxy() {
       note "apps with certificate pinning or their own CA store (Firefox, Java, some .NET) will fail or bypass it"
       ;;
     stop)
-      is_running && {
+      local pid restored="VM settings restored"
+      if is_running; then
         push_hosttools
         guest_tools "Clear-WinvmProxy -CertSubject 'mitmproxy'"
-      }
-      [[ -f $pidfile ]] && kill "$(<"$pidfile")" 2>/dev/null
+      else
+        restored="'$VM' is not running and still has the proxy and its CA set: start it, then 'winvm${VM_OPT} proxy stop' again"
+      fi
+      # the pidfile outlives a reboot: only a mitmweb is ended
+      if pid=$(pid_of "$pidfile" mitm); then kill "$pid" 2>/dev/null || true; fi
       rm -f "$pidfile"
-      info "proxy stopped, VM settings restored"
+      info "proxy stopped, $restored"
       ;;
     *) die "usage: winvm proxy start|stop (see winvm proxy --help)" ;;
   esac
@@ -2597,7 +2613,7 @@ help_cmd() {
   case $1 in
     fetch)
       cat <<EOF
-winvm fetch [--refresh]
+winvm fetch [--image IMG] [--refresh]
 
 Downloads what builds need, so 'build' (also --offline) works later:
   iso/virtio-win-*.iso   VirtIO drivers + guest tools
@@ -2607,16 +2623,17 @@ Downloads what builds need, so 'build' (also --offline) works later:
   cache/                 the test/debug tools from provision/tools.txt and the OpenSSH MSI
 Already downloaded files are kept.
 
-  --refresh   download the tools in cache/ again (newer versions)
+  --image IMG  the ISO of this Windows version (default IMAGE=$IMAGE)
+  --refresh    download the tools in cache/ again (newer versions)
 EOF
       ;;
     build)
       cat <<EOF
-winvm build [--image IMG] [--force] [--headless] [--offline|--online]
+winvm build [--image IMG] [--force] [--headless] [--offline|--online] [--updates|--no-updates]
 
 Installs Windows from the ISO without any clicks, removes bloat, installs the
 tools and settings, shuts down, and keeps the result as the read-only base
-image (state/base.qcow2) plus the VM "default" on top of it. Takes 20-60 min;
+image (state/images/IMG/base.qcow2) plus the VM "default" on top of it. Takes 20-60 min;
 progress is printed as it happens. Run 'fetch' first or let build do it.
 
   --image IMG  which Windows version (winvm images; default IMAGE=$IMAGE). Also

@@ -210,7 +210,7 @@ Each has `--help`.
 
 | Set up                                                                  |                                                                          |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `fetch [--refresh]`                                                     | download ISOs and tools into `iso/` and `cache/` (`build` does this too) |
+| `fetch [--image IMG] [--refresh]`                                       | download ISOs and tools into `iso/` and `cache/` (`build` does this too) |
 | `build [--image IMG] [--force] [--headless] [--offline] [--no-updates]` | install Windows → base image                                             |
 | `images`                                                                | Windows versions, built or not, days left for evaluation editions        |
 | `completion`                                                            | bash completion script (`source <(winvm completion)`)                    |
