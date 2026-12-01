@@ -302,7 +302,7 @@ but this repo uses Codex only as a read-only reviewer (consult-codex) and deploy
 | ---- | ----------------------------------------------------------------------------- | ------ | ------- |
 | R1   | `grill-me` skill and the factory's optional planning stage, in both harnesses | done   | 093a688 |
 
-## G-23 A free hosted Qwen 3.8 for testing opencode (status: open)
+## G-23 A free hosted Qwen 3.8 for testing opencode (status: blocked)
 
 Goal: "And add a free qwn 3.8 provider for now to test"
 
@@ -326,9 +326,44 @@ service set` is reserved); a real request to Hetzner from the agent (needs the u
 Assumptions: Hetzner is the provider because it is the only one found serving Qwen3.8-27B for free (checked
 2026-12-01: OpenRouter's `:free` variant is gone, OpenCode Zen has no free Qwen 3.8, AMD's endpoint does not
 resolve); it ends 2026-12-08 ("for now"); the configured context stays 65536 so the generated texts' budget is
-unchanged; tool calling and streaming are not documented by Hetzner and stay unverified until the user's first run. Built as: the switch is the default of an `opencode.provider` option (the check and the jail test set it; a let cannot be overridden); the provider id is `hetzner-experiment` (with `hetzner`, opencode's bundled catalog merges in another model); Hetzner's newer Inference API docs list no Qwen 3.8 and models.dev marks it deprecated, so the model may already be gone: the user's first step with a token is `GET /v1/models` (docs/opencode.md). Where the token is created is unverified (probably Hetzner Console → Project → Inference). With the hosted provider active, opencode refuses without the key, inside a jail too (the jail clears the environment). 2026-12-01, after the user's `update`: "hetzner won't work i think any open api available?" Hetzner's Qwen 3.8 is taken as gone; checked that day (models.dev, the providers' endpoints): AMD Token Lab (`https://api.tokenlab.amd.com/v1`, `Qwen3.8-27B`, context 262144, free with the free AMD AI Developer Program, no card, a key valid 30 days, unverified credit terms) is the only free one that fits; Groq's free plan has Qwen3.8-27B but 8,000 tokens per minute, below one opencode request; Cerebras has only a starter credit; OpenRouter and the rest are paid. Hetzner's provider is removed, not kept beside it (one job, one provider).
+unchanged; tool calling and streaming are not documented by Hetzner and stay unverified until the user's first run. Built as: the switch is the default of an `opencode.provider` option (the check and the jail test set it; a let cannot be overridden); the provider id is `hetzner-experiment` (with `hetzner`, opencode's bundled catalog merges in another model); Hetzner's newer Inference API docs list no Qwen 3.8 and models.dev marks it deprecated, so the model may already be gone: the user's first step with a token is `GET /v1/models` (docs/opencode.md). Where the token is created is unverified (probably Hetzner Console → Project → Inference). With the hosted provider active, opencode refuses without the key, inside a jail too (the jail clears the environment). 2026-12-01, after the user's `update`: "hetzner won't work i think any open api available?" Hetzner's Qwen 3.8 is taken as gone; checked that day (models.dev, the providers' endpoints): AMD Token Lab (`https://api.tokenlab.amd.com/v1`, `Qwen3.8-27B`, context 262144, free with the free AMD AI Developer Program, no card, a key valid 30 days, unverified credit terms) is the only free one that fits; Groq's free plan has Qwen3.8-27B but 8,000 tokens per minute, below one opencode request; Cerebras has only a starter credit; OpenRouter and the rest are paid. Hetzner's provider is removed, not kept beside it (one job, one provider). Withdrawn the same day by the user ("remove it, it won't work, but enable a good harness and setup for coding", then: opencode on a local model): G-24 removes the hosted provider; H2's unmerged branch is left for the user.
 
-| Item | What                                                                           | Status | Commit  |
-| ---- | ------------------------------------------------------------------------------ | ------ | ------- |
-| H1   | Hetzner's free Qwen3.8-27B as opencode's active provider, one switch           | done   | 4fab8c3 |
-| H2   | Replace Hetzner by AMD Token Lab's free Qwen3.8-27B (same switch, key, checks) | open   |         |
+| Item | What                                                                           | Status  | Commit    |
+| ---- | ------------------------------------------------------------------------------ | ------- | --------- |
+| H1   | Hetzner's free Qwen3.8-27B as opencode's active provider, one switch           | done    | 4fab8c3   |
+| H2   | Replace Hetzner by AMD Token Lab's free Qwen3.8-27B (same switch, key, checks) | blocked | withdrawn |
+
+## G-24 opencode on a local model (status: open)
+
+Goal: "remove it, it won't work, but enable a good harness and setup for coding." Asked which reading, the user
+chose: remove the hosted provider and run opencode on the desktop's 8 GB GPU with a smaller model that fits, through
+a local server from nixpkgs.
+
+Accept:
+
+- The hosted provider (H1: `hetzner-experiment`, its key variable, the wrapper's key check, its docs) is gone;
+  `git grep -i hetzner` finds only docs/goals.md.
+- The desktop serves an open-weights coding model with tool calling on loopback (OpenAI-compatible, a nixpkgs
+  server with CUDA, a NixOS module in `hosts/_shared/components/`, imported by the desktop only), its weights kept
+  across reboots (impermanence) and fetched without an account; the server name the model answers to is
+  `qwen-local`.
+- Measured on this desktop, from the built server (not a switch): it loads within 8 GB VRAM and the host RAM, serves
+  the configured context, answers a tool call, and its prompt and generation speed are recorded in the docs.
+- opencode's `qwen` provider points at it with the real context; the generated texts fit (checks.opencode); one real
+  `opencode run` against the local server does a small coding task with a tool call (log kept).
+- An ADR records the model, quantization, server and offload choices (replacing ADR 0009's server assumption);
+  `docs/opencode.md` says how to start, check and switch it; `nix run .#check` and `nix run .#gate` pass.
+
+Not in scope: the laptop (no suitable GPU: its opencode keeps the same address, documented as desktop-only); a
+remote or hosted model; fine-tuning.
+
+Assumptions: model Qwen3.6-35B-A3B (newest Qwen with few active parameters, Apache 2.0) in a GGUF quantization that
+fits 8 GB VRAM plus 31 GB RAM with the experts on the CPU (llama.cpp's MoE offload); the implementer may pick another
+open model only if this one measurably fails (record why); llama.cpp's `llama-server` from nixpkgs with CUDA;
+loopback only, port chosen by the implementer; context 65536 unless the measurement forces less (then the
+generated-text budget is revisited); the switch to the running system stays the user's (`update`).
+
+| Item | What                                                                              | Status | Commit |
+| ---- | --------------------------------------------------------------------------------- | ------ | ------ |
+| L1   | Local llama.cpp server with CUDA on the desktop, weights persisted, measured; ADR | open   |        |
+| L2   | opencode on the local server; hosted provider removed; real run                   | open   |        |
