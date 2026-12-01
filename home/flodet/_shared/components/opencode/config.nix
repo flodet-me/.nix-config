@@ -150,7 +150,7 @@ let
       name = "Qwen (local llama-server)";
       package = "@opencode/ai/providers/openai-compatible";
       # opencode substitutes `{env:NAME}` when it loads the config (an unset
-      # variable gives an empty address, hence the wrapper's default)
+      # variable presumably gives an empty address: the wrapper's default)
       settings.baseURL = if portable then url else "{env:${urlVar}}";
       models.${modelId} = qwenModel;
     };

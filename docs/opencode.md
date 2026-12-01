@@ -214,7 +214,8 @@ API key.
 
 The home-manager config reads the address from `QWEN_BASE_URL`
 (`"baseURL": "{env:QWEN_BASE_URL}"`: opencode 2.3 substitutes `{env:NAME}`
-when it loads a config, an unset variable giving an empty string), and the
+when it loads a config; an unset one presumably gives an empty string, not
+tried), and the
 wrapper defaults the variable to `url`. Another address without Nix:
 
 ```sh
