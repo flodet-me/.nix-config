@@ -177,7 +177,7 @@
     exec sh -c "$last"
     EOF
       chmod +x ~/fakessh
-      mkdir -p Nextcloud brain/inbox .cache/nix .cache/docker .local/bin
+      mkdir -p Nextcloud brain/inbox .cache/nix .cache/docker .local/bin .local/share/uv/tools
       mkdir -p .claude/skills .claude/rules .claude/agents .claude/plugins/data/p .claude/projects .codex/rules
       echo secret > Nextcloud/secret
       echo note > brain/note
