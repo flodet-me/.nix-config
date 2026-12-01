@@ -284,7 +284,9 @@ each is a `…@claude-plugins-official` line), and language servers globally
 merges verified code into the local `main` (never pushes). Files:
 `components/claude-code/skills/factory/SKILL.md` (the orchestrator) and
 `agents/implementer.md`, `agents/reviewer.md`, `agents/ux-reviewer.md`, linked into `~/.claude/` by
-home-manager; the ownership rules are in `personal.md` ("Deciding"). opencode's
+home-manager; the ownership rules are in `personal.md` ("Deciding"). The
+agents run on the session's model (`model: inherit`); `model: sonnet` in an
+agent's frontmatter is the cheaper lever for well-specified items. opencode's
 factory skill, agents and rules are generated from these same files
 ([opencode.md](opencode.md#agents-and-skills)): edit them here, never a copy.
 
@@ -334,7 +336,7 @@ factory skill, agents and rules are generated from these same files
     `.playwright-mcp/` (a relative filename resolves against the project root,
     so the agent saves there and copies). The global git ignore
     (`.playwright-mcp/`) keeps that out of `git status`, in a jail too: its
-    home links home-manager's `~/.config/git/ignore`. Proven only by manual smokes: G-18 U1's (a page with planted faults, and the page fixed) of the agent's earlier, web-only text, and U4's of the current text on the faulty page only; no automated test.
+    home links home-manager's `~/.config/git/ignore`. Proven only by manual smokes: G-18 U1's (a page with planted faults, and the page fixed) of the agent's earlier, web-only text, U4's of the current body on the faulty page, and G-21 W1's of the current body on both pages (faulty: `verdict: fix`, fixed: `verdict: merge`); no automated test.
   - A TUI or CLI: `ux-drive term` (below); test `pkgs/ux-drive/test.nix` (in
     `checks.<system>.scripts`).
   - A Linux desktop app: `ux-drive desktop` (below); test the NixOS VM test
