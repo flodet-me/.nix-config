@@ -1,10 +1,11 @@
-# opencode with a self-hosted Qwen
+# opencode with Qwen
 
 [opencode](https://opencode.ai) (nixpkgs `opencode`, 2.3 in the locked
 nixpkgs) is a second coding agent next to Claude Code: it works on its own,
-on one model that runs on our own server, Qwen3.8-27B behind an
-OpenAI-compatible API. Why this agent and this setup:
-[ADR 0009](adr/0009-opencode-second-harness.md).
+on one model, Qwen3.8-27B behind an OpenAI-compatible API, meant to run on
+our own server. Until that exists, it uses the same model hosted by Hetzner's
+free experiment ([Hosted Qwen](#hosted-qwen-for-now)). Why this agent and this
+setup: [ADR 0009](adr/0009-opencode-second-harness.md).
 
 Module: `home/flodet/_shared/components/opencode` (workstations, imported
 next to claude-code in `home/flodet/_shared/desktop.nix`).
@@ -14,7 +15,7 @@ next to claude-code in `home/flodet/_shared/desktop.nix`).
 ```sh
 opencode                  # TUI in the current directory
 opencode run "<prompt>"   # one prompt, answer on stdout
-opencode models           # lists qwen/Qwen/Qwen3.8-27B and nothing else
+opencode models           # lists hetzner-experiment/Qwen3.8-27B and qwen/Qwen/Qwen3.8-27B, nothing else
 ```
 
 opencode 2 starts a background service (`opencode service status|stop`) that
@@ -192,6 +193,66 @@ skills (an agent override, a skill the `## Factory` Skills line names) are not
 loaded (`OPENCODE_DISABLE_CLAUDE_CODE`): the note tells the agent to read such
 a file and follow it, and to pass an override's text to the subagent.
 
+## Hosted Qwen (for now)
+
+Two providers, both allowed by the policies (every other provider is
+denied, free models stay off): `qwen`, the self-hosted server below, and
+`hetzner-experiment`, [Hetzner's Inference API
+experiment](https://docs.hetzner.com/general/company-and-policy/experiments/inference/)
+at `https://inference.hetzner.com/v1` with the model `Qwen3.8-27B` (the same
+model; dense, 262144 tokens of context, text and images; configured with the
+same `context` and `output` as the server). Not the id `hetzner`: opencode's
+bundled catalog has a provider of that id, and the config would merge with
+it and list its other models.
+
+**The switch** is one line in `default.nix`, the option's default:
+
+```nix
+default = "hetzner-experiment"; # back to the self-hosted server: "qwen"
+```
+
+It chooses the provider of the default model, the session titles and the
+generated agents. Switch, then `opencode service restart`.
+
+**The token** never goes into the repository or the Nix store: opencode reads
+it from `HETZNER_API_KEY` (the provider's `env`) and sends it as
+`Authorization: Bearer`. Create it in the Hetzner Experiments console
+(<https://experiments.hetzner.com>; how to sign up is not documented) and
+export it in the shell you start opencode from:
+
+```sh
+export HETZNER_API_KEY=...   # your token; not in a dotfile in the repository
+opencode
+```
+
+Without it (empty or unset) opencode itself would just send no key and say
+nothing (tried with 2.3); the wrapper stops every `opencode` command first:
+
+```text
+opencode: HETZNER_API_KEY is not set: export your token first (docs/opencode.md, Hosted Qwen)
+```
+
+The background service has the environment of the command that started it:
+one started without the key, or before you changed it, needs
+`opencode service restart` from a shell that has it. Its own settings
+(`opencode service set`) are the user's, denied to the agent. Storing the
+token in sops is a human step and not done.
+
+**What leaves the machine** with it: every prompt, the system prompt (the
+personal rules, agents, skills), and every file, command output and web page
+the model reads in a session, to Hetzner. Hetzner says it stores no request
+or response content. The model's shell inherits `HETZNER_API_KEY`, so a
+session can read the token (`echo $HETZNER_API_KEY`) and a command can send
+it on.
+
+**Limits**: free while experimental, and "This Experiment will end on
+8 December 2026"; after that, switch back to `qwen`. Per API key and 60
+seconds: 10 requests, 4M input tokens, 100k output tokens (HTTP 429 over
+them); an agent session makes a request per step, so 10 a minute is the
+limit you meet first. **Unverified**: Hetzner documents neither tool calling
+nor streaming (opencode needs both); the check runs against a fake server, so
+the user's first real session is the test.
+
 ## The server (placeholder)
 
 The address is a placeholder until the server exists: `qwenURL` in
@@ -321,16 +382,20 @@ MCP: Playwright from nixpkgs, as for Claude Code (`mcp.servers.playwright`).
 
 ## What still leaves the machine
 
-Nothing by itself: the flake check proves it for `opencode models` and
-`opencode run` (the TUI is not covered). What can, only when used: `webfetch` (asks), the shell
+With the self-hosted `qwen` active, nothing by itself: the flake check
+proves it for `opencode models` and `opencode run` (the TUI is not covered).
+With `hetzner-experiment` active (for now), every session sends its prompts
+and what the model reads to Hetzner ([Hosted Qwen](#hosted-qwen-for-now)).
+What can, only when used: `webfetch` (asks), the shell
 tool (the model's commands), Playwright's browser, plugins or providers a
 project config adds as npm packages (fetched from npm when such a project is
 opened), the built-in `prettier`, `oxfmt` and `biome` formatters once a
 project config turns formatters on (fetched from npm when its `package.json`
 or `biome.json` asks for them), and `opencode upgrade` by hand. A project's `opencode.json` can
-point `providers.qwen.settings.baseURL` somewhere else (policies allow or
+point `providers.qwen.settings.baseURL` (or `hetzner-experiment`'s, which
+also gets your `HETZNER_API_KEY`) somewhere else (policies allow or
 deny a provider by its id, not its address), so a session in an untrusted
-repository can send its prompts and files to the address that repository
+repository can send its prompts, files and the token to the address that repository
 names: look at a foreign project's `opencode.json` and `.opencode/` first.
 
 ## In a jail
@@ -396,17 +461,26 @@ host does not reach a server the jail runs on the same port.
 
 ## Check
 
-`checks.opencode` (flake, offline sandbox, about a minute): the desktop's
-installed `opencode` and its generated config, with only the address swapped
-for a fake OpenAI-compatible server (`fake-openai.py`, also the HTTP(S) proxy
-for every other host). It asserts the placeholder and model in the config,
+`checks.opencode` (flake, offline sandbox, about two minutes): the desktop's
+installed `opencode` and its generated config, with only the providers'
+addresses swapped for a fake OpenAI-compatible server (`fake-openai.py`, also
+the HTTP(S) proxy for every other host), and all of it again for the other
+provider choice (the desktop's configuration with `opencode.provider` set to
+it). It asserts the active provider's address and model in the config (also
+for session titles), the two providers and the two provider policies, that
+the hosted one reads `HETZNER_API_KEY`, that with a fake key every request
+carries it as `Bearer` when the hosted provider is active and no
+`Authorization` when the self-hosted one is, that without the variable the
+hosted choice fails naming it and sends nothing while the self-hosted one
+runs,
 the config against the schema opencode ships (`share/config.json`), that
-`opencode models` lists only the Qwen model, that every request of
-`opencode run` is a `POST /v1/chat/completions` to the configured address for
-`Qwen/Qwen3.8-27B` (no other host, no models.opencode.ai), that the system
+`opencode models` lists only the two Qwen models (with the key set, so
+opencode's own `hetzner` catalog entry would show), that every request of
+`opencode run` is a `POST /v1/chat/completions` to the fake for the active
+model (no other host, no models.opencode.ai), that the system
 prompt carries the personal rules and nothing from a decoy `~/.claude`, that
 `opencode debug agents` lists `implementer`, `reviewer` and `ux-reviewer` as
-subagents on the Qwen model with their steps and `edit` rule, that the
+subagents on the active provider's model with their steps and `edit` rule, that the
 generated files hold no Claude Code tool name, no Claude-only name (Codex,
 superpowers, obsidian, impeccable, brain, the `run` skill, ...) and no
 programming language or language tool (a word list, whole words, any case;
