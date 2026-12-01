@@ -20,7 +20,7 @@ case $provider in
 esac
 # its key's variable (none for the self-hosted server), set to a fake key
 keyvar=$(jq -r --arg p "$provider" '.providers[$p].env[0] // empty' "$config")
-key=fake-key-for-the-check
+key="fake-key-for-the-check"
 export HETZNER_API_KEY=$key
 work=$PWD
 fail() {

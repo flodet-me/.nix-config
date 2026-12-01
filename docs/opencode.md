@@ -448,9 +448,16 @@ the jail's shell, with these differences:
   (`claude-code/jail.md`): when a port or a path outside the repository is
   unreachable and `$JAIL` is set, edit `.jail` and tell the user.
 
-The jail VM test (`checks.jail`) starts opencode there against a fake Qwen
+With the hosted provider active, opencode in a jail fails with the
+missing-key message ([Hosted Qwen](#hosted-qwen-for-now)): the jail starts
+with a cleared environment and does not pass `HETZNER_API_KEY` in (not
+tried in a jail; read from `jail.sh`). Use it outside a jail for now, or
+switch to `qwen`.
+
+The jail VM test (`checks.jail`) sets `opencode.provider = "qwen"` and starts
+opencode there against a fake Qwen
 on another test machine, named `qwen` in the host's `/etc/hosts`, with the
-generated config unchanged (`http://qwen:8000/v1`): the reply arrives, the
+generated config otherwise unchanged (`http://qwen:8000/v1`): the reply arrives, the
 request goes to `qwen:8000` for `Qwen/Qwen3.8-27B` with the personal rules
 and the jail lines, writing, removing and renaming the config files fail,
 a command that starts the service on the host (`session list`) leaves no

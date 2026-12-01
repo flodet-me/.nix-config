@@ -568,7 +568,7 @@ variable and `home.sessionPath`; the jail's `~/.cache` is in
 message; codex inside reports `danger-full-access` (`codex debug
 prompt-input`, the host's default outside) and `codex features list` works
 there; opencode inside answers from a fake Qwen at `qwen:8000` (another test
-node, the generated config unchanged), cannot write, remove or rename its
+node, the generated config with `opencode.provider = "qwen"`), cannot write, remove or rename its
 config, starts no background service, blocks a `git push` tool call, keeps
 its sessions per jail (not in the jail of a clone, not on the host) and
 neither reaches the host's service nor is reached on that port
