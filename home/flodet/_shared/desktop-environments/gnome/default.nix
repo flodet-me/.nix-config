@@ -180,8 +180,6 @@
     };
     "org/gnome/shell/extensions/clipboard-history".toggle-menu = [ "<Super>v" ];
 
-    "org/gnome/desktop/datetime".automatic-timezone = true;
-
     "org/gnome/desktop/wm/preferences" = {
       workspace-names = [ "Main" ];
       button-layout = "appmenu:minimize,maximize,close";

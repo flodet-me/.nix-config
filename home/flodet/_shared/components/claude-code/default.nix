@@ -114,13 +114,14 @@ let
     name = "claude-codex-review";
     runtimeInputs = [ pkgs.codex ];
     text = ''
-      if [ "$#" -eq 0 ]; then
+      if [ "$#" -ne 1 ]; then
         echo "Usage: claude-codex-review <review prompt>" >&2
         exit 2
       fi
 
       # --ask-for-approval is a global flag: `codex exec` rejects it
-      exec codex --ask-for-approval never exec --sandbox read-only "$@"
+      # one prompt after --: no argument can become a codex option (--sandbox, -c, ...)
+      exec codex --ask-for-approval never exec --sandbox read-only -- "$1"
     '';
   };
 
