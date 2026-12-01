@@ -26,7 +26,7 @@ all limits.
 - `DIR` defaults to the current directory for `jail` and `jail push`
   (there the first argument is `DIR` only if it is a directory; one that
   looks like a path must exist); `jail-push` needs it (an existing
-  directory). `config`, `list`, `status`, `stop`, `reset`, `push` and `help`
+  directory). `config`, `list`, `status`, `stop`, `reset`, `push`, `rdp` and `help`
   are fixed words, not directories (a directory named `list` is
   `jail ./list`), so a command means the same in every folder, also where a
   repository has a `config/` folder. `list`, `status`, `stop`, `reset` and
@@ -665,7 +665,7 @@ is not applied without approval and the approved copy stays in use; a linked
 jails' state, `~/.cache`, `~/.cache/jails`, a folder in each, `/etc`, `/nix/store`, `/run/user`, `/proc`, `/tmp`, the
 repository and its `.git`, `~/.ssh`, `~/.gnupg`, `~/.claude` and below it,
 `~/.codex`, `~/.claude.json`, keyrings, `~/.password-store`, and as `rw`
-`~/.config`, `~/.local/state`, `~/.local/bin`, `~/brain`), relative and
+`~/.config`, `~/.local/state`, `~/.local/bin`, `~/.local/share/uv`, `~/brain`), relative and
 missing paths, ports below 1024 or above 65535 and unknown keywords are
 refused with the line named, and nothing is applied; the approval shows a tab
 as `^I` and the line with what is in effect;

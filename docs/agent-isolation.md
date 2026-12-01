@@ -1,6 +1,6 @@
 # Agent isolation
 
-Status: design agreed; steps 1 and 2 implemented (step 2: [jail.md](jail.md)).
+Status: design agreed; steps 1 to 3 implemented (step 2: [jail.md](jail.md)).
 Findings verified on `desktop` on 2026-11-27.
 
 ## Goal
@@ -275,7 +275,7 @@ the human gate, and `update` shows you exactly what you are about to apply:
 
 ## Open
 
-- Containers for jailed repositories (`act`, test databases): rootless
-  Podman inside the jail needs nested user namespaces; to test. The rootless
+- Containers for jailed repositories (`act`, test databases) are done: the
+  `containers` line of `.jail` (jail.md, "Containers"). The rootless
   Docker socket must not be bound into a jail: its containers can mount
   every file you own.

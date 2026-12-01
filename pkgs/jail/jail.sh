@@ -197,7 +197,7 @@ bind_path() {
   }
   # keys, logins, transcripts; with rw also what your host session runs or loads
   local sensitive=(.ssh .gnupg .claude .codex .claude.json .local/share/keyrings .password-store) ro_only=()
-  [ "$2" = ro ] || ro_only=(.config .local/state .local/bin brain)
+  [ "$2" = ro ] || ro_only=(.config .local/state .local/bin .local/share/uv brain)
   for x in "${sensitive[@]}" "${ro_only[@]}"; do
     if within "$p" "$HOME/$x" || within "$HOME/$x" "$p"; then
       echo "overlaps $HOME/$x$([[ " ${ro_only[*]} " != *" $x "* ]] || echo " (ro only)")"
@@ -219,7 +219,7 @@ parse() {
     else
       case $key in
         port)
-          if [[ $val =~ ^[1-9][0-9]{3,4}$ ]] && [ "$val" -le 65535 ]; then
+          if [[ $val =~ ^[1-9][0-9]{3,4}$ ]] && [ "$val" -ge 1024 ] && [ "$val" -le 65535 ]; then
             # pasta refuses a port given twice
             [[ " ${ports[*]} " == *" $val "* ]] || ports+=("$val")
           else
@@ -980,7 +980,7 @@ with_winvm() {
     # as an ro line: no symlink on the way (the approval shows no path)
     p=$(bind_path "$h/state/$x" ro) || die "winvm: $(esc "$h/state/$x"): $p"
     # nor in another jail's repository, which that jail can write
-    for r in "$jails"/*/repo; do
+    for r in "$jails"/*/repo "$jails"/.*/repo; do
       [ -f "$r" ] && j=$(<"$r") && [ -n "$j" ] || continue
       ! within "$p" "$j" || die "winvm: $(esc "$p"): is in $(esc "$j"), a jailed repository"
     done

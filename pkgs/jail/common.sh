@@ -71,10 +71,12 @@ worktree_gitdir() {
   [[ $p == /* ]] || p=$wt/$p
   p=$(realpath -sm -- "$p") && component "${p##*/}" && [ "$p" = "$gitdir/worktrees/${p##*/}" ] && printf '%s\n' "$p"
 }
-# remote.origin.url; includes would make host git read any path the jail names
+# Where `git push origin` goes: remote.origin.pushurl, else url; includes would make host git read any path the jail names
 origin_url() {
   local cfg
-  cfg=$(read_git_file config) && printf '%s\n' "$cfg" | git config --no-includes --file - --get remote.origin.url
+  cfg=$(read_git_file config) || return
+  printf '%s\n' "$cfg" | git config --no-includes --file - --get remote.origin.pushurl ||
+    printf '%s\n' "$cfg" | git config --no-includes --file - --get remote.origin.url
 }
 # Accepted push URLs: ssh, https, scp-like, or an existing bare repository.
 valid_url() {

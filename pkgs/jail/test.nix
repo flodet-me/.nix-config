@@ -888,7 +888,8 @@
             "ro ~/.password-store": "overlaps /home/alice/.password-store",
             "rw ~/.config/x": "overlaps /home/alice/.config (ro only)", "rw ~/.local/state": "overlaps /home/alice/.local/state (ro only)",
             "rw ~/.local/bin": "overlaps /home/alice/.local/bin (ro only)", "rw ~/brain/wiki": "overlaps /home/alice/brain (ro only)",
-            "port 80": "a port is", "port 70000": "a port is", "port 8o": "a port is", "bind /tmp": "unknown keyword",
+            "port 80": "a port is", "port 1023": "a port is",
+            "rw ~/.local/share/uv/tools": "overlaps /home/alice/.local/share/uv (ro only)", "port 70000": "a port is", "port 8o": "a port is", "bind /tmp": "unknown keyword",
             "winvm yes": "winvm takes no value",
         }
         for line, why in refused.items():

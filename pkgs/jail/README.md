@@ -67,7 +67,7 @@ jail help                      # every command, by task (also jail --help)
   own history). Your own settings: `~/.tmux.conf` in the jail's
   home (read after `pkgs/jail/tmux.conf`, at the jail's next start).
 
-- `config`, `list`, `status`, `stop`, `reset`, `push` and `help` are always
+- `config`, `list`, `status`, `stop`, `reset`, `push`, `rdp` and `help` are always
   commands, so that they mean the same in every folder: open a directory
   named `list` as `jail ./list`.
 - bash and zsh complete the commands, folders and jail names, and for
@@ -151,7 +151,7 @@ winvm
   the repository, each with what is in it and above it; in, at or above
   `~/.ssh`, `~/.gnupg`, `~/.claude`, `~/.codex`, `~/.claude.json`,
   `~/.local/share/keyrings`, `~/.password-store`; and as `rw` (fine as `ro`)
-  the same for `~/.config`, `~/.local/state`, `~/.local/bin`, `~/brain`.
+  the same for `~/.config`, `~/.local/state`, `~/.local/bin`, `~/.local/share/uv`, `~/brain`.
 - `rw` gives up the isolation for that path, and `ro` shows the jail
   whatever is in it: read the paths you approve.
 
