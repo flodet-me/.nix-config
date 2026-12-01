@@ -6,31 +6,14 @@
 {
   name = "jail";
 
-  # another host on the test network, for outbound connections from a jail;
-  # also the Qwen server opencode's config names (qwen:8000), a fake one
+  # another host on the test network, for outbound connections from a jail
   nodes.server =
     { pkgs, ... }:
     {
-      networking.firewall.allowedTCPPorts = [
-        8000
-        8001
-      ];
-      environment.systemPackages = [ pkgs.jq ];
+      networking.firewall.allowedTCPPorts = [ 8001 ];
       systemd.services.remote-listener = {
         wantedBy = [ "multi-user.target" ];
         serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP-LISTEN:8001,reuseaddr,fork SYSTEM:'echo remote'";
-      };
-      # requests in /var/lib/fake-qwen/requests.jsonl, tool calls from calls.json there
-      systemd.services.fake-qwen = {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig = {
-          StateDirectory = "fake-qwen";
-          WorkingDirectory = "/var/lib/fake-qwen";
-        };
-        script = ''
-          echo '[]' > calls.json
-          exec ${pkgs.python3}/bin/python3 -I ${../../home/flodet/_shared/components/opencode/fake-openai.py} port requests.jsonl calls.json 0.0.0.0:8000
-        '';
       };
     };
 
@@ -47,7 +30,6 @@
         ../../hosts/_shared/components/git.nix # git and its system config, as on the workstations
       ];
       services.resolved.enable = true; # as on the hosts: resolv.conf names 127.0.0.53
-      networking.hosts.${nodes.server.networking.primaryIPAddress} = [ "qwen" ]; # opencode's model server
       virtualisation.memorySize = 2048;
       nix.settings = {
         experimental-features = [ "nix-command" ];
@@ -85,6 +67,7 @@
       programs.ssh.extraConfig = "Include ${pkgs.writeText "jail-test-ssh.conf" "Host jailtest\n  Port 2345\n"}";
       programs.gnupg.agent.enable = true; # its socket is the control for "no gpg-agent"
       environment.systemPackages = [
+        pkgs.python3 # the fake Qwen server, run inside a jail
         # as on the workstations, with a FreeRDP that records its arguments and
         # prints what answers on the port it was given (jail rdp)
         (pkgs.callPackage ./. {
@@ -127,7 +110,6 @@
         useUserPackages = true;
         users.alice = {
           imports = [ ../../home/flodet/_shared/components/opencode ]; # as on the workstations
-          opencode.provider = "qwen"; # the fake server's address in the VM
           home.stateVersion = "26.05";
           home.file.probe.text = "from-home-manager";
           home.file.".codex/AGENTS.md".text = "from-home-manager"; # also bound read-only
@@ -415,18 +397,24 @@
         assert "danger-full-access" in jail("codex -c 'model=\"m\"' " + sandbox.removeprefix("codex "), repo="~/repo")
 
     with subtest("opencode in a jail: the Qwen address, config read-only, state per jail, no background service"):
-        server.wait_for_unit("fake-qwen.service")
-        server.wait_for_open_port(8000)
-        fake = "/var/lib/fake-qwen"
+        # the fake Qwen server on llama-server's address, the jail's own loopback (the
+        # jail clears QWEN_BASE_URL, so the wrapper's default applies); its files in oc1
+        fake = "/home/alice/oc1/.git/fake-qwen"
 
         def fake_calls(calls):
-            server.succeed(f"echo {shlex.quote(calls)} > {fake}/calls.json")
+            alice(f"echo {shlex.quote(calls)} > {fake}/calls.json")
 
         def fake_requests():
-            return int(server.succeed(f"wc -l < {fake}/requests.jsonl 2>/dev/null || echo 0"))
+            return int(alice(f"wc -l < {fake}/requests.jsonl 2>/dev/null || echo 0"))
+
+        def with_fake(cmd):
+            return (f"cd {fake} && rm -f port && {{ python3 -I ${../../home/flodet/_shared/components/opencode/fake-openai.py}"
+                    f" port requests.jsonl calls.json 127.0.0.1:8080 2>>fake.log & }} && pid=$! &&"
+                    f" until test -s port; do sleep 0.1; done && cd ~/oc1 && {cmd}; s=$?; kill $pid; exit $s")
 
         # oc2 is a clone: the same root commit, so the same opencode project
         alice("git init -q ~/oc1 && git -C ~/oc1 commit -q --allow-empty -m root && git clone -q ~/oc1 ~/oc2")
+        alice(f"mkdir {fake} && echo '[]' > {fake}/calls.json")
         # control: the host's opencode and its background service on its fixed port
         alice("cd ~/oc1 && opencode service start")
         url = alice("jq -r .url ~/.local/state/opencode/service.json").strip()
@@ -445,22 +433,22 @@
         for f in ["opencode.json", "AGENTS.md", "agents/reviewer.md", "skills/factory/SKILL.md", "service.json"]:
             jail(f"p=~/.config/opencode/{f}; ! (echo x >> $p) 2>/dev/null && ! rm -f $p 2>/dev/null"
                  " && ! mv $p $p.x 2>/dev/null && test -s $p && ! grep -qx x $p", repo="~/oc1")
-        jail("! touch ~/.config/opencode/agents/new.md 2>/dev/null && grep -q qwen:8000 ~/.config/opencode/opencode.json", repo="~/oc1")
-        # a run reaches the configured address (resolved through the host's /etc/hosts) with the model
+        jail("! touch ~/.config/opencode/agents/new.md 2>/dev/null && grep -qF '{env:QWEN_BASE_URL}' ~/.config/opencode/opencode.json", repo="~/oc1")
+        # a run reaches the wrapper's default address with the model
         before = fake_requests()
-        out = jail("opencode run Hello", repo="~/oc1")
+        out = jail(with_fake("opencode run Hello"), repo="~/oc1")
         assert "pong from the fake server" in out, out
         new = f"tail -n +{before + 1} {fake}/requests.jsonl"
-        server.succeed(f"{new} | jq -se 'map(select(.method == \"POST\" and .path == \"/v1/chat/completions\""
-                       f" and .host == \"qwen:8000\" and .body.model == \"Qwen/Qwen3.8-27B\")) | length > 0'")
+        alice(f"{new} | jq -se 'map(select(.method == \"POST\" and .path == \"/v1/chat/completions\""
+              f" and .host == \"127.0.0.1:8080\" and .body.model == \"qwen3.8-27b\")) | length > 0'")
         # with the personal rules and the jail's lines
-        server.succeed(f"{new} | grep -q '# How I work' && {new} | grep -q 'you are in a repository jail'")
+        alice(f"{new} | grep -q '# How I work' && {new} | grep -q 'you are in a repository jail'")
         # the policies hold: git push is blocked
         before = fake_requests()
         fake_calls('[{"name": "shell", "arguments": {"command": "git push origin main"}}]')
-        jail("opencode run 'Push it'", repo="~/oc1")
+        jail(with_fake("opencode run 'Push it'"), repo="~/oc1")
         fake_calls("[]")
-        server.succeed(f"tail -n +{before + 1} {fake}/requests.jsonl | grep -q 'Blocked by configuration policy'")
+        alice(f"tail -n +{before + 1} {fake}/requests.jsonl | grep -q 'Blocked by configuration policy'")
         # state per jail: another one-off of the jail sees the sessions (control), the
         # jail of the same project in oc2 and the host do not
         jail("opencode session list --format json | jq -e 'length >= 2'", repo="~/oc1")

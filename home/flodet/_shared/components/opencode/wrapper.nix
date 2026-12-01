@@ -8,16 +8,9 @@
   makeWrapper,
   # extra environment, e.g. the agents' git identity
   env ? { },
-  # variables opencode needs set (the hosted provider's key): without one,
-  # every command but help, version, `service stop|status` fails naming it,
-  # as opencode itself would just send no key
-  requireEnv ? [ ],
+  # environment the user's shell may override
+  defaults ? { },
 }:
-let
-  require =
-    n:
-    "case \"\$*\" in -h | --help | -v | --version | 'service stop' | 'service status') ;; *) if [ -z \"\$${n}\" ]; then echo 'opencode: ${n} is not set: export your token first (docs/opencode.md, Hosted Qwen)' >&2; exit 1; fi ;; esac";
-in
 symlinkJoin {
   name = "opencode-${opencode.version}";
   paths = [ opencode ];
@@ -33,7 +26,9 @@ symlinkJoin {
       ${
         lib.concatStringsSep " " (lib.mapAttrsToList (n: v: "--set ${n} ${lib.escapeShellArg v}") env)
       } \
-      ${lib.concatMapStringsSep " " (n: "--run ${lib.escapeShellArg (require n)}") requireEnv}
+      ${lib.concatStringsSep " " (
+        lib.mapAttrsToList (n: v: "--set-default ${n} ${lib.escapeShellArg v}") defaults
+      )}
   '';
   passthru.unwrapped = opencode; # the check's positive control
   meta.mainProgram = "opencode";
