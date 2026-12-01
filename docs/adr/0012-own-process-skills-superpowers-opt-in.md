@@ -64,4 +64,4 @@ factory weighs its reviewers' findings itself).
   `Agent` call logs `[Agent: implementer] Preloaded skill 'test-first'` and
   `'verify'`, and the spawn's first request holds both texts;
   `claude -p --agent implementer` preloads no skill at all, so it cannot show
-  it). The implementer's smoke was rerun in W1 (docs/agents.md, "After W1").
+  it). A new implementer smoke was run in W1 (docs/agents.md, "After W1").

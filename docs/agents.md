@@ -53,7 +53,8 @@ Two caveats for comparing runs:
   5,205 in the repository, `machine.md` and `ux-reviewer.md` are not deployed
   yet, and `~/.codex/AGENTS.md` is 1,847 bytes against 3,306 generated. W1's
   after-measurement compares `plugin`, `user`, `repo`, `codex` and `opencode`
-  rows without a switch, and `session`/`spawn` rows after one.
+  rows without a switch; its `session`/`spawn` rows come from a scratch
+  session on a fake API (After W1), real ones need a switch.
 - ponytail's session text includes a map of the project (370 bytes here), so
   it changes with the project the script runs in.
 - A spawn's rows come from the session's newest transcript of that agent
@@ -312,7 +313,7 @@ like rows are compared with A1; the totals are of these rows only.
 | Row                                         | A1 (transcript) | C1 (probe) | W1 (probe) |
 | ------------------------------------------- | --------------- | ---------- | ---------- |
 | Session: skill listing                      | 19,995          | 14,916     | 14,916     |
-| Session: agent listing                      | 6,165           | 4,065      | 3,650      |
+| Session: agent listing, own agents' lines   | 519             | 1,569      | 1,154      |
 | Spawn implementer: system prompt            | 3,450           | 4,200      | 4,019      |
 | Spawn implementer: tool schemas             | 53,251 (11)     | 16,345 (9) | 16,345 (9) |
 | Spawn implementer: skill listing            | 19,995          | 14,916     | 14,916     |
@@ -323,15 +324,23 @@ like rows are compared with A1; the totals are of these rows only.
 | Spawn implementer: these rows               | 96,077          | 43,280     | 43,099     |
 | Spawn reviewer: these rows (same kinds)     | 77,554          | 34,666     | 34,666     |
 
-- The spawns' first requests carry no agent listing in 2.1.329 (A1 counted
-  6,165 per spawn from the session's listing); the session's does.
-- The implementer spawn's system prompt is 4,019 here against A1's 3,450:
-  the scratch session's own prompt differs (no login); the agent body is 181
+- Scratch values: the skill listing (14,916) and the deferred names (87) lack
+  the login-only parts and Playwright's names; C1's computed 16,431 and ~990
+  hold for a logged-in session, ~2,400 more per spawn than these rows.
+- The agent listing is not in a spawn's first request; it arrives after the
+  first tool call (seen in a real spawn). The own agents' lines grow over A1
+  by ux-reviewer's (not deployed in A1), 635 bytes after W1's cut of 415, so
+  the whole listing after a switch is larger than A1's own part, not smaller.
+- The implementer spawn's system prompt is 4,019 here against A1's 3,450: the
+  scratch session's own prompt differs (no login); the agent body is 181
   bytes smaller than C1's.
 - Instructions (`CLAUDE.md`, rules, `MEMORY.md`) are not in these rows; the
-  repository's `personal.md` is 5,369 bytes against the deployed 4,742 of A1.
-  Computed implementer spawn with them and A1's other instruction files:
-  ~59,100 against A1's 117,573.
+  switch adds `machine.md` (1,166) and `personal.md`'s growth (5,369 against
+  A1's deployed 4,742).
+- Computed after a switch, from C1's computed totals: session 134,944 + 635
+  (listing) + 1,166 + 627 (rules) = ~137,400 against A1's 141,925;
+  implementer spawn ~66,476 − 181 + 635 + 1,166 + 627 = ~68,700 against
+  117,573; reviewer ~58,523 + 2,428 = ~61,000 against 99,050.
 - `agents-context` `plugin` rows: 15,557 (as C1), `user` 1,218.
 - Preload: the implementer spawn's debug log has `[Agent: implementer]
 Preloaded skill 'test-first'` and `'verify'`
