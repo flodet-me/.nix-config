@@ -298,7 +298,8 @@ recorded() {
 
 # The jails' state, for list, status, stop and reset. The jail never sees
 # $state, so what is in it was written by jail on the host.
-at() { state=$jails/$name cache=$HOME/.cache/jails/$name; }
+# lock: beside the state, which jail reset deletes while it holds the lock
+at() { state=$jails/$name cache=$HOME/.cache/jails/$name lock=$jails/.$name.lock; }
 # stop and reset take a NAME (a folder directly in $jails) unless a
 # directory here has that name; anything else is a DIR.
 target() {
@@ -440,7 +441,7 @@ if [ "$cmd" = reset ]; then
   read -r a || true
   case $a in y | Y | yes) ;; *) die "not confirmed; nothing deleted" ;; esac
   # again, after the answer; a start holds the lock (shared) until its jail runs
-  exec 9>>"$state/lock" || die "cannot open $state/lock; nothing deleted"
+  exec 9>>"$lock" || die "cannot open $lock; nothing deleted"
   flock -xn 9 || die "a jail start of $name is in progress; nothing deleted"
   idle
   # rm needs rwx in read-only folders (Go's module cache) or ones jailed code
@@ -568,6 +569,13 @@ fi
 resolve "$dir"
 cwd=$(cd "$dir" && pwd -P)
 case "$HOME/" in "$root"/*) die "$root contains your home directory" ;; esac
+# A repository that was jailed on its own and has lost its .git (jailed code
+# can move it) would start as part of the repository around it.
+for r in "$jails"/*/repo "$jails"/.*/repo; do
+  [ -f "$r" ] && j=$(<"$r") && [ -n "$j" ] && [ "$j" != "$root" ] || continue
+  ! { within "$j" "$root" && within "$cwd" "$j"; } ||
+    die "$(esc "$j") was jailed as a repository of its own, but its .git is gone: $(esc "$root") around it is not started from there (restore the .git, or forget that jail: jail reset $(basename "${r%/repo}") --all)"
+done
 name=$(jail_name "$root")
 at
 # what is read: the repository's .jail, or FILE (label: in messages, lbl: short)
@@ -693,12 +701,21 @@ jhome=$state/home
 # jail reset counts; a reset scanning in that instant misses it.
 first=""
 [ -e "$state" ] || first=1
-{ mkdir -p "$state" && exec 9>>"$state/lock"; } || die "cannot open $state/lock"
+{ mkdir -p "$state" && exec 9>>"$lock"; } || die "cannot open $lock"
 flock -sn 9 || die "jail reset of $name runs; start again after it"
 if [ -n "$first" ]; then
   # First start: no jailed code has run for this repository yet, so its
   # push URL is still yours. Later ones jail push asks you to confirm.
-  if open_gitdir "$gitdir" && url=$(origin_url) && valid_url "$url"; then
+  # Not so for a jailed repository under a new name: one that is gone, and
+  # this .git existed when that one last started (a new clone is younger).
+  moved="" born=$(stat -c %W "$gitdir" 2>/dev/null) || born=0
+  for r in "$jails"/*/repo "$jails"/.*/repo; do
+    [ -f "$r" ] && j=$(<"$r") && [ -n "$j" ] && [ ! -d "$j" ] || continue
+    [ "$born" -gt "$(stat -c %Y "$r")" ] || moved=$r
+  done
+  if [ -n "$moved" ]; then
+    echo "jail: no push URL recorded for $root: the jailed repository $(esc "$(<"$moved")") is gone, this may be it under a new name; jail push asks on first use (to forget the gone one: jail reset $(basename "$(dirname "$moved")") --all)" >&2
+  elif open_gitdir "$gitdir" && url=$(origin_url) && valid_url "$url"; then
     store_url "$state/mirror.git" "$url" || die "cannot store the push URL in $state/mirror.git"
     printf 'jail: jail push %s pushes to %q\n' "$root" "$url"
   else

@@ -31,7 +31,9 @@ all limits.
   `jail ./list`), so a command means the same in every folder, also where a
   repository has a `config/` folder. `list`, `status`, `stop`, `reset` and
   `push` (and `jail-push`) refuse inside a jail (`$JAIL` set): they work on
-  the host's state, which the jail does not see. A
+  the host's state, which the jail does not see. A repository that was
+  jailed on its own and has lost its `.git` does not start as part of the
+  repository around it (`jail` says so). A
   repository created inside a jail (nested, or a new folder) gets its own
   jail on its first `jail` start, and the URL printed then may come from
   jailed code: check it.
@@ -476,7 +478,10 @@ the jail decides only where its data is.
 - The push URL is recorded when `jail` first starts for the repository, before
   any jailed code ran for it, and stored in the mirror; later changes in the
   repository are ignored. If none was recorded then (no remote yet, or one
-  refused), the first `jail push` shows the repository's push URL, which jailed code
+  refused, or a jailed repository is gone and this one existed when that one
+  last started: it may be the same one under a new name, with a URL jailed
+  code wrote; `jail reset NAME --all` forgets the gone one), the first
+  `jail push` shows the repository's push URL, which jailed code
   may have written, and pushes only after you type `yes` on a terminal.
   Allowed: `ssh://`, `https://`, `user@host:path`, or the absolute path of a
   bare repository (pushed through a sandboxed `git-receive-pack`, so its hooks
@@ -519,7 +524,7 @@ the jail decides only where its data is.
   code in a one-off jail can fake such a process, naming any jail: that
   makes `jail reset` of that or another jail refuse and inflates the counts
   in `jail list` and `jail status`, nothing more.
-- A start holds a shared `flock` on `<name>/lock` from before its first
+- A start holds a shared `flock` on `.<name>.lock` (beside `<name>/`, which a reset deletes) from before its first
   step until its jail runs (a one-off: just before its exec of `jail-run`;
   the lock is closed for everything it starts), so a start still asking
   about `.jail` or preparing the home makes `jail reset` refuse.

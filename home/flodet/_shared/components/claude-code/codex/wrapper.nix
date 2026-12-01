@@ -5,12 +5,16 @@
   codex,
   symlinkJoin,
   writeShellApplication,
+  coreutils,
 }:
 let
   wrapper = writeShellApplication {
     name = "codex";
+    runtimeInputs = [ coreutils ];
     text = ''
-      if [ -n "''${JAIL:-}" ]; then
+      # JAIL alone is not enough (the profile has no sandbox): only in a jail
+      # is the store's owner, root, unmapped
+      if [ -n "''${JAIL:-}" ] && [ "$(stat -c %u /nix/store)" != 0 ]; then
         # the command: the first argument after codex's global options (codex --help)
         i=1 sub="" own=""
         while [ "$i" -le $# ]; do

@@ -351,6 +351,11 @@
     with subtest("home-manager dotfiles are mirrored into the jail home"):
         jail("grep -q from-home-manager ~/probe")
         alice("test -d ~/.local/share/jails/repo-*/home")
+        # a start leaves this generation's links in place (other processes read them)
+        ino = "stat -c %i ~/.local/share/jails/repo-*/home/probe"
+        before = alice(ino)
+        jail("true")
+        assert alice(ino) == before
 
     with subtest("ssh in the jail reads /etc/ssh/ssh_config's store includes"):
         alice("ssh -G jailtest | grep -qx 'port 2345'")  # control: the host
@@ -389,6 +394,8 @@
     with subtest("codex in a jail uses the jail profile, the host default stays"):
         sandbox = "codex debug prompt-input hi 2>/dev/null | grep -o 'sandbox_mode. is .[a-z-]*'"
         out = alice(f"cd ~/repo && {sandbox}")
+        assert "read-only" in out, out
+        out = alice(f"cd ~/repo && JAIL=x {sandbox}")  # the variable alone is no jail
         assert "read-only" in out, out
         out = jail(sandbox)
         assert "danger-full-access" in out, out
@@ -1677,6 +1684,30 @@
         # winvm: a link
         alice(f"rm -rf {c} && ln -s /home/alice/repow2/planted {c}")
         jail("test ! -L ~/.cache/winvm && test -f $WINVM_HOME/state/images/win10/base.qcow2", repo="~/repow2")
+
+    with subtest("a jailed repository that lost its .git does not start as the repository around it"):
+        alice("git init -q ~/outer && git init -q ~/outer/inner")
+        jail("true", repo="~/outer/inner")
+        alice("mv ~/outer/inner/.git ~/inner.git")
+        out = refuses("jail ~/outer/inner -- true")
+        assert "its .git is gone" in out and "jail reset inner-" in out, out
+        jail('test "$PWD" = /home/alice/outer', repo="~/outer")  # the outer one itself starts
+        alice("mv ~/inner.git ~/outer/inner/.git")
+        jail('test "$PWD" = /home/alice/outer/inner', repo="~/outer/inner")
+
+    with subtest("a first start records no push URL while a jailed repository is gone"):
+        alice("""
+          git init -q --bare ~/remote-mv.git
+          git init -q ~/mv1 && cd ~/mv1 && git commit -q --allow-empty -m one
+          git remote add origin ssh://localhost/home/alice/remote-mv.git
+        """)
+        jail("git config remote.origin.url ssh://localhost/home/alice/other.git", repo="~/mv1")
+        alice("mv ~/mv1 ~/mv2")
+        out = start("true", repo="~/mv2")
+        assert "no push URL recorded" in out and "/home/alice/mv1" in out, out
+        refuses("jail push ~/mv2")  # asks, and there is no terminal
+        alice("test -z \"$(git --git-dir ~/other.git for-each-ref)\"")
+        answer(f"jail reset {jname('mv1')} --all", "y")
 
     with subtest("a repository under /tmp gets a jail"):
         alice("git init -q /tmp/jailtmp")

@@ -24,7 +24,7 @@ unlink_mounts "$@" || fail "removing links at mount points"
 # home-manager's dotfiles as links into the store; files the jail made
 # stay, and so do mount points of a running jail (replacing one would
 # detach that mount in the jail)
-find "$h" -type l -lname '/nix/store/*-home-manager-files/*' -delete || fail "removing old home-manager links"
+find "$h" -type l -lname '/nix/store/*-home-manager-files/*' ! -lname "$files/*" -delete || fail "removing old home-manager links"
 cp -rs --update=none --no-preserve=mode "$files/." "$h/" || fail "linking home-manager files"
 unlink_mounts "$@" || fail "removing home-manager links at mount points"
 
