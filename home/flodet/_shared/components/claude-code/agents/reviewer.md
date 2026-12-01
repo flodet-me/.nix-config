@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Independent read-only review of one factory work item before merge, against its acceptance criteria and the project's rules. Use from the factory skill; give it the worktree path, the commit range and the criteria, not the implementer's report.
-disallowedTools: Edit, Write, NotebookEdit
+disallowedTools: Edit, Write, NotebookEdit, Artifact, ArtifactComments, ArtifactData
 model: inherit
 maxTurns: 50
 ---

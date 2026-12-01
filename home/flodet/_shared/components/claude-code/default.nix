@@ -27,7 +27,6 @@ let
   # only: nothing that needs an online service or subscription at runtime.
   plugins = [
     "ponytail@ponytail" # smallest change, review
-    "superpowers@claude-plugins-official" # plan -> TDD -> debug -> verify, used by /factory
     "claude-obsidian@agricidaniel-claude-obsidian" # the shared brain: ~/brain, see `brain` below
     "frontend-slides@frontend-slides"
   ];
@@ -39,6 +38,10 @@ let
     # run on every edit and turn end and download its engine on first use, so only
     # in UI projects.
     "impeccable@impeccable"
+    # Its SessionStart hook (using-superpowers, 3.4 KB at every start, /clear and
+    # compaction) and 15 skills, of which the factory replaces most; the agents
+    # use the own test-first, debugging and verify skills (ADR 0012).
+    "superpowers@claude-plugins-official"
     # Language servers (G-20's named exception): a project enables its own and
     # brings the server binary in its dev shell (docs/claude-code.md).
     "rust-analyzer-lsp@claude-plugins-official"
@@ -287,6 +290,13 @@ in
   # The factory's planning stage, /grill-me (MIT: its LICENSE goes along).
   home.file.".claude/skills/grill-me/SKILL.md".source = ./skills/grill-me/SKILL.md;
   home.file.".claude/skills/grill-me/LICENSE".source = ./skills/grill-me/LICENSE;
+  # test first, debugging, verify before reporting (MIT, from superpowers: LICENSE goes along; ADR 0012)
+  home.file.".claude/skills/test-first/SKILL.md".source = ./skills/test-first/SKILL.md;
+  home.file.".claude/skills/test-first/LICENSE".source = ./skills/test-first/LICENSE;
+  home.file.".claude/skills/debugging/SKILL.md".source = ./skills/debugging/SKILL.md;
+  home.file.".claude/skills/debugging/LICENSE".source = ./skills/debugging/LICENSE;
+  home.file.".claude/skills/verify/SKILL.md".source = ./skills/verify/SKILL.md;
+  home.file.".claude/skills/verify/LICENSE".source = ./skills/verify/LICENSE;
   home.file.".claude/agents/implementer.md".source = ./agents/implementer.md;
   home.file.".claude/agents/reviewer.md".source = ./agents/reviewer.md;
   home.file.".claude/agents/ux-reviewer.md".source = ./agents/ux-reviewer.md;

@@ -214,6 +214,9 @@
   },
   "attribution": false,
   "skillOverrides": {
-    "graphify": "user-invocable-only"
+    "claude-in-chrome": "user-invocable-only",
+    "graphify": "user-invocable-only",
+    "schedule": "user-invocable-only",
+    "simplify": "user-invocable-only"
   }
 }

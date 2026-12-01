@@ -1,11 +1,12 @@
 ---
 name: implementer
 description: Builds one factory work item in a given git worktree (code, tests, docs, ADR if needed), commits it and runs the project's Check. Use from the factory skill, one agent per item.
+disallowedTools: Artifact, ArtifactComments, ArtifactData
 model: inherit
 maxTurns: 150
 skills:
-  - superpowers:test-driven-development
-  - superpowers:verification-before-completion
+  - test-first
+  - verify
 ---
 
 <!-- Same model as the session. Cheaper lever: `model: sonnet` for well-specified items. -->
@@ -32,7 +33,7 @@ criteria, the Check command, the project's reserved rules and relevant lessons.
 - Commit in small steps with clear messages, plain `git commit` (the environment sets an unsigned agent
   identity; never pass `-S` or change it). Leave no untracked files behind.
 - Run the Check with `run_in_background`, output to a log, read its tail. Red: find the cause with
-  `superpowers:systematic-debugging`, fix, rerun. Still red after two serious attempts: stop.
+  the `debugging` skill, fix, rerun. Still red after two serious attempts: stop.
 - A step that needs a person (a reserved rule, secrets, anything leaving the machine): stop and say so.
 
 Report, at most 15 lines: commits (`git log --oneline main..HEAD`), the Check's result with its last lines, each

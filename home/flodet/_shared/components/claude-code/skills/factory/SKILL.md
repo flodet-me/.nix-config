@@ -11,8 +11,8 @@ Local only: no remotes, pushes, PRs or online services.
 
 This skill replaces these superpowers skills, don't invoke them: `brainstorming` (the goal is the decision; `grill-me` plans it, section 2),
 `writing-plans` (the items table is the plan), `using-git-worktrees` (section 4), `subagent-driven-development`
-(sections 4-6), `finishing-a-development-branch` (section 6). The agents use `test-driven-development`,
-`systematic-debugging` and `verification-before-completion`.
+(sections 4-6), `finishing-a-development-branch` (section 6). The agents use the own `test-first`,
+`debugging` and `verify` skills instead of superpowers' (off unless a project turns it on).
 
 ## 1. Project contract
 

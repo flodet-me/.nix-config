@@ -92,8 +92,10 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
   becomes `steps`; `disallowedTools` becomes `permissions` (`Edit`, `Write`,
   `NotebookEdit` → `edit` denied; so `reviewer` and `ux-reviewer` are
   read-only: opencode does not even offer them `edit`, `write` or `patch`);
-  an agent without denies gets `edit` allowed (`implementer`). `skills`
-  (superpowers' TDD and verification) is replaced by the procedures below. A
+  an agent without denies gets `edit` allowed (`implementer`); Claude
+  Code-only tools (`Artifact`, `ArtifactComments`, `ArtifactData`) are
+  skipped: opencode has no such action. `skills`
+  (the own `test-first` and `verify`) is replaced by the procedures below. A
   frontmatter key or tool name without a mapping, or another model, fails
   the evaluation. Shell is not limited for the reviewers, as in Claude Code
   (their text says what they may run); a shell `ask` would be rejected in
@@ -135,7 +137,7 @@ subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
   updated in the same change.
 
 - **Procedures** (`opencode/qwen/*.md`), appended in place of the
-  superpowers skills Claude Code's agents preload: numbered steps, one
+  `test-first`, `debugging` and `verify` skills Claude Code's agents use: numbered steps, one
   action each, with stop conditions and an exact report format. `test-first`
   (write the failing test, see it fail for the right reason, smallest code,
   rerun, clean up), `debugging` (reproduce, the first error, one hypothesis,

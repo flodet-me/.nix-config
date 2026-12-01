@@ -122,11 +122,14 @@ The dev shell also has `claude-code`, but not the plugins.
   checked with `jail config`, approved by you on a host terminal
   ([jail.md](jail.md)).
 - **Skills reserved for you** (`skillOverrides`, values `on`, `name-only`,
-  `user-invocable-only`, `off`): `graphify` is `user-invocable-only`, hidden
-  from Claude but still `/graphify`. Claude Code 2.1.329 reads plugin-skill
-  overrides only for synced claude.ai skills, so for `claude-obsidian:save`,
-  `claude-obsidian:wiki-ingest` and `superpowers:brainstorming` the
-  instruction in `personal.md` remains the only control.
+  `user-invocable-only`, `off`): `graphify` and the bundled `simplify`
+  (`/ponytail-review` is the review path), `schedule` (cloud agents, not local)
+  and `claude-in-chrome` (Playwright MCP drives browsers) are
+  `user-invocable-only`, hidden from Claude but still `/name`. Claude Code
+  2.1.329 ignores overrides of plugin skills, qualified or bare (tested,
+  [agents.md](agents.md) "Switches"), so for `claude-obsidian:save` and
+  `claude-obsidian:wiki-ingest` the instruction in `personal.md` remains the
+  only control, and superpowers is off as a whole (ADR 0012).
 - **Status line** (`claude-statusline` in the module): model, folder and git
   branch, context used, session cost, ponytail badge. Watch the context
   number: around 60-70 % is a good moment for `/compact` or `/clear`.
@@ -239,20 +242,22 @@ opencode ([opencode.md](opencode.md)).
 
 Several plugins can do the same thing. Use this one, ignore the others:
 
-| Job                                    | Use                                                                                                            | Not                                  |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Deliver a goal end to end, unattended  | `/factory <goal>` (see [Factory](#factory))                                                                    | —                                    |
-| Settle a goal's open decisions with me | `/grill-me`, or "grill" / "plan it with me" in `/factory` (only when you ask; offered when decisions are open) | superpowers `brainstorming`          |
-| Record a decision                      | ADR by hand, format in `personal.md`                                                                           | —                                    |
-| Understand an unfamiliar or large repo | `/graphify .`, then ask                                                                                        | —                                    |
-| Plan and implement by hand             | superpowers `writing-plans` → `subagent-driven-development` (or `executing-plans`, cheaper)                    | built-in plan mode for small things  |
-| Tests first, bug hunts                 | superpowers `test-driven-development`, `systematic-debugging`                                                  | —                                    |
-| Library/API docs                       | built-in web search/fetch ("check the current docs of X")                                                      | —                                    |
-| UI                                     | `/impeccable:impeccable` (craft, polish, audit, critique; enable per project), check it with Playwright MCP    | —                                    |
-| Review before commit                   | `/ponytail-review`                                                                                             | superpowers `requesting-code-review` |
-| Deep review of a branch                | built-in `/code-review`, `/security-review`                                                                    | —                                    |
-| Whole repo health                      | `/ponytail-audit`                                                                                              | —                                    |
-| Talk/demo deck                         | `/frontend-slides:frontend-slides`                                                                             | —                                    |
+| Job                                    | Use                                                                                                            | Not                              |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Deliver a goal end to end, unattended  | `/factory <goal>` (see [Factory](#factory))                                                                    | —                                |
+| Settle a goal's open decisions with me | `/grill-me`, or "grill" / "plan it with me" in `/factory` (only when you ask; offered when decisions are open) | superpowers `brainstorming`      |
+| Record a decision                      | ADR by hand, format in `personal.md`                                                                           | —                                |
+| Understand an unfamiliar or large repo | `/graphify .`, then ask                                                                                        | —                                |
+| Plan and implement by hand             | built-in plan mode for a small thing; `/factory` for more than one mergeable step                              | superpowers (off, ADR 0012)      |
+| Tests first, bug hunts, before a claim | own `test-first`, `debugging`, `verify` skills                                                                 | superpowers' TDD, debugging      |
+| Library/API docs                       | built-in web search/fetch ("check the current docs of X")                                                      | —                                |
+| UI                                     | `/impeccable:impeccable` (craft, polish, audit, critique; enable per project), check it with Playwright MCP    | —                                |
+| Review a factory item                  | the factory's `reviewer` (+ `ux-reviewer` for UI)                                                              | anything else                    |
+| Review before commit                   | `/ponytail-review`                                                                                             | `/simplify` (hidden from Claude) |
+| Deep review of a branch                | built-in `/code-review`, `/security-review`                                                                    | —                                |
+| Independent second model               | `/consult-codex`                                                                                               | —                                |
+| Whole repo health                      | `/ponytail-audit`                                                                                              | —                                |
+| Talk/demo deck                         | `/frontend-slides:frontend-slides`                                                                             | —                                |
 
 A goal: `/factory <goal>`. A small fix: just ask, then `/ponytail-review`.
 
@@ -392,7 +397,8 @@ term` (`pkgs/ux-drive`, on the workstations' PATH; `ux-drive --help`): tmux
 - It replaces superpowers' `brainstorming`, `writing-plans`,
   `using-git-worktrees`, `subagent-driven-development` and
   `finishing-a-development-branch` (they ask the user, offer PRs, or merge at
-  the end by menu); the agents use its TDD, debugging and verification skills.
+  the end by menu); the agents use the own `test-first`, `debugging` and
+  `verify` skills (ADR 0012; superpowers is off unless a project turns it on).
 - A project's `.claude/agents/implementer.md`, `reviewer.md` or `ux-reviewer.md`
   replaces the global one (project agents beat user agents by name). Project skills can't
   replace `factory` (personal skills win), so the `Skills:` line says which
@@ -454,7 +460,7 @@ that outlive it in the brain.
   matter here; check their listing cost with `/skill-doctor`.
 - Keep `wiki/hot.md` short (under ~4 KiB): it is injected into every session.
   For scale, the other always-loaded texts: personal.md ~1000
-  tokens, superpowers ~850, ponytail ~700 plus a codebase map of up to 2,000
+  tokens, ponytail ~700 plus a codebase map of up to 2,000
   characters in code projects.
 - `wiki-retrieve`'s optional reranking talks only to a local Ollama
   (`127.0.0.1:11434`); nothing else leaves the machine unless asked.
@@ -554,7 +560,12 @@ Best use:
   ponytail refreshes at session start but only creates when no status line is
   set; `claude-plugins-sync` seeds an empty one.
 
-### superpowers (`superpowers@claude-plugins-official`)
+### superpowers (`superpowers@claude-plugins-official`, opt-in)
+
+Off by default since G-21 C1 (ADR 0012); a project turns it on in its
+`.claude/settings.json`. The factory's agents use the own `test-first`,
+`debugging` and `verify` skills (`claude-code/skills/`, adapted from it, MIT)
+instead. What it brings when on:
 
 Source: <https://github.com/obra/superpowers> · docs: its `README.md`.
 
@@ -568,10 +579,9 @@ Claude to check for a fitting skill before every task.
 
 Best use:
 
-- The factory's implementer preloads `test-driven-development` and
-  `verification-before-completion`, a red Check goes through
-  `systematic-debugging`; the factory itself replaces the planning, worktree,
-  SDD and finishing skills (see [Factory](#factory)).
+- The factory replaces the planning, worktree, SDD and finishing skills (see
+  [Factory](#factory)); its implementer preloads the own `test-first` and
+  `verify`, not superpowers'.
 - The official marketplace auto-updates by default and pins superpowers to a
   commit, so it moves on its own; the third-party ones (ponytail, impeccable,
   claude-obsidian) don't.
@@ -714,7 +724,7 @@ deep pass"), so it is installed but **off by default** (`optInPlugins` in
 ### Removed: agent-skills (`agent-skills@addy-agent-skills`) and frontend-design
 
 Removed 2026-11-25. agent-skills: 25 skills built around slash commands you
-drive by hand (`/spec`, `/planning`, `/build`); superpowers covers the same
+drive by hand (`/spec`, `/planning`, `/build`); superpowers (now off, ADR 0012) covers the same
 process for an autonomous loop with fewer skills. frontend-design: replaced by
 its successor impeccable. To restore, add the line back to `plugins` (and the
 `addy-agent-skills` marketplace) in `default.nix`.
