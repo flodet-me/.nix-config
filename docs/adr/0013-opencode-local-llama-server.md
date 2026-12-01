@@ -44,6 +44,28 @@ every setting once; home-manager links its files, and
 Windows too). The `opencode.provider` switch is gone with the second
 provider.
 
+### First try with the real model (G-24 hardening)
+
+What opencode 2.3 sends was read from its source and is asserted by
+`checks.opencode` against a fake server in llama-server's dialect:
+
+- **Thinking on, low effort**, through the request `body`'s
+  `chat_template_kwargs` (`enable_thinking`, `reasoning_effort`), which
+  opencode 2.3 merges into every request and the GGUF's template reads.
+  Options: off (a write-up: 9 of 10 tasks passed, no risk of thinking
+  eating the answer) or on at low effort (better multi-step plans, the
+  model's default mode). On, because the risk that made off safer, thinking
+  using up `max_tokens`, is bounded twice: `output` 32768 instead of 16000
+  and the server's `--reasoning-budget 8192`. Off is one line
+  (`enable_thinking = false`), named in the docs' failure table.
+- Sampling of the model card's thinking mode in the same `body` (opencode
+  sends no temperature); `reasoningField` `reasoning_content` and
+  `maxTokensField` `max_tokens` (opencode's default for an unknown server is
+  `max_completion_tokens`); text-only input (the server runs without the
+  vision projector); `headerTimeout` 30 minutes for a cold prompt on partial
+  offload.
+- The generated-text budget (a fifth of the 65536 context) is unchanged.
+
 ## Consequences
 
 - Nothing about the model is measured: sizes and fits are estimates, the

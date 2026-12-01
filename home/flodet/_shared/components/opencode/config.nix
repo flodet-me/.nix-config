@@ -28,17 +28,44 @@ let
   # `--ctx-size` in docs/opencode.md must be at least this); a 27B model on
   # one consumer GPU serves less than the model's maximum.
   # opencode 2.3 compacts at context - max(15%, 16000) tokens (read from its
-  # bundled code, not tried); a reply is at most `output`, so the two fit.
+  # bundled code, not tried) and asks each step for at most `output` tokens,
+  # less when the context has less room (session/model-request.ts,
+  # outputLimit). Reasoning counts against `output`: a write-up saw 8192
+  # used up by thinking alone, so 32768.
   # checks.opencode keeps the generated rules, largest agent and factory
   # skill within a fifth of it (docs/opencode.md, "Local Qwen 3.8"; ADR 0011).
   context = 65536;
-  output = 16000;
+  output = 32768;
   qwenModel = {
     name = "Qwen3.8 27B";
     limit = { inherit context output; };
     capabilities = {
       tools = true;
       reasoning.supported = true;
+      # no image input: llama-server runs without the vision projector (--no-mmproj)
+      input = [ "text" ];
+      output = [ "text" ];
+    };
+    compatibility = {
+      # llama-server --reasoning-format deepseek streams the thinking as
+      # reasoning_content; named, opencode also sends it back with the
+      # assistant's turns (ai/src/protocols/openai-chat.ts)
+      reasoningField = "reasoning_content";
+      # opencode sends max_completion_tokens to a provider it does not know
+      maxTokensField = "max_tokens";
+    };
+    # merged into every request body (core/src/aisdk.ts): the GGUF's chat
+    # template switches (thinking on, low effort: ADR 0013) and the model
+    # card's sampling for thinking (opencode sends no temperature itself)
+    body = {
+      chat_template_kwargs = {
+        enable_thinking = true;
+        reasoning_effort = "low";
+      };
+      temperature = 1.0;
+      top_p = 0.95;
+      top_k = 20;
+      min_p = 0;
     };
   };
 
@@ -151,7 +178,13 @@ let
       package = "@opencode/ai/providers/openai-compatible";
       # opencode substitutes `{env:NAME}` when it loads the config (an unset
       # variable presumably gives an empty address: the wrapper's default)
-      settings.baseURL = if portable then url else "{env:${urlVar}}";
+      settings = {
+        baseURL = if portable then url else "{env:${urlVar}}";
+        # a cold 65536-token prompt with partial offload takes minutes before
+        # the first byte (estimate); opencode's default is 300000 ms
+        # (core/src/provider.ts); between chunks it waits 900000
+        headerTimeout = 1800000;
+      };
       models.${modelId} = qwenModel;
     };
     model = active;

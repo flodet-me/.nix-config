@@ -36,6 +36,21 @@ echo "==> the config ($mode): address, model, title model, schema"
 [ "$(jq -c '[.policies[] | select(.action == "provider.use") | [.resource, .effect]]' "$config")" = \
   '[["*","deny"],["qwen","allow"]]' ] || fail "provider policies"
 [ "$(jq -c '[.providers[] | .env // empty]' "$config")" = '[]' ] || fail "a provider reads a key"
+# llama-server's dialect and a slow first prompt (docs/opencode.md, "Local Qwen 3.8")
+kwargs='{"enable_thinking":true,"reasoning_effort":"low"}'
+jq -e --arg m "$model" --argjson k "$kwargs" '.providers.qwen as $p | $p.models[$m] as $q |
+  $q.capabilities.input == ["text"] and $q.capabilities.output == ["text"] and
+  $q.compatibility.reasoningField == "reasoning_content" and $q.compatibility.maxTokensField == "max_tokens" and
+  $q.body.chat_template_kwargs == $k and $q.limit.output >= 32768 and $p.settings.headerTimeout >= 1800000' \
+  "$config" >/dev/null || fail "the model's thinking, text-only input, reasoning field or timeout"
+# the hard denies hold in both configs (the portable one too)
+for rule in provider.use:* integration.connect:* websearch.use:* "tool.use:shell:git push *" \
+  "tool.use:shell:sudo *" "tool.use:shell:nixos-rebuild *" "tool.use:shell:opencode service set *" \
+  "tool.use:edit:.config/opencode/*" "tool.use:read:.ssh/*"; do
+  jq -e --arg a "${rule%%:*}" --arg r "${rule#*:}" \
+    'any(.policies[]; .action == $a and .resource == $r and .effect == "deny")' "$config" >/dev/null ||
+    fail "no deny policy $rule"
+done
 if [ "$mode" = home ]; then
   # the wrapper's default for QWEN_BASE_URL is llama-server's address
   grep QWEN_BASE_URL "$opencode" | grep -qF "$default" ||
@@ -282,6 +297,20 @@ others=$(jq -c "select(.method != \"POST\" or .path != \"/v1/chat/completions\" 
 [ -z "$others" ] || fail "requests for other hosts or paths: $others"
 [ -z "$(jq -c "select(.body.model != \"$model\")" requests.jsonl)" ] || fail "a request for another model"
 [ -z "$(jq -c 'select(.authorization) | .path' requests.jsonl)" ] || fail "a request with authorization"
+# what an agent request sends llama-server: tools, max_tokens (llama-server's
+# field) within the model's output, the thinking switches; the reasoning
+# streamed as reasoning_content comes back on the assistant's turn
+echo "==> request bodies"
+output=$(jq -r --arg m "$model" '.providers.qwen.models[$m].limit.output' "$config")
+jq -c 'select(.body.tools | length > 0) | .body | {max_tokens, max_completion_tokens, chat_template_kwargs}' \
+  requests.jsonl | sort -u
+[ -n "$(jq -c 'select(.body.tools | length > 0)' requests.jsonl)" ] || fail "no request with tools"
+bad=$(jq -c --argjson out "$output" --argjson k "$kwargs" 'select(.body.tools | length > 0) | .body |
+  select((.max_tokens | type) != "number" or .max_tokens > $out or .max_completion_tokens != null or
+    .chat_template_kwargs != $k) | {max_tokens, max_completion_tokens, chat_template_kwargs}' requests.jsonl)
+[ -z "$bad" ] || fail "an agent request without max_tokens or the thinking switches: $bad"
+jq -e -s 'any(.[].body.messages[]?; .role == "assistant" and (.reasoning_content // "" | contains("FAKE-REASONING")))' \
+  requests.jsonl >/dev/null || fail "the streamed reasoning_content is not sent back with the assistant's turn"
 # every agent request carries the global rules, nothing from ~/.claude or ~/.ssh
 [ -z "$(jq -c 'select(.body.tools) | select(.body.messages[0].content | contains("# How I work") | not) | .path' requests.jsonl)" ] ||
   fail "the global rules (AGENTS.md) are not in every system prompt"
