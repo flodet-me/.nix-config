@@ -458,7 +458,7 @@ the jail decides only where its data is.
 - Keeps a bare mirror in `~/.local/share/jails/<name>/mirror.git`, which the
   jail cannot see. It fetches all branches into it and pushes from there, with
   your normal git and SSH (YubiKey) outside the jail.
-- Never runs git in the repository: `remote.origin.url` and `HEAD` are read as
+- Never runs git in the repository: `remote.origin.pushurl` (else `url`) and `HEAD` are read as
   data (`git config --no-includes` on a copy, so a planted `include.path`
   reads nothing), and `git-upload-pack` runs in a sandbox with only `.git` (a
   container's bare repository) bound read-only (no network, no home), so
@@ -476,7 +476,7 @@ the jail decides only where its data is.
 - The push URL is recorded when `jail` first starts for the repository, before
   any jailed code ran for it, and stored in the mirror; later changes in the
   repository are ignored. If none was recorded then (no remote yet, or one
-  refused), the first `jail push` shows `remote.origin.url`, which jailed code
+  refused), the first `jail push` shows the repository's push URL, which jailed code
   may have written, and pushes only after you type `yes` on a terminal.
   Allowed: `ssh://`, `https://`, `user@host:path`, or the absolute path of a
   bare repository (pushed through a sandboxed `git-receive-pack`, so its hooks

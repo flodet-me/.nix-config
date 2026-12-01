@@ -628,9 +628,10 @@
         alice("""
           git init -q --bare ~/remote5.git
           git init -q ~/repo5 && cd ~/repo5 && git commit -q --allow-empty -m one
-          git remote add origin ssh://localhost/home/alice/remote5.git
+          git remote add origin ssh://localhost/home/alice/fetch-only.git
+          git remote set-url --push origin ssh://localhost/home/alice/remote5.git  # where git push goes
         """)
-        jail("git config remote.origin.url /home/alice/other.git", repo="~/repo5")
+        jail("git config remote.origin.url /home/alice/other.git && git config remote.origin.pushurl /home/alice/other.git", repo="~/repo5")
         alice("jail push ~/repo5 </dev/null")
         alice("git --git-dir ~/remote5.git rev-parse main && test -z \"$(git --git-dir ~/other.git for-each-ref)\"")
 
