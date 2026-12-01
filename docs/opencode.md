@@ -241,13 +241,18 @@ What opencode sends (read from opencode 2.3's source, asserted by
 - **Earlier turns' thinking dropped**: opencode sends each assistant turn's
   `reasoning_content` back (a set `reasoningField` requires it); with
   `preserve_thinking: false` the template renders it only for the turns
-  after the last user message (the current tool loop) and drops it from
-  older ones, so old thinking does not fill the 65536 context. Unset, the
-  template keeps all of it.
+  after the last user message (the current tool loop; tool results do not
+  count as one) and drops it from older ones, so old thinking does not fill
+  the 65536 context. Unset, the template keeps all of it. llama-server's
+  `--reasoning-preserve` (default on) sets the same template switch to true
+  before a request's kwargs, which then win (`common/chat.cpp`, build
+  12359); the command below also passes `--no-reasoning-preserve`, so a
+  client without the kwarg gets the same.
 - **No thinking variants**: `capabilities.reasoning` is `{supported: true}`
   with no `effort` list, so opencode 2.3 makes no variants
   (`core/src/variant.ts`, `config/plugin/provider.ts`) and the TUI offers
-  none; no request carries a top-level `reasoning_effort` (asserted), which
+  none; the default run's requests carry no top-level `reasoning_effort`
+  (asserted; a picked variant is read from the source, not run), which
   would override the kwarg. Adding efforts there would create `low`,
   `medium`, `high` variants that send it; the template accepts `low`,
   `medium`, `high` (as `xhigh`) and `xhigh` and raises an error on any other
@@ -333,6 +338,7 @@ or `--fit`; its default port is 9931, so `--port` stays):
 llama-server -m Qwen3.8-27B-UD-Q4_K_XL.gguf --alias qwen3.8-27b \
   --ctx-size 65536 --parallel 1 --no-context-shift \
   --jinja --reasoning-format deepseek --reasoning-budget 8192 \
+  --no-reasoning-preserve \
   --no-mmproj --flash-attn on \
   --cache-type-k q8_0 --cache-type-v q8_0 \
   --host 127.0.0.1 --port 8080
@@ -345,8 +351,9 @@ uses the GGUF's chat template, which carries the tool calls (XML
 `<tool_call>` in the template, turned into OpenAI tool calls by the server)
 and the thinking switches; `--reasoning-format deepseek` returns the
 thinking as `reasoning_content`; `--reasoning-budget 8192` caps it;
+`--no-reasoning-preserve` drops earlier turns' thinking (see above);
 `--no-mmproj` loads no vision projector; `--flash-attn on` is the faster
-attention (and lets the V cache be quantized); the `q8_0` cache types halve
+attention; the `q8_0` cache types halve
 the KV cache's memory against f16 (estimate). No `-ngl`: build 12359 fits
 by itself (`--fit` "whether to adjust unset arguments to fit in device
 memory", default `on`; `-ngl` default `auto`), and `-ngl all` with

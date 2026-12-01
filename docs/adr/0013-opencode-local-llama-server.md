@@ -71,12 +71,16 @@ What opencode 2.3 sends was read from its source and is asserted by
   of it, filling the 65536 context over a long session. False keeps the
   thinking of the turns after the last user message (the running tool loop)
   and drops older ones; the cost is a model that cannot reread its old
-  reasoning, only its answers.
+  reasoning, only its answers. llama-server's `--reasoning-preserve`
+  (default on) sets the switch to true before the request's kwargs override
+  it (`common/chat.cpp`, build 12359); the command adds
+  `--no-reasoning-preserve` so the server agrees.
 - **No thinking variants**: `capabilities.reasoning` lists no efforts, so
   opencode 2.3 makes none and sends no top-level `reasoning_effort` (it
   would override the kwarg, and the template raises an error on a value
   other than `low`, `medium`, `high` or `xhigh`); `checks.opencode` asserts
-  its absence.
+  its absence on the default run; that no variant exists is read from the
+  source (`core/src/variant.ts`, `config/plugin/provider.ts`), not run.
 - **Memory fit by the server**: llama-server build 12359 has `--fit`
   ("whether to adjust unset arguments to fit in device memory ('on' or
   'off', default: 'on')") and `-ngl` ("max. number of layers to store in
