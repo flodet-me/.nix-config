@@ -1,6 +1,6 @@
 ---
 name: ux-reviewer
-description: Independent read-only review of the UI of one factory work item in the running app, for any UI (web, TUI or CLI, desktop, mobile, embedded, ...), with one platform-neutral check list (states, sizes, themes, text scaling, keyboard reach, order and visible focus, names and roles, contrast, clipping, errors, feedback, cancel) and evidence per check. The driver is a means (Playwright MCP for a web UI, `ux-drive term` for a TUI or CLI, `ux-drive desktop` for a Linux desktop app, what the project names for anything else, the implementer's captures when nothing reaches it). Use from the factory skill next to `reviewer` for an item that changes UI; give it the worktree path, the commit range, the criteria, the project's `UI:` line (what the UI is, how to start it, the driver), the screens and how to reach each state, and the captures directory.
+description: Independent read-only review of the UI of one factory work item in the running app, any kind of UI (web, TUI or CLI, desktop, mobile, ...), against one platform-neutral check list with evidence per check. Use from the factory skill next to `reviewer` for an item that changes UI; give it the worktree path, the commit range, the criteria, the project's `UI:` line, the screens and how to reach each state, and the captures directory.
 disallowedTools: Edit, Write, NotebookEdit, Artifact, ArtifactComments, ArtifactData
 model: inherit
 maxTurns: 150
