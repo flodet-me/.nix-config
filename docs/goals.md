@@ -225,7 +225,7 @@ command, formatter) are tested with language-free fakes. `pkgs/winvm` (a Windows
 | P3a  | Remove the language tooling from Neovim (plugins, EasyDotnet, init.lua, tests, check inputs) | done   | 2143e23           |
 | P3b  | Claude Code LSP plugins opt-in, servers out; language lines out of the shared rules          | done   | 8b69451           |
 
-## G-21 Tune the three coding agents: Claude Code, Codex, opencode with Qwen (status: open)
+## G-21 Tune the three coding agents: Claude Code, Codex, opencode with Qwen (status: done)
 
 Goal: "Use the advisor to review and improve the llm (claude, codex and qwen) for coding and overall performance. Use
 the best plugins for the best implementation effective token usage. Review also current skills and workflows. Apply
@@ -261,7 +261,7 @@ Qwen server (its behaviour stays untested: structural checks only); new MCP serv
 
 Assumptions: "the advisor" is Claude Code's advisor tool, consulted before and after; "similar but not identical":
 one set of facts and procedures, rendered per harness (terse for Claude Code and Codex, step by step for Qwen); the
-Claude Code and Codex items wait for G-20 P3, which edits the same files.
+Claude Code and Codex items wait for G-20 P3, which edits the same files. Measured after: the like rows of the implementer and reviewer spawns (scratch fake API); the session and full spawn totals after a switch are computed (docs/agents.md, "After W1"), to confirm with `agents-context` in a fresh session after `update`. The reviewer changed only in frontmatter (`disallowedTools`), so the frontmatter check and the preload probe stand in for its smoke; the ux-reviewer smoke ran its unchanged body through a general-purpose subagent (as U4 did), its verdicts read from the reports it wrote. Codex's rules grew from 3,306 to 5,319 bytes by design (they now carry Deciding, Done and Data).
 
 | Item | What                                                                        | Status | Commit  |
 | ---- | --------------------------------------------------------------------------- | ------ | ------- |
@@ -302,7 +302,7 @@ but this repo uses Codex only as a read-only reviewer (consult-codex) and deploy
 | ---- | ----------------------------------------------------------------------------- | ------ | ------- |
 | R1   | `grill-me` skill and the factory's optional planning stage, in both harnesses | done   | 093a688 |
 
-## G-23 A free hosted Qwen 3.8 for testing opencode (status: open)
+## G-23 A free hosted Qwen 3.8 for testing opencode (status: done)
 
 Goal: "And add a free qwn 3.8 provider for now to test"
 
@@ -326,8 +326,8 @@ service set` is reserved); a real request to Hetzner from the agent (needs the u
 Assumptions: Hetzner is the provider because it is the only one found serving Qwen3.8-27B for free (checked
 2026-12-01: OpenRouter's `:free` variant is gone, OpenCode Zen has no free Qwen 3.8, AMD's endpoint does not
 resolve); it ends 2026-12-08 ("for now"); the configured context stays 65536 so the generated texts' budget is
-unchanged; tool calling and streaming are not documented by Hetzner and stay unverified until the user's first run.
+unchanged; tool calling and streaming are not documented by Hetzner and stay unverified until the user's first run. Built as: the switch is the default of an `opencode.provider` option (the check and the jail test set it; a let cannot be overridden); the provider id is `hetzner-experiment` (with `hetzner`, opencode's bundled catalog merges in another model); Hetzner's newer Inference API docs list no Qwen 3.8 and models.dev marks it deprecated, so the model may already be gone: the user's first step with a token is `GET /v1/models` (docs/opencode.md). Where the token is created is unverified (probably Hetzner Console → Project → Inference). With the hosted provider active, opencode refuses without the key, inside a jail too (the jail clears the environment).
 
-| Item | What                                                                 | Status | Commit |
-| ---- | -------------------------------------------------------------------- | ------ | ------ |
-| H1   | Hetzner's free Qwen3.8-27B as opencode's active provider, one switch | open   |        |
+| Item | What                                                                 | Status | Commit  |
+| ---- | -------------------------------------------------------------------- | ------ | ------- |
+| H1   | Hetzner's free Qwen3.8-27B as opencode's active provider, one switch | done   | 4fab8c3 |
