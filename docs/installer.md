@@ -91,10 +91,13 @@ What is left for you: logging in to accounts (browser, ...).
 Servers (`moon`) do the same without the YubiKey: on the first boot with
 network the system service `nix-config-checkout`
 (`hosts/_shared/components/server/nix-config-checkout.nix`) makes
-`~/.nix-config` a read-only checkout of GitHub's main, with the host's key as
-an untracked file. Register it from your workstation
-(`scp <host>:.nix-config/keys/hosts/<host>.age keys/hosts/`, `sops-sync`,
-commit, push) and deploy, see docs/cloud.md.
+`~/.nix-config` a read-only checkout of GitHub's main, with the host's keys as
+local changes: its sops key and the SSH host key the install made
+(`hosts/<host>/ssh_host_ed25519_key.pub`, which the workstations pin). The
+install ends with the commands that fetch both to your workstation and the
+host key's fingerprint to compare; then `sops-sync`, commit, push and deploy,
+see docs/cloud.md. A restored `~/.nix-config` with a `.git` is kept; the keys
+are put into it.
 
 Both services run `scripts/nix-config-checkout` (`nix-config-checkout
 <target> <url> <push-url> [hook...]`). It never touches a `~/.nix-config`

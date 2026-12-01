@@ -143,6 +143,29 @@ echo "public key: $pubkey"
 # Always recorded, also if registering fails below: sops-sync can do it later
 echo "$pubkey" >"$work/keys/hosts/$host.age"
 
+# What this install adds to the repo: only the host's keys (and the disk, if
+# --disk was given). Everything else comes from GitHub's current state, so a
+# stick that is older than the repo never overwrites newer secrets.
+keep=("keys/hosts/$host.age")
+[[ -n $disk ]] && keep+=("hosts/$host/default.nix")
+role=$(nix eval --raw "$work#nixosConfigurations.$host.config.host.role")
+hostfp=""
+if [[ $role == server ]]; then
+  # The workstations pin a server's SSH host key (server-access.nix): made
+  # here like provision-server does, so the first login is already verified.
+  step "Generating the SSH host key"
+  hostkey=/mnt/persist/etc/ssh/ssh_host_ed25519_key
+  install -d -m 700 "$(dirname "$hostkey")"
+  if [[ -s $hostkey ]]; then
+    echo "keeping existing key $hostkey"
+  else
+    ssh-keygen -q -t ed25519 -N "" -C "root@$host" -f "$hostkey"
+  fi
+  ssh-keygen -y -f "$hostkey" >"$work/hosts/$host/ssh_host_ed25519_key.pub"
+  keep+=("hosts/$host/ssh_host_ed25519_key.pub")
+  hostfp=$(ssh-keygen -lf "$hostkey.pub" | cut -d' ' -f2)
+fi
+
 mapfile -t secret_files < <(cd "$work" && find hosts home -name '*secrets.yaml' | sort)
 
 step "Registering the key (YubiKey)"
@@ -180,32 +203,29 @@ nixos-install --system "$system" --no-root-passwd --no-channel-copy
 step "Putting the config into ~/.nix-config"
 home=/mnt/home/@user@
 checkout="$home/.nix-config"
-# What this install adds to the repo: only the host's key (and the disk, if
-# --disk was given). Everything else comes from GitHub's current state, so a
-# stick that is older than the repo never overwrites newer secrets.
-keep=("keys/hosts/$host.age")
-[[ -n $disk ]] && keep+=("hosts/$host/default.nix")
-role=$(nix eval --raw "$work#nixosConfigurations.$host.config.host.role")
+# A server: its new keys are fetched from the workstation, whose pinned host
+# key is the old one until then (hence the one-time ssh options).
+once="-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o GlobalKnownHostsFile=/dev/null"
+server_how="From your workstation, in ~/.nix-config: scp $once $host:.nix-config/keys/hosts/$host.age keys/hosts/ && scp $once $host:.nix-config/hosts/$host/ssh_host_ed25519_key.pub hosts/$host/ && ssh-keygen -lf hosts/$host/ssh_host_ed25519_key.pub (must be ${hostfp:-the fingerprint above}) && sops-sync && git add -A && git commit -m \"$host: register keys\" && git push, then deploy (docs/cloud.md)."
 # shellcheck disable=SC2088 # the ~ in the messages is meant literally
-if [[ $role == server ]]; then
-  # becomes a read-only checkout on the first boot with network (system
-  # service nix-config-checkout, server/nix-config-checkout.nix)
-  cp -r "$work" "$checkout"
-  printf '%s\n' "${keep[@]}" >"$checkout/.install-keep"
-  how="On the first boot with network ~/.nix-config becomes a checkout of GitHub's main, with this host's key as a local change. From your workstation: scp $host:.nix-config/keys/hosts/$host.age keys/hosts/ && sops-sync && git add -A && git commit -m \"$host: register sops key\" && git push, then deploy (docs/cloud.md)."
-elif [[ -d $checkout/.git ]]; then
+if [[ -d $checkout/.git ]]; then
   # restored backup with a checkout: put the files there
   (cd "$work" && cp --parents "${keep[@]}" "$checkout/")
   how="In your restored ~/.nix-config (YubiKey plugged in): sops-sync && git add -A && git commit -m \"$host: register sops key\" && git push"
+  [[ $role != server ]] || how="The restored ~/.nix-config has this host's new keys as local changes. $server_how"
 elif [[ ! -e $checkout ]]; then
   # becomes a git checkout on the first login (user service nix-config-checkout)
   cp -r "$work" "$checkout"
   printf '%s\n' "${keep[@]}" >"$checkout/.install-keep"
   how="Automatic on the first login with network and the YubiKey plugged in: ~/.nix-config becomes a checkout of GitHub's main plus this host's key, re-encrypted (PIN prompt) and committed. Then just: cd ~/.nix-config && git push"
+  # a server: a read-only checkout on the first boot with network (system
+  # service nix-config-checkout, server/nix-config-checkout.nix)
+  [[ $role != server ]] || how="On the first boot with network ~/.nix-config becomes a checkout of GitHub's main, with this host's keys as local changes. $server_how"
 else
   mkdir -p "$home/install-$host"
   (cd "$work" && cp --parents "${keep[@]}" "$home/install-$host/")
   how="~/.nix-config exists but isn't a git checkout: copy ~/install-$host/* into your checkout, run sops-sync, commit and push"
+  [[ $role != server ]] || how="~/.nix-config on $host exists but isn't a git checkout: this host's new keys are in ~/install-$host/ there; copy them into your workstation's checkout, run sops-sync, commit and push, then deploy (docs/cloud.md)."
 fi
 # The user's uid/gid: the first normal user (1000) in group users (100)
 chown -R 1000:100 "$home" || echo "warning: could not chown $home to the user" >&2

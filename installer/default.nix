@@ -42,6 +42,7 @@ let
       gnused
       gnugrep
       findutils
+      openssh # ssh-keygen: a server's SSH host key
     ];
     text =
       builtins.replaceStrings
