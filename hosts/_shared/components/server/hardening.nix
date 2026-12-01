@@ -5,7 +5,9 @@
 { lib, pkgs, ... }:
 let
   # Rarely used protocols and filesystems with a history of kernel bugs,
-  # plus USB storage / FireWire (nothing to plug in on a cloud VM).
+  # plus USB storage / FireWire (nothing to plug in on a cloud VM; on moon,
+  # the home server, a plugged-in stick or disk is refused on purpose: for a
+  # USB backup disk there, take usb-storage out of this list for moon).
   blockedModules = [
     "dccp"
     "sctp"
