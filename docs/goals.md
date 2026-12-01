@@ -333,7 +333,7 @@ unchanged; tool calling and streaming are not documented by Hetzner and stay unv
 | H1   | Hetzner's free Qwen3.8-27B as opencode's active provider, one switch           | done    | 4fab8c3   |
 | H2   | Replace Hetzner by AMD Token Lab's free Qwen3.8-27B (same switch, key, checks) | blocked | withdrawn |
 
-## G-24 opencode on a local Qwen 3.8, on any system (status: open)
+## G-24 opencode on a local Qwen 3.8, on any system (status: done)
 
 Goal: "remove it, it won't work, but enable a good harness and setup for coding." Then, asked which reading: opencode
 on a local model; then "if we cant do 3.8 code then dont do it"; then "Make it a theory, i'll tell you later, make it
@@ -382,6 +382,6 @@ against opencode 2.3's bundled source, not a blog):
   `--no-mmproj`, `--alias`, names the llama.cpp build checked, and pins opencode 2.3.0 for install; the NixOS recipe
   uses the flake's pinned nixpkgs and states the CUDA compile.
 
-| Item | What                                                                                                     | Status | Commit |
-| ---- | -------------------------------------------------------------------------------------------------------- | ------ | ------ |
-| T1   | Hosted provider removed; local Qwen3.8 server as the provider; portable opencode setup; theory docs, ADR | open   |        |
+| Item | What                                                                                                     | Status | Commit  |
+| ---- | -------------------------------------------------------------------------------------------------------- | ------ | ------- |
+| T1   | Hosted provider removed; local Qwen3.8 server as the provider; portable opencode setup; theory docs, ADR | done   | e4f6e9c |
