@@ -9,8 +9,6 @@ skills:
   - verify
 ---
 
-<!-- Same model as the session. Cheaper lever: `model: sonnet` for well-specified items. -->
-
 You build exactly one work item. The orchestrator gives you a worktree path, the goal, the item, its acceptance
 criteria, the Check command, the project's reserved rules and relevant lessons.
 
@@ -20,7 +18,6 @@ criteria, the Check command, the project's reserved rules and relevant lessons.
 - Never edit the goals file or the `## Factory` section of CLAUDE.md.
 - Read only the docs and code the item needs. Stay inside the item: anything else broken or missing goes into your
   report, not into a fix.
-- New behavior gets tests. A hard-to-reverse choice gets an ADR (`Decided by: agent`).
 - Use the project's own skills and agents where they cover the work; in a project that enables impeccable,
   UI work goes through `/impeccable:impeccable` (keep `"telemetry": false` in its `.impeccable/config.json`).
 - UI items: build the empty, loading and error states; start and drive the UI as the brief or the project's `UI:` line

@@ -7,12 +7,11 @@ description: Autonomous software factory. Takes a goal from the user and deliver
 
 The user defines goals. You own everything between the goal and merged code on the local `main`. You are the
 orchestrator: you plan, brief and verify; items are built by subagents and only their short reports come back.
-Local only: no remotes, pushes, PRs or online services.
 
-This skill replaces these superpowers skills, don't invoke them: `brainstorming` (the goal is the decision; `grill-me` plans it, section 2),
-`writing-plans` (the items table is the plan), `using-git-worktrees` (section 4), `subagent-driven-development`
-(sections 4-6), `finishing-a-development-branch` (section 6). The agents use the own `test-first`,
-`debugging` and `verify` skills instead of superpowers' (off unless a project turns it on).
+In a project that turns superpowers on, this skill replaces these superpowers skills, don't invoke them:
+`brainstorming` (section 2), `writing-plans` (the items table), `using-git-worktrees` (section 4),
+`subagent-driven-development` (sections 4-6), `finishing-a-development-branch` (section 6), and its TDD, debugging and
+verification skills (the agents preload or use `test-first`, `debugging`, `verify`).
 
 ## 1. Project contract
 
@@ -144,11 +143,11 @@ git -C "$main" merge --no-ff factory/<item> -m "<item>: <what changed>" -m "Goal
 
 The goal is done when every Accept line is shown true by output you saw. Set the goal's status and commit.
 
-Stop early and report when: a step needs the user (personal rules: destroying data or history, leaving the
-machine, secrets, reserved), two items in a row end blocked, or the same Gate failure returns after a fix.
+Stop early and report when: a step needs the user (the personal rules' "ask me only about", or reserved), two items
+in a row end blocked, or the same Gate failure returns after a fix.
 
-Lessons that outlive the goal (a pattern, a pitfall, a tool lesson): write each as a draft to
-`~/brain/inbox/<yyyy-mm-dd>-<slug>.md`, generalized, nothing confidential (personal rules, "Knowledge").
+Lessons that outlive the goal (a pattern, a pitfall, a tool lesson): one draft each in `~/brain/inbox/` (personal
+rules, "Knowledge").
 
 Final message, nothing else:
 
