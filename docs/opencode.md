@@ -214,9 +214,9 @@ API key.
 
 The home-manager config reads the address from `QWEN_BASE_URL`
 (`"baseURL": "{env:QWEN_BASE_URL}"`: opencode 2.3 substitutes `{env:NAME}`
-when it loads a config; an unset one presumably gives an empty string, not
-tried), and the
-wrapper defaults the variable to `url`. Another address without Nix:
+when it loads a config; an unset one gives an empty string,
+`core/src/config/variable.ts:29`, so an empty `baseURL`), so the wrapper
+defaults the variable to `url`, and the portable copy has the literal URL. Another address without Nix:
 
 ```sh
 export QWEN_BASE_URL=http://192.168.1.20:8080/v1
@@ -233,10 +233,25 @@ What opencode sends (read from opencode 2.3's source, asserted by
 `finish_reason: "tool_calls"`):
 
 - **Thinking on, low effort** (ADR 0013): every request carries
-  `chat_template_kwargs: {"enable_thinking": true, "reasoning_effort":
-"low"}` (the model's `body` in `config.nix`, merged into each request body),
-  switches of the GGUF's own chat template. Off is `enable_thinking: false`
-  there (and the card's non-thinking sampling).
+  `chat_template_kwargs: {"enable_thinking": true, "reasoning_effort": "low",
+"preserve_thinking": false}` (the model's `body` in `config.nix`, merged
+  into each request body, `core/src/model-resolver.ts:303`), switches of the
+  GGUF's own chat template. Off is `enable_thinking: false` there (and the
+  card's non-thinking sampling).
+- **Earlier turns' thinking dropped**: opencode sends each assistant turn's
+  `reasoning_content` back (a set `reasoningField` requires it); with
+  `preserve_thinking: false` the template renders it only for the turns
+  after the last user message (the current tool loop) and drops it from
+  older ones, so old thinking does not fill the 65536 context. Unset, the
+  template keeps all of it.
+- **No thinking variants**: `capabilities.reasoning` is `{supported: true}`
+  with no `effort` list, so opencode 2.3 makes no variants
+  (`core/src/variant.ts`, `config/plugin/provider.ts`) and the TUI offers
+  none; no request carries a top-level `reasoning_effort` (asserted), which
+  would override the kwarg. Adding efforts there would create `low`,
+  `medium`, `high` variants that send it; the template accepts `low`,
+  `medium`, `high` (as `xhigh`) and `xhigh` and raises an error on any other
+  value, such as `minimal`.
 - **Sampling** from the model card for thinking: `temperature` 1.0, `top_p`
   0.95, `top_k` 20, `min_p` 0, in the same `body`; opencode sends no
   temperature of its own.
@@ -283,8 +298,9 @@ for 65536 tokens (4 GiB at f16). Every fit below is an **estimate**:
 | 24 GB, a 32 GB Mac            | `Qwen3.8-27B-UD-Q4_K_XL.gguf`   | 17.6 GB | `2a5f3565f39cf885103da591182c1266da64745737b42b452fd3e675369f1211` |
 | 8 GB (the desktop's RTX 3070) | `UD-IQ3_XXS`, partly on the CPU | 10.9 GB | as above: **expected slow, unmeasured**                            |
 
-On 8 GB nothing fits: lower `-ngl` from `all` to the number of layers that
-loads (the rest runs on the CPU, from system RAM); the desktop's case is
+On 8 GB nothing fits: the server's default `--fit on` with `-ngl auto`
+puts as many layers on the GPU as fit, leaving 1024 MiB free, and runs the
+rest on the CPU, from system RAM; the desktop's case is
 **expected slow, unmeasured**: community reports (weak) give 2 to 5 tokens/s
 of output on 8 GB cards and about 150 tokens/s of prompt, so a cold
 16000-token first prompt takes minutes (a write-up measured 17 s on a 24 GB
@@ -311,14 +327,13 @@ The hash must match the table.
 The command, the same on every system (every flag checked against
 `llama-server --help` of the flake's pinned nixpkgs llama-cpp, build 12359,
 commit b1b770d; use that build or a newer one: an older one may lack a flag
-or want `-ngl 99` instead of `all`; its default port is 9931, so `--port`
-stays):
+or `--fit`; its default port is 9931, so `--port` stays):
 
 ```sh
 llama-server -m Qwen3.8-27B-UD-Q4_K_XL.gguf --alias qwen3.8-27b \
   --ctx-size 65536 --parallel 1 --no-context-shift \
   --jinja --reasoning-format deepseek --reasoning-budget 8192 \
-  --no-mmproj -ngl all --flash-attn on \
+  --no-mmproj --flash-attn on \
   --cache-type-k q8_0 --cache-type-v q8_0 \
   --host 127.0.0.1 --port 8080
 ```
@@ -330,9 +345,15 @@ uses the GGUF's chat template, which carries the tool calls (XML
 `<tool_call>` in the template, turned into OpenAI tool calls by the server)
 and the thinking switches; `--reasoning-format deepseek` returns the
 thinking as `reasoning_content`; `--reasoning-budget 8192` caps it;
-`--no-mmproj` loads no vision projector; `-ngl all` puts every layer on the
-GPU; `--flash-attn on` and the `q8_0` KV cache halve the cache's memory
-(estimate). On Windows (PowerShell) the line continuation is `` ` ``.
+`--no-mmproj` loads no vision projector; `--flash-attn on` is the faster
+attention (and lets the V cache be quantized); the `q8_0` cache types halve
+the KV cache's memory against f16 (estimate). No `-ngl`: build 12359 fits
+by itself (`--fit` "whether to adjust unset arguments to fit in device
+memory", default `on`; `-ngl` default `auto`), and `-ngl all` with
+`--ctx-size` set leaves nothing to fit, so a card too small for the whole
+model runs out of memory. Only where the model and its cache surely fit (a
+24 GB card) `-ngl all` may be added to skip the fitting. On Windows
+(PowerShell) the line continuation is `` ` ``.
 
 - **NixOS**, with this flake's pinned nixpkgs (the build checked above):
   `nix shell --inputs-from ~/.nix-config nixpkgs#llama-cpp` is the CPU build,

@@ -37,7 +37,7 @@ echo "==> the config ($mode): address, model, title model, schema"
   '[["*","deny"],["qwen","allow"]]' ] || fail "provider policies"
 [ "$(jq -c '[.providers[] | .env // empty]' "$config")" = '[]' ] || fail "a provider reads a key"
 # llama-server's dialect and a slow first prompt (docs/opencode.md, "Local Qwen 3.8")
-kwargs='{"enable_thinking":true,"reasoning_effort":"low"}'
+kwargs='{"enable_thinking":true,"reasoning_effort":"low","preserve_thinking":false}'
 jq -e --arg m "$model" --argjson k "$kwargs" '.providers.qwen as $p | $p.models[$m] as $q |
   $q.capabilities.input == ["text"] and $q.capabilities.output == ["text"] and
   $q.compatibility.reasoningField == "reasoning_content" and $q.compatibility.maxTokensField == "max_tokens" and
@@ -299,7 +299,8 @@ others=$(jq -c "select(.method != \"POST\" or .path != \"/v1/chat/completions\" 
 [ -z "$(jq -c 'select(.authorization) | .path' requests.jsonl)" ] || fail "a request with authorization"
 # what an agent request sends llama-server: tools, max_tokens (llama-server's
 # field) within the model's output, the thinking switches; the reasoning
-# streamed as reasoning_content comes back on the assistant's turn
+# streamed as reasoning_content comes back on the assistant's turn; no
+# top-level reasoning_effort (a variant's) overrides the template's kwarg
 echo "==> request bodies"
 output=$(jq -r --arg m "$model" '.providers.qwen.models[$m].limit.output' "$config")
 jq -c 'select(.body.tools | length > 0) | .body | {max_tokens, max_completion_tokens, chat_template_kwargs}' \
@@ -307,7 +308,8 @@ jq -c 'select(.body.tools | length > 0) | .body | {max_tokens, max_completion_to
 [ -n "$(jq -c 'select(.body.tools | length > 0)' requests.jsonl)" ] || fail "no request with tools"
 bad=$(jq -c --argjson out "$output" --argjson k "$kwargs" 'select(.body.tools | length > 0) | .body |
   select((.max_tokens | type) != "number" or .max_tokens > $out or .max_completion_tokens != null or
-    .chat_template_kwargs != $k) | {max_tokens, max_completion_tokens, chat_template_kwargs}' requests.jsonl)
+    .chat_template_kwargs != $k or has("reasoning_effort")) |
+  {max_tokens, max_completion_tokens, chat_template_kwargs, reasoning_effort}' requests.jsonl)
 [ -z "$bad" ] || fail "an agent request without max_tokens or the thinking switches: $bad"
 jq -e -s 'any(.[].body.messages[]?; .role == "assistant" and (.reasoning_content // "" | contains("FAKE-REASONING")))' \
   requests.jsonl >/dev/null || fail "the streamed reasoning_content is not sent back with the assistant's turn"

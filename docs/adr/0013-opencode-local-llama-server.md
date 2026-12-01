@@ -50,8 +50,9 @@ What opencode 2.3 sends was read from its source and is asserted by
 `checks.opencode` against a fake server in llama-server's dialect:
 
 - **Thinking on, low effort**, through the request `body`'s
-  `chat_template_kwargs` (`enable_thinking`, `reasoning_effort`), which
-  opencode 2.3 merges into every request and the GGUF's template reads.
+  `chat_template_kwargs` (`enable_thinking`, `reasoning_effort`,
+  `preserve_thinking`), which opencode 2.3 merges into every request and the
+  GGUF's template reads.
   Options: off (a write-up: 9 of 10 tasks passed, no risk of thinking
   eating the answer) or on at low effort (better multi-step plans, the
   model's default mode). On, because the risk that made off safer, thinking
@@ -64,6 +65,25 @@ What opencode 2.3 sends was read from its source and is asserted by
   `max_completion_tokens`); text-only input (the server runs without the
   vision projector); `headerTimeout` 30 minutes for a cold prompt on partial
   offload.
+- **Earlier turns' thinking dropped** (`preserve_thinking: false`): with
+  `reasoningField` set opencode replays every assistant turn's
+  `reasoning_content`, and the template, with the switch unset, renders all
+  of it, filling the 65536 context over a long session. False keeps the
+  thinking of the turns after the last user message (the running tool loop)
+  and drops older ones; the cost is a model that cannot reread its old
+  reasoning, only its answers.
+- **No thinking variants**: `capabilities.reasoning` lists no efforts, so
+  opencode 2.3 makes none and sends no top-level `reasoning_effort` (it
+  would override the kwarg, and the template raises an error on a value
+  other than `low`, `medium`, `high` or `xhigh`); `checks.opencode` asserts
+  its absence.
+- **Memory fit by the server**: llama-server build 12359 has `--fit`
+  ("whether to adjust unset arguments to fit in device memory ('on' or
+  'off', default: 'on')") and `-ngl` ("max. number of layers to store in
+  VRAM, either an exact number, 'auto', or 'all' (default: auto)"). The
+  command sets no `-ngl`, so the server fits the layers to the card (8 GB on
+  the desktop); `-ngl all` with `--ctx-size` set fits nothing and runs out
+  of memory where the model does not fit whole.
 - The generated-text budget (a fifth of the 65536 context) is unchanged.
 
 ## Consequences

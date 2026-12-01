@@ -54,13 +54,17 @@ let
       # opencode sends max_completion_tokens to a provider it does not know
       maxTokensField = "max_tokens";
     };
-    # merged into every request body (core/src/aisdk.ts): the GGUF's chat
-    # template switches (thinking on, low effort: ADR 0013) and the model
-    # card's sampling for thinking (opencode sends no temperature itself)
+    # merged into every request body (core/src/model-resolver.ts:303): the
+    # GGUF's chat template switches (thinking on, low effort, earlier turns'
+    # thinking dropped: ADR 0013) and the model card's sampling for thinking
+    # (opencode sends no temperature itself). `capabilities.reasoning` lists
+    # no efforts, so opencode makes no variants and sends no top-level
+    # reasoning_effort that would override the kwarg (core/src/variant.ts)
     body = {
       chat_template_kwargs = {
         enable_thinking = true;
         reasoning_effort = "low";
+        preserve_thinking = false;
       };
       temperature = 1.0;
       top_p = 0.95;
@@ -176,8 +180,9 @@ let
     providers.qwen = {
       name = "Qwen (local llama-server)";
       package = "@opencode/ai/providers/openai-compatible";
-      # opencode substitutes `{env:NAME}` when it loads the config (an unset
-      # variable presumably gives an empty address: the wrapper's default)
+      # opencode substitutes `{env:NAME}` when it loads the config; an unset
+      # one gives "" (core/src/config/variable.ts:29), an empty baseURL, so
+      # the wrapper sets a default and the portable copy has the literal URL
       settings = {
         baseURL = if portable then url else "{env:${urlVar}}";
         # a cold 65536-token prompt with partial offload takes minutes before
