@@ -84,7 +84,9 @@ then commit `keys/`, `.sops.yaml` and the secrets files, push, rebuild the host.
 On a running host the key is `sudo age-keygen -y /persist/var/lib/sops-nix/key.txt`.
 
 Removing a host: delete `keys/hosts/<host>.age`, `sops-sync`, and change any
-secret it could read (it may have kept a copy). `sops rotate -i <file>` also
+secret it could read (it may have kept a copy). A server's own
+`hosts/<host>/secrets.yaml` that is still there is then re-encrypted for the
+admins only. `sops rotate -i <file>` also
 gives the file a new data key.
 
 ## PIN prompt doesn't show up / "Invalid ID"

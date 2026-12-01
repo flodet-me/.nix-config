@@ -80,6 +80,15 @@ recipients() {
     echo "    key_groups:"
     recipients "$s"
   done
+  # A removed server (its key file is gone, its secrets file not yet): the
+  # admins only, so the file is re-encrypted without that host.
+  for f in hosts/*/secrets.yaml; do
+    s=$(basename "$(dirname "$f")")
+    [[ -e $f && $s != _shared && " ${servers[*]} " != *" $s "* ]] || continue
+    echo "  - path_regex: hosts/$s/secrets\\.yaml\$"
+    echo "    key_groups:"
+    recipients
+  done
   echo "  - path_regex: (hosts/_shared|home)/.*secrets\\.yaml\$"
   echo "    key_groups:"
   recipients "${workstations[@]}"
