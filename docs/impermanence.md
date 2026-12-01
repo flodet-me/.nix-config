@@ -87,7 +87,9 @@ missing in it (the VM's key isn't registered), which is expected.
 ## Migrating a host (reinstall, wipes the disk)
 
 Easiest: the installer stick (`docs/installer.md`), which automates the steps
-below. Switching an existing ext4 install to this config does **not** work. Do not
+below and is the only way for `desktop`: its data disk is formatted with a key
+file that only `install-host` creates and stores (`components/data-disk.nix`).
+Switching an existing ext4 install to this config does **not** work. Do not
 run `nixos-rebuild switch` on a host that hasn't been reinstalled.
 
 1. Back up `/home/flodet` (including `~/.gnupg`) and, if wanted,

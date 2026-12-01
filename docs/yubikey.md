@@ -16,7 +16,7 @@ gpg --import keys/flodet.asc
 Then get the key by executing the following command and extract the id under `General key info` after `0x`.
 
 ```bash
-gpg --card status
+gpg --card-status
 ```
 
 Next edit the key

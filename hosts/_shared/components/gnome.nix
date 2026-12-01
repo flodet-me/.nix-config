@@ -6,7 +6,7 @@
   services.displayManager.gdm.enable = true;
   services.desktopManager.gnome.enable = true;
 
-  # Enable automatic login for the user (the LUKS passphrase/YubiKey at boot is
+  # Enable automatic login for the user (the LUKS passphrase at boot is
   # the real gate, see docs/installer.md).
   services.displayManager.autoLogin.enable = true;
   services.displayManager.autoLogin.user = config.host.user;

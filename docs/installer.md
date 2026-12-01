@@ -146,7 +146,7 @@ How it is unlocked: `install-host` makes a random key, formats the disk with it
 and stores it on the encrypted system disk (`/persist/etc/data-disk.key`, mode
 400); the temporary copy is shredded, also when the install fails. After boot,
 once the system disk is open, `/etc/crypttab` unlocks the data disk with that
-key, so there is only the one passphrase (or YubiKey) at boot. The disk is
+key, so there is only the one passphrase at boot. The disk is
 `nofail`: if it is missing or cannot be opened, the machine still boots and
 `/data` is simply absent. **The key lives only on the system disk**, so if that
 is lost, the data disk is unreadable. Add a passphrase as a second way in, once,

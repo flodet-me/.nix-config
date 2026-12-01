@@ -55,7 +55,7 @@ for host in "${hosts[@]}"; do
   # and are not reported at any --min-cvss above 0.
   jq -r --arg min "$min_cvss" --arg host "$host" --arg md "$markdown" '
     [ .[]
-      | {name: "\(.pname) \(.version)", cves: .affected_by, cvss: ([.cvssv3_basescore[]?] | max // 0)}
+      | {name: "\(.pname) \(.version)", cves: .affected_by, cvss: (. as $p | [$p.affected_by[] | $p.cvssv3_basescore[.] // 0] | max // 0)}
       | select(.cvss >= ($min | tonumber)) ]
     | sort_by(-.cvss)
     | .[]

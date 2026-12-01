@@ -126,6 +126,12 @@ in
         # The new root comes first: nothing below may keep the system from booting
         btrfs subvolume create /btrfs_tmp/root
 
+        # Retention counts from now: the directory's time is still its boot time,
+        # which is older than the cutoff after a long uptime.
+        if [[ -n ''${timestamp:-} ]]; then
+          touch "/btrfs_tmp/old_roots/$timestamp-$$" || echo "could not touch the old root" >&2
+        fi
+
         cutoff=$(( $(date +%s) - ${toString config.impermanence.oldRootRetentionDays} * 24 * 60 * 60 ))
         for old in /btrfs_tmp/old_roots/*; do
           [[ -e "$old" ]] || continue
@@ -144,6 +150,7 @@ in
           "/var/log"
           "/var/lib/nixos" # uid/gid allocations
           "/var/lib/systemd" # timers, random seed, backlight, coredumps
+          "/var/lib/btrfs" # scrub results (btrfs scrub status)
           "/var/db/sudo/lectured"
         ]
         ++ lib.optionals config.networking.networkmanager.enable [
