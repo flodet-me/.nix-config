@@ -205,10 +205,11 @@ same `context` and `output` as the server). Not the id `hetzner`: opencode's
 bundled catalog has a provider of that id, and the config would merge with
 it and list its other models.
 
-**The switch** is one line in `default.nix`, the option's default:
+**The switch** is one line in `default.nix`, the default of
+`opencode.provider`; back to the self-hosted server is `"qwen"` there:
 
 ```nix
-default = "hetzner-experiment"; # back to the self-hosted server: "qwen"
+default = "hetzner-experiment";
 ```
 
 It chooses the provider of the default model, the session titles and the
