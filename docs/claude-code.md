@@ -141,12 +141,15 @@ The dev shell also has `claude-code`, but not the plugins.
 - **Permissions:** interactive sessions start in auto mode, where Claude Code
   drops the blanket `Bash` allow and its classifier decides on each shell
   command (tuned by `autoMode`); `Bash` applies again in manual mode
-  (Shift+Tab) and in `claude -p`. `Edit` and `Write` are allowed in general,
-  and so are the Playwright MCP tools that only drive or read the browser
+  (Shift+Tab) and in `claude -p`. `Edit`, `Write`, `NotebookEdit`, `WebFetch`,
+  `WebSearch`, the artifact tools (`mcp__claude-artifacts`) and
+  `claude-codex-review` are allowed in general, and so are the Playwright MCP tools that only drive or read the browser
   (`mcp__playwright__browser_navigate`, `..._click`, `..._snapshot`, ...);
   `browser_run_code_unsafe`, `browser_evaluate` (run arbitrary code) and
   `browser_file_upload` and `browser_drop` (both send local files to a page) are not on the allow
-  list (prompt or auto mode classifier decides).
+  list (prompt or auto mode classifier decides). This repository's own
+  `.claude/settings.json` adds `nix eval .#*` (this flake's outputs only: a
+  free `nix eval --impure --expr` reads any file) and `git check-ignore`.
   In every mode there is a long deny list (secrets and sops files, gpg/ykman,
   privilege escalation, disk tools, pushes and `gh`, `nixos-rebuild`/`nh`)
   and `disableBypassPermissionsMode`. The Bash denies match the command text,

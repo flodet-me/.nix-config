@@ -25,7 +25,7 @@ NixOS and home-manager configuration for my machines, as a flake.
 
 ```sh
 nix develop                               # tooling (or `nix-shell` on a fresh install)
-sudo nixos-rebuild switch --flake .#<host>  # applies system and home-manager
+update                                    # this machine: build, review, switch (system and home-manager)
 ```
 
 ## Docs

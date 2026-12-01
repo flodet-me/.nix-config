@@ -404,7 +404,8 @@ deployed, older agents):
    subscription at runtime, and nothing that sends data to a third party
    (docs/claude-code.md, "Local first").
 2. **Pinned.** The marketplace source names a commit (`ref`), raised on
-   purpose after reading the diff, like `graphifyVersion`.
+   purpose after reading the diff, like `graphifyVersion`. Open: none of the
+   current marketplaces sets one yet ("Pinning" above).
 3. **One job.** It does something no installed plugin, bundled skill or own
    skill does; overlapping skills are hidden or the plugin is not added. The
    job goes into the "Use this one" table in docs/claude-code.md.
