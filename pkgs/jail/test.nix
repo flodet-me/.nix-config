@@ -127,6 +127,7 @@
         useUserPackages = true;
         users.alice = {
           imports = [ ../../home/flodet/_shared/components/opencode ]; # as on the workstations
+          opencode.provider = "qwen"; # the fake server's address in the VM
           home.stateVersion = "26.05";
           home.file.probe.text = "from-home-manager";
           home.file.".codex/AGENTS.md".text = "from-home-manager"; # also bound read-only

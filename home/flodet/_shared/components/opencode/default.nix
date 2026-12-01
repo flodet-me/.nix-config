@@ -4,7 +4,8 @@
   pkgs,
   ...
 }:
-# opencode, a second coding agent next to Claude Code, on a self-hosted Qwen
+# opencode, a second coding agent next to Claude Code, on Qwen3.8-27B: a
+# self-hosted server or, for now, Hetzner's free hosted experiment
 # (docs/opencode.md, ADR 0009; its rules and agents: ADR 0011). Nix owns its
 # global config: read-only links in ~/.config/opencode (the directory itself
 # stays opencode's; agents/ and skills/ go next to them the same way). The checks.opencode flake check runs
@@ -13,8 +14,15 @@ let
   # Placeholder: the Qwen server's OpenAI-compatible endpoint. The only place
   # it is set; change it here (docs/opencode.md, "The server").
   qwenURL = "http://qwen:8000/v1";
-  model = "Qwen/Qwen3.8-27B";
-  qwen = "qwen/${model}";
+  # the provider every session, title and agent uses (opencode.provider)
+  active =
+    {
+      qwen = "qwen/Qwen/Qwen3.8-27B";
+      hetzner-experiment = "hetzner-experiment/Qwen3.8-27B";
+    }
+    .${config.opencode.provider};
+  # the key of the hosted provider: in the user's shell only (docs/opencode.md, "Hosted Qwen")
+  hetznerKey = "HETZNER_API_KEY";
   # Assumed, not sourced: the context the server will run (its vLLM
   # `--max-model-len` must be at least this). 262144 is only the model's
   # maximum in an unverified vLLM recipe; a 27B model on one GPU serves less.
@@ -24,12 +32,21 @@ let
   # skill within a fifth of it (docs/opencode.md, "The server"; ADR 0011).
   context = 65536;
   output = 16000;
+  # the same model on both providers; tool calling is unverified on Hetzner's
+  qwenModel = {
+    name = "Qwen3.8 27B";
+    limit = { inherit context output; };
+    capabilities = {
+      tools = true;
+      reasoning.supported = true;
+    };
+  };
 
   home = config.home.homeDirectory;
   # agents, factory skill and rules from Claude Code's files
   generated = import ./from-claude.nix {
     inherit lib;
-    model = qwen;
+    model = active;
   };
 
   # Hard denies: Claude Code's deny list (claude-code/settings.json), so both
@@ -124,21 +141,24 @@ let
 
   settings = {
     "$schema" = "https://opencode.ai/config.json";
-    providers.qwen = {
-      name = "Qwen (self-hosted)";
-      package = "@opencode/ai/providers/openai-compatible";
-      settings.baseURL = qwenURL;
-      models.${model} = {
-        name = "Qwen3.8 27B";
-        limit = { inherit context output; };
-        capabilities = {
-          tools = true;
-          reasoning.supported = true;
-        };
+    providers = {
+      qwen = {
+        name = "Qwen (self-hosted)";
+        package = "@opencode/ai/providers/openai-compatible";
+        settings.baseURL = qwenURL;
+        models."Qwen/Qwen3.8-27B" = qwenModel;
+      };
+      # not `hetzner`: that id would merge with opencode's catalog entry and its other models
+      hetzner-experiment = {
+        name = "Hetzner (free experiment until 2026-12-08)";
+        package = "@opencode/ai/providers/openai-compatible";
+        env = [ hetznerKey ]; # sent as `Authorization: Bearer`; without it, none
+        settings.baseURL = "https://inference.hetzner.com/v1";
+        models."Qwen3.8-27B" = qwenModel;
       };
     };
-    model = qwen;
-    agents.title.model = qwen; # session titles (V1: small_model)
+    model = active;
+    agents.title.model = active; # session titles (V1: small_model)
     update = "disable";
     share = "disabled";
     websearch = false;
@@ -151,6 +171,11 @@ let
       {
         action = "provider.use";
         resource = "qwen";
+        effect = "allow";
+      }
+      {
+        action = "provider.use";
+        resource = "hetzner-experiment";
         effect = "allow";
       }
       {
@@ -213,7 +238,18 @@ let
   };
 in
 {
-  home.packages = [
+  # The switch: the hosted experiment for now; "qwen" is the self-hosted
+  # server. checks.opencode runs both (docs/opencode.md, "Hosted Qwen").
+  options.opencode.provider = lib.mkOption {
+    type = lib.types.enum [
+      "qwen"
+      "hetzner-experiment"
+    ];
+    default = "hetzner-experiment";
+    description = "The provider of opencode's default model, session titles and agents.";
+  };
+
+  config.home.packages = [
     (pkgs.callPackage ./wrapper.nix {
       # every opencode session (TUI, `!` commands, run, the background
       # service) commits as the agent, unsigned, as Claude Code does: its git
@@ -221,10 +257,11 @@ in
       env =
         lib.filterAttrs (n: _: lib.hasPrefix "GIT_" n)
           (lib.importJSON ../claude-code/settings.json).env;
+      requireEnv = lib.optional (config.opencode.provider == "hetzner-experiment") hetznerKey;
     })
   ];
 
-  xdg.configFile = {
+  config.xdg.configFile = {
     "opencode/opencode.json".text = builtins.toJSON settings;
     # The personal rules, from the same file as Claude Code's.
     "opencode/AGENTS.md".text = generated.rules;

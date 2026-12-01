@@ -327,23 +327,44 @@
               ${hm.programs.neovim.finalPackage}/bin/nvim ${hm.xdg.configFile."nvim/init.lua".source}
             touch $out
           '';
-        # opencode as installed on the desktop, offline against a fake Qwen
-        # server: the configured address and model only, no other host, the
-        # global rules, the factory agents and skill, git push blocked (docs/opencode.md).
+        # opencode as installed on the desktop, offline against a fake server,
+        # once per provider choice (opencode.provider: the installed one and
+        # the other): the configured address and model only, no other host,
+        # the key from the environment, the global rules, the factory agents
+        # and skill, git push blocked (docs/opencode.md).
         opencode =
           let
-            hm = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
-            opencode = lib.findFirst (
-              p: lib.getName p == "opencode"
-            ) (throw "opencode is not in home.packages") hm.home.packages;
+            installed = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
+            other = if installed.opencode.provider == "qwen" then "hetzner-experiment" else "qwen";
+            alternative =
+              (self.nixosConfigurations.desktop.extendModules {
+                modules = [ { home-manager.users.flodet.opencode.provider = other; } ];
+              }).config.home-manager.users.flodet;
             dir = ./home/flodet/_shared/components/opencode;
-            # ~/.config/opencode as home-manager links it: config, rules, agents, skills
-            tree = pkgs.linkFarm "opencode-config" (
-              lib.mapAttrsToList (name: file: {
-                name = lib.removePrefix "opencode/" name;
-                path = file.source;
-              }) (lib.filterAttrs (name: _: lib.hasPrefix "opencode/" name) hm.xdg.configFile)
-            );
+            run =
+              hm:
+              let
+                opencode = lib.findFirst (
+                  p: lib.getName p == "opencode"
+                ) (throw "opencode is not in home.packages") hm.home.packages;
+                # ~/.config/opencode as home-manager links it: config, rules, agents, skills
+                tree = pkgs.linkFarm "opencode-config-${hm.opencode.provider}" (
+                  lib.mapAttrsToList (name: file: {
+                    name = lib.removePrefix "opencode/" name;
+                    path = file.source;
+                  }) (lib.filterAttrs (name: _: lib.hasPrefix "opencode/" name) hm.xdg.configFile)
+                );
+              in
+              ''
+                echo "=== opencode.provider = ${hm.opencode.provider}"
+                mkdir $TMPDIR/${hm.opencode.provider}
+                cd $TMPDIR/${hm.opencode.provider}
+                export HOME=$PWD/home
+                export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state XDG_CACHE_HOME=$HOME/.cache
+                mkdir -p $HOME
+                bash ${dir}/test.sh ${lib.getExe opencode} ${lib.getExe opencode.unwrapped} ${tree} \
+                  ${dir}/fake-openai.py ${opencode}/share/config.json
+              '';
           in
           pkgs.runCommand "opencode-check"
             {
@@ -354,12 +375,8 @@
               ];
             }
             ''
-              export HOME=$TMPDIR/home
-              export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state XDG_CACHE_HOME=$HOME/.cache
-              mkdir -p $HOME
-              cd $TMPDIR
-              bash ${dir}/test.sh ${lib.getExe opencode} ${lib.getExe opencode.unwrapped} ${tree} \
-                ${dir}/fake-openai.py ${opencode}/share/config.json
+              ${run installed}
+              ${run alternative}
               touch $out
             '';
         # VM test: what a repository jail can see and do (docs/jail.md).
