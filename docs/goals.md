@@ -267,7 +267,7 @@ Claude Code and Codex items wait for G-20 P3, which edits the same files.
 | ---- | --------------------------------------------------------------------------- | ------ | ------- |
 | A1   | Baseline: what each harness loads, plugin costs, overlaps; `docs/agents.md` | done   | 7173af2 |
 | Q1   | opencode: Qwen variant of rules, agents and factory; ADR                    | done   | 656bcb3 |
-| C1   | Claude Code: cut what loads unused, one review path per job, plugin choices | open   |         |
+| C1   | Claude Code: cut what loads unused, one review path per job, plugin choices | done   | 9fbc28a |
 | X1   | Codex: rules generated from the shared facts plus terse personal rules      | done   | d6d0a43 |
 | W1   | Skills and agents: token use and clarity, smokes rerun; after-measurement   | open   |         |
 
@@ -301,3 +301,33 @@ but this repo uses Codex only as a read-only reviewer (consult-codex) and deploy
 | Item | What                                                                          | Status | Commit  |
 | ---- | ----------------------------------------------------------------------------- | ------ | ------- |
 | R1   | `grill-me` skill and the factory's optional planning stage, in both harnesses | done   | 093a688 |
+
+## G-23 A free hosted Qwen 3.8 for testing opencode (status: open)
+
+Goal: "And add a free qwn 3.8 provider for now to test"
+
+Accept:
+
+- opencode has a second provider, Hetzner's free Inference API experiment (`https://inference.hetzner.com/v1`,
+  model `Qwen3.8-27B`, the same model as the planned self-hosted server), allowed by the policies next to `qwen`;
+  every other provider stays denied, free models stay off.
+- One line in `default.nix` chooses the active provider for the default model, session titles and the generated
+  agents; it is the hosted one for now, and switching back to the self-hosted server is that one line.
+- The token never enters the repository or the Nix store: opencode reads it from `HETZNER_API_KEY`; without it,
+  opencode fails with a message that names the variable.
+- `checks.opencode` still runs against the fake server only (nothing leaves the machine in the check) and covers
+  both provider choices; `docs/opencode.md` says what now leaves the machine (prompts and files to Hetzner), the
+  experiment's end date (2026-12-08), its limits, the token setup and how to switch back; `nix run .#check` and
+  `nix run .#gate` pass.
+
+Not in scope: storing the token in sops (a human operation); the background service's environment (`opencode
+service set` is reserved); a real request to Hetzner from the agent (needs the user's token).
+
+Assumptions: Hetzner is the provider because it is the only one found serving Qwen3.8-27B for free (checked
+2026-12-01: OpenRouter's `:free` variant is gone, OpenCode Zen has no free Qwen 3.8, AMD's endpoint does not
+resolve); it ends 2026-12-08 ("for now"); the configured context stays 65536 so the generated texts' budget is
+unchanged; tool calling and streaming are not documented by Hetzner and stay unverified until the user's first run.
+
+| Item | What                                                                 | Status | Commit |
+| ---- | -------------------------------------------------------------------- | ------ | ------ |
+| H1   | Hetzner's free Qwen3.8-27B as opencode's active provider, one switch | open   |        |
