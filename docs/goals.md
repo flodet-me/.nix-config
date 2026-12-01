@@ -342,7 +342,7 @@ runnable on any system even windows with opencode".
 Accept:
 
 - The hosted provider (H1: `hetzner-experiment`, its key variable, the wrapper's key check, its docs) is gone;
-  `git grep -i hetzner` finds only docs/goals.md.
+  no opencode file or doc mentions Hetzner (Hetzner Cloud for the vps stays).
 - opencode's only provider is a local OpenAI-compatible server running Qwen3.8-27B; its address has one default
   (loopback) and can be changed without Nix where opencode allows it (shown by checks.opencode).
 - A portable opencode setup (config, rules, agents, skills) is a flake package whose files contain no `/nix/store` or
@@ -362,6 +362,25 @@ Assumptions: Qwen3.8-27B (dense, Apache 2.0), GGUF from unsloth/Qwen3.8-27B-GGUF
 `http://127.0.0.1:8080/v1`; context 65536 as before. On the desktop's 8 GB GPU a 27B dense model needs partial
 offload and is expected to be slow: recorded as unmeasured. The stopped local-model attempt (Qwen3.6-35B-A3B, L1/L2)
 left nothing merged; its scratch download was removed.
+
+First-try hardening (user, 2026-12-01: "I want it to work Frist Ttry with the real model"; from research, checked
+against opencode 2.3's bundled source, not a blog):
+
+- Thinking: a decided default (on, low effort, or off) sent through what opencode 2.3 really passes to the server
+  (e.g. `chat_template_kwargs`; the GGUF's embedded template has `enable_thinking`, `reasoning_effort`,
+  `preserve_thinking`), and `output` sized so reasoning cannot use it all up (a write-up saw opencode end with no
+  answer after reasoning filled 8192 tokens); the reasoning field opencode reads matches llama-server's
+  `reasoning_content`.
+- opencode's request timeout covers a slow cold prompt (minutes on partial offload), set if 2.3 has a setting.
+- The model is declared text-only (no image input sent to a server without the projector).
+- The fake server speaks llama-server's dialect (streamed `reasoning_content` deltas, tool calls split over chunks,
+  `finish_reason: "tool_calls"`), and checks.opencode asserts on the request body (tools, max tokens, thinking
+  kwargs).
+- The portable copy keeps the provider deny, the reserved shell denies and the integration deny (asserted), and the
+  docs list what it loses against the Nix one (path denies outside a project, git identity, Playwright).
+- The documented server command has `--parallel 1`, `--jinja`, `--reasoning-format`, `--no-context-shift`,
+  `--no-mmproj`, `--alias`, names the llama.cpp build checked, and pins opencode 2.3.0 for install; the NixOS recipe
+  uses the flake's pinned nixpkgs and states the CUDA compile.
 
 | Item | What                                                                                                     | Status | Commit |
 | ---- | -------------------------------------------------------------------------------------------------------- | ------ | ------ |
