@@ -1,0 +1,59 @@
+# 0013: opencode on a local llama-server, with a portable config
+
+- Status: accepted, implemented as untested theory (G-24 T1)
+- Date: 2026-12-01
+- Decided by: agent
+- Replaces the server assumption of [ADR 0009](0009-opencode-second-harness.md)
+
+## Context
+
+ADR 0009 assumed Qwen3.8-27B on a self-hosted server (`qwen:8000`, a vLLM
+recipe), which never existed; G-23's free hosted stand-in no longer
+served the model and was withdrawn. G-24: opencode on a
+local Qwen3.8-27B, "a theory" the user tries later, "runnable on any system
+even windows with opencode". Not in scope: a smaller model, a hosted
+provider, a NixOS service for the server.
+
+## Options
+
+1. vLLM on a server, as in ADR 0009: Linux and a large GPU only; no server
+   exists.
+2. llama.cpp's `llama-server` with a GGUF quantization on the user's own
+   machine: one binary for Linux, Windows (CUDA, Vulkan) and macOS (Metal),
+   OpenAI-compatible, tool calls through the model's chat template
+   (`--jinja`), quantizations from 9.9 GB up, partial GPU offload.
+3. Ollama or LM Studio: also cross-platform, but one more daemon or GUI and
+   their own model stores and ids; the pinned GGUF and the flags would be
+   hidden behind them.
+
+For the config on other systems: home-manager exists only on Linux (and
+macOS with nix-darwin, not here); a copy of the generated files works with
+any opencode.
+
+## Decision
+
+Option 2. opencode's one provider `qwen` is `http://127.0.0.1:8080/v1` with
+the model id `qwen3.8-27b` (llama-server's `--alias`); the documented command,
+the pinned GGUF revision and a quantization per memory size are in
+[opencode.md](../opencode.md#local-qwen-38-theory-untested). The home-manager
+config reads the address from `QWEN_BASE_URL` (opencode's `{env:}`), which
+the wrapper defaults, so another address needs no Nix. `config.nix` holds
+every setting once; home-manager links its files, and
+`packages.opencode-portable` writes them as plain files (and a zip) for
+`~/.config/opencode` on any system (opencode 2.3 uses that directory on
+Windows too). The `opencode.provider` switch is gone with the second
+provider.
+
+## Consequences
+
+- Nothing about the model is measured: sizes and fits are estimates, the
+  desktop's 8 GB GPU is expected slow. The user's first run is the test.
+- The portable copy has no Playwright MCP server, no machine or jail rules,
+  no wrapper switches or git identity (documented per system), and its
+  home-directory deny rules keep only relative forms: opencode 2.3 does not
+  expand `~` in a policy, so outside HOME those reads ask instead of being
+  blocked. `checks.opencode` fails on a Nix store or home path in it.
+- A jail clears `QWEN_BASE_URL` and cannot reach the host's loopback: in a
+  jail the server needs another address, set in the project's config.
+- `checks.opencode` runs the home-manager config through `QWEN_BASE_URL` and
+  the portable copy at its written-in address, both against the fake server.
