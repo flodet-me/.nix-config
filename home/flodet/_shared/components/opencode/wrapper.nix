@@ -9,13 +9,14 @@
   # extra environment, e.g. the agents' git identity
   env ? { },
   # variables opencode needs set (the hosted provider's key): without one,
-  # every command fails naming it, as opencode itself would just send no key
+  # every command but help, version, `service stop|status` fails naming it,
+  # as opencode itself would just send no key
   requireEnv ? [ ],
 }:
 let
   require =
     n:
-    "if [ -z \"\$${n}\" ]; then echo 'opencode: ${n} is not set: export your token first (docs/opencode.md, Hosted Qwen)' >&2; exit 1; fi";
+    "case \"\$*\" in -h | --help | -v | --version | 'service stop' | 'service status') ;; *) if [ -z \"\$${n}\" ]; then echo 'opencode: ${n} is not set: export your token first (docs/opencode.md, Hosted Qwen)' >&2; exit 1; fi ;; esac";
 in
 symlinkJoin {
   name = "opencode-${opencode.version}";

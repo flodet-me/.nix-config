@@ -202,8 +202,10 @@ experiment](https://docs.hetzner.com/general/company-and-policy/experiments/infe
 at `https://inference.hetzner.com/v1` with the model `Qwen3.8-27B` (the same
 model; dense, 262144 tokens of context, text and images; configured with the
 same `context` and `output` as the server). Not the id `hetzner`: opencode's
-bundled catalog has a provider of that id, and the config would merge with
-it and list its other models.
+bundled catalog has a provider of that id (stored compressed, so a text
+search of the binary misses it), and the config merges with it: with the id
+`hetzner`, `opencode models` also listed `hetzner/Qwen/Qwen3.6-35B-A3B-FP8`
+(reproduced offline: catalog fetch off, a dead proxy, an empty HOME).
 
 **The switch** is one line in `default.nix`, the default of
 `opencode.provider`; back to the self-hosted server is `"qwen"` there:
@@ -217,17 +219,28 @@ generated agents. Switch, then `opencode service restart`.
 
 **The token** never goes into the repository or the Nix store: opencode reads
 it from `HETZNER_API_KEY` (the provider's `env`) and sends it as
-`Authorization: Bearer`. Create it in the Hetzner Experiments console
-(<https://experiments.hetzner.com>; how to sign up is not documented) and
-export it in the shell you start opencode from:
+`Authorization: Bearer`. Where to create it is **unverified**: Hetzner's
+two pages conflict. The experiment page (above) names the Experiments
+console (<https://experiments.hetzner.com>); Hetzner's newer Inference API
+docs (changed 2026-11-11) create tokens in the Hetzner Console, Project,
+Inference, give other limits (100 requests a minute per model and token, a
+default monthly spending cap of 10 EUR) and list no Qwen 3.8, and models.dev
+marks Hetzner's Qwen3.8-27B deprecated. Most likely the Hetzner Console.
+Read it into the shell you start opencode from without echo or shell
+history, then first ask which models are served (Hetzner calls that list
+definitive); if `Qwen3.8-27B` is not in it, switch back to `qwen`:
 
 ```sh
-export HETZNER_API_KEY=...   # your token; not in a dotfile in the repository
+read -rs HETZNER_API_KEY && export HETZNER_API_KEY
+curl -s -H "Authorization: Bearer $HETZNER_API_KEY" https://inference.hetzner.com/v1/models
 opencode
 ```
 
+Every process started from that shell can read it, Claude Code too.
+
 Without it (empty or unset) opencode itself would just send no key and say
-nothing (tried with 2.3); the wrapper stops every `opencode` command first:
+nothing (tried with 2.3); the wrapper stops every `opencode` command first, except `-h`, `--help`,
+`-v`, `--version`, `service stop` and `service status`:
 
 ```text
 opencode: HETZNER_API_KEY is not set: export your token first (docs/opencode.md, Hosted Qwen)
@@ -246,7 +259,8 @@ or response content. The model's shell inherits `HETZNER_API_KEY`, so a
 session can read the token (`echo $HETZNER_API_KEY`) and a command can send
 it on.
 
-**Limits**: free while experimental, and "This Experiment will end on
+**Limits** (the experiment page; the newer docs above say otherwise): free
+while experimental, and "This Experiment will end on
 8 December 2026"; after that, switch back to `qwen`. Per API key and 60
 seconds: 10 requests, 4M input tokens, 100k output tokens (HTTP 429 over
 them); an agent session makes a request per step, so 10 a minute is the
@@ -398,6 +412,8 @@ also gets your `HETZNER_API_KEY`) somewhere else (policies allow or
 deny a provider by its id, not its address), so a session in an untrusted
 repository can send its prompts, files and the token to the address that repository
 names: look at a foreign project's `opencode.json` and `.opencode/` first.
+`OPENCODE_DISABLE_PROJECT_CONFIG=1` in the wrapper would close that hole at
+the price of every project config (an option, not done).
 
 ## In a jail
 

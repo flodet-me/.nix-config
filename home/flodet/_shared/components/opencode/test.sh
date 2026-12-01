@@ -3,16 +3,18 @@
 # (default.nix, opencode.provider). A fake OpenAI-compatible server
 # (fake-openai.py) stands in for every configured provider and is everyone's
 # HTTP(S) proxy, so a request for any other host is recorded too.
-# Usage: test.sh <opencode> <unwrapped opencode> <config tree> <fake-openai.py> <schema>
+# Usage: test.sh <opencode> <unwrapped opencode> <config tree> <fake-openai.py> <schema> <provider>
+# (<provider>: the opencode.provider the tree was built with)
 # (<config tree>: ~/.config/opencode as installed: opencode.json, AGENTS.md, agents/, skills/)
 # Needs HOME and XDG_* in a scratch directory, python3 with jsonschema, jq, git.
 set -euo pipefail
 
-opencode=$1 unwrapped=$2 tree=$3 fake=$4 schema=$5
+opencode=$1 unwrapped=$2 tree=$3 fake=$4 schema=$5 expected=$6
 config=$tree/opencode.json rules=$tree/AGENTS.md
 # the active provider and model, from the config's default model
 active=$(jq -r .model "$config")
 provider=${active%%/*} model=${active#*/}
+[ "$provider" = "$expected" ] || { echo "FAIL: active provider $provider, built with $expected" >&2 && exit 1; }
 case $provider in
   qwen) placeholder=http://qwen:8000/v1 ;;
   hetzner-experiment) placeholder=https://inference.hetzner.com/v1 ;;
@@ -272,6 +274,11 @@ if [ -n "$keyvar" ]; then
   cat nokey.err
   [ "$status" != 0 ] || fail "opencode ran without $keyvar"
   grep -q "$keyvar" nokey.err || fail "the error does not name $keyvar"
+  for args in --version "service status"; do
+    # shellcheck disable=SC2086 # two words for service status
+    (cd project && env -u "$keyvar" timeout 30 "$opencode" $args) >/dev/null 2>nokey.err ||
+      fail "opencode $args without $keyvar: $(cat nokey.err)"
+  done
 else
   (cd project && env -u HETZNER_API_KEY timeout 60 "$opencode" models) >/dev/null 2>nokey.err ||
     fail "opencode without HETZNER_API_KEY: $(cat nokey.err)"

@@ -363,7 +363,7 @@
                 export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state XDG_CACHE_HOME=$HOME/.cache
                 mkdir -p $HOME
                 bash ${dir}/test.sh ${lib.getExe opencode} ${lib.getExe opencode.unwrapped} ${tree} \
-                  ${dir}/fake-openai.py ${opencode}/share/config.json
+                  ${dir}/fake-openai.py ${opencode}/share/config.json ${hm.opencode.provider}
               '';
           in
           pkgs.runCommand "opencode-check"
