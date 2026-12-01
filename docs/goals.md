@@ -333,37 +333,36 @@ unchanged; tool calling and streaming are not documented by Hetzner and stay unv
 | H1   | Hetzner's free Qwen3.8-27B as opencode's active provider, one switch           | done    | 4fab8c3   |
 | H2   | Replace Hetzner by AMD Token Lab's free Qwen3.8-27B (same switch, key, checks) | blocked | withdrawn |
 
-## G-24 opencode on a local model (status: open)
+## G-24 opencode on a local Qwen 3.8, on any system (status: open)
 
-Goal: "remove it, it won't work, but enable a good harness and setup for coding." Asked which reading, the user
-chose: remove the hosted provider and run opencode on the desktop's 8 GB GPU with a smaller model that fits, through
-a local server from nixpkgs.
+Goal: "remove it, it won't work, but enable a good harness and setup for coding." Then, asked which reading: opencode
+on a local model; then "if we cant do 3.8 code then dont do it"; then "Make it a theory, i'll tell you later, make it
+runnable on any system even windows with opencode".
 
 Accept:
 
 - The hosted provider (H1: `hetzner-experiment`, its key variable, the wrapper's key check, its docs) is gone;
   `git grep -i hetzner` finds only docs/goals.md.
-- The desktop serves an open-weights coding model with tool calling on loopback (OpenAI-compatible, a nixpkgs
-  server with CUDA, a NixOS module in `hosts/_shared/components/`, imported by the desktop only), its weights kept
-  across reboots (impermanence) and fetched without an account; the server name the model answers to is
-  `qwen-local`.
-- Measured on this desktop, from the built server (not a switch): it loads within 8 GB VRAM and the host RAM, serves
-  the configured context, answers a tool call, and its prompt and generation speed are recorded in the docs.
-- opencode's `qwen` provider points at it with the real context; the generated texts fit (checks.opencode); one real
-  `opencode run` against the local server does a small coding task with a tool call (log kept).
-- An ADR records the model, quantization, server and offload choices (replacing ADR 0009's server assumption);
-  `docs/opencode.md` says how to start, check and switch it; `nix run .#check` and `nix run .#gate` pass.
+- opencode's only provider is a local OpenAI-compatible server running Qwen3.8-27B; its address has one default
+  (loopback) and can be changed without Nix where opencode allows it (shown by checks.opencode).
+- A portable opencode setup (config, rules, agents, skills) is a flake package whose files contain no `/nix/store` or
+  `/home/<user>` path and work on Linux, macOS and Windows; checks.opencode runs opencode against it offline (fake
+  server), as it does the home-manager one.
+- `docs/opencode.md` gives, marked as untested theory: how to run Qwen3.8-27B with llama.cpp's `llama-server` on
+  Linux (NixOS), Windows and macOS (pinned GGUF repo revision, a quantization per VRAM size, the flags), where to put
+  the portable setup on each system, and how to check the server; an ADR replaces ADR 0009's server assumption;
+  `nix run .#check` and `nix run .#gate` pass.
 
-Not in scope: the laptop (no suitable GPU: its opencode keeps the same address, documented as desktop-only); a
-remote or hosted model; fine-tuning.
+Not in scope: running or measuring the model here (the user reports later); a NixOS service for the server; a
+smaller or non-3.8 model ("if we cant do 3.8 code then dont do it"); hosted providers.
 
-Assumptions: model Qwen3.6-35B-A3B (newest Qwen with few active parameters, Apache 2.0) in a GGUF quantization that
-fits 8 GB VRAM plus 31 GB RAM with the experts on the CPU (llama.cpp's MoE offload); the implementer may pick another
-open model only if this one measurably fails (record why); llama.cpp's `llama-server` from nixpkgs with CUDA;
-loopback only, port chosen by the implementer; context 65536 unless the measurement forces less (then the
-generated-text budget is revisited); the switch to the running system stays the user's (`update`).
+Assumptions: Qwen3.8-27B (dense, Apache 2.0), GGUF from unsloth/Qwen3.8-27B-GGUF at revision
+4af51b3542f775b0a8e4b310bfb3f17e01c306c9 (UD-Q2_K_XL 9.9 GB up to UD-Q4_K_XL 17.6 GB); llama.cpp's `llama-server`
+(cross-platform, OpenAI-compatible, tool calls via the model's chat template), default address
+`http://127.0.0.1:8080/v1`; context 65536 as before. On the desktop's 8 GB GPU a 27B dense model needs partial
+offload and is expected to be slow: recorded as unmeasured. The stopped local-model attempt (Qwen3.6-35B-A3B, L1/L2)
+left nothing merged; its scratch download was removed.
 
-| Item | What                                                                              | Status | Commit |
-| ---- | --------------------------------------------------------------------------------- | ------ | ------ |
-| L1   | Local llama.cpp server with CUDA on the desktop, weights persisted, measured; ADR | open   |        |
-| L2   | opencode on the local server; hosted provider removed; real run                   | open   |        |
+| Item | What                                                                                                     | Status | Commit |
+| ---- | -------------------------------------------------------------------------------------------------------- | ------ | ------ |
+| T1   | Hosted provider removed; local Qwen3.8 server as the provider; portable opencode setup; theory docs, ADR | open   |        |
