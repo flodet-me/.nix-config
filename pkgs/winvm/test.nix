@@ -172,6 +172,15 @@ runCommand "winvm-test"
     echo 999999999 >"$WINVM_HOME/state/vms/foo/mitmproxy.pid"
     check "proxy stop with a stale pidfile: ends well, says the VM is not running" has 'not running' w -n foo proxy stop
     check "proxy stop with a stale pidfile: the pidfile is gone" test ! -e "$WINVM_HOME/state/vms/foo/mitmproxy.pid"
+    echo 'sleep 60' >"$TMPDIR/mitm-fake" # pid_of looks for mitm in the command line
+    bash "$TMPDIR/mitm-fake" &
+    echo $! >"$WINVM_HOME/state/vms/foo/mitmproxy.pid"
+    check "seal while the proxy runs: refused, saying how" has 'proxy stop' bash -c '! winvm -n foo seal --yes'
+    check "commit while the proxy runs: refused, saying how" has 'proxy stop' bash -c '! winvm -n foo commit --yes'
+    kill $! && rm "$WINVM_HOME/state/vms/foo/mitmproxy.pid"
+    mv "$WINVM_HOME/state/images/win10/base.qcow2" "$TMPDIR/base.away"
+    check "a VM whose image is not built: names the build command" has 'winvm build --image win10' bash -c '! winvm -n foo seal --yes'
+    mv "$TMPDIR/base.away" "$WINVM_HOME/state/images/win10/base.qcow2"
     check "build in a jail: refused, saying why" has 'not in a jail' bash -c '! JAIL=x winvm build --headless'
     check "a VM is still made and deleted" bash -c 'winvm new bar --image win10 && test -d "$WINVM_HOME/state/vms/bar" && winvm destroy bar --yes'
 

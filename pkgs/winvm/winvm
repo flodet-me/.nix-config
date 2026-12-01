@@ -989,6 +989,9 @@ cmd_seal() {
   [[ ${1:-} == --yes || ${1:-} == -y ]] && yes=1
   need_vm
   [[ -f $TEMP_MARKER ]] && is_running && die "'$VM' runs with --temp: its changes are thrown away, there's nothing to seal"
+  # 'winvm proxy start' set the proxy inside Windows: sealed in, every later
+  # reset would come back with a proxy that no longer runs
+  pid_of "$VMDIR/mitmproxy.pid" mitm >/dev/null && die "the proxy of '$VM' runs; stop it first: winvm${VM_OPT} proxy stop"
   snaps=$(qemu-img info --force-share --output=json "$DISK" | python3 -I -c '
 import json, sys
 print(" ".join(s["name"] for s in json.load(sys.stdin).get("snapshots", [])))')
@@ -1020,6 +1023,9 @@ cmd_commit() {
   need_vm
   need_writable_images "commit on the host"
   [[ -f $TEMP_MARKER ]] && is_running && die "'$VM' runs with --temp: its changes are thrown away, there's nothing to commit"
+  # 'winvm proxy start' set the proxy inside Windows: sealed in, every later
+  # reset would come back with a proxy that no longer runs
+  pid_of "$VMDIR/mitmproxy.pid" mitm >/dev/null && die "the proxy of '$VM' runs; stop it first: winvm${VM_OPT} proxy stop"
   is_sealed && die "'$VM' has its own reset point; 'winvm${VM_OPT} seal' updates that (commit would change the $IMG base image under it)"
   local others
   others=$(image_vms "$IMG" | grep -vx "$VM" | paste -sd " " || true)

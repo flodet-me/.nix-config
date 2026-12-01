@@ -440,12 +440,12 @@ An offline build differs as follows (also printed when the build starts):
 
 Results go to `captures/`.
 
-| command                                | result                                                                               |
-| -------------------------------------- | ------------------------------------------------------------------------------------ |
-| `winvm screenshot`                     | PNG of the screen                                                                    |
-| `winvm netcap start` ... `stop`        | all VM traffic as `.pcapng`. In Wireshark, `!(tcp.port == 22)` hides winvm's own SSH |
-| `winvm proxy start` ... `stop`         | HTTP(S) through mitmproxy with a live web UI. The VM trusts its CA while active      |
-| `winvm trace start [--etw]` ... `stop` | Process Monitor `.pml` + `.csv` (+ ETW `.etl`)                                       |
+| command                                | result                                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `winvm screenshot`                     | PNG of the screen                                                                                                        |
+| `winvm netcap start` ... `stop`        | all VM traffic as `.pcapng`. In Wireshark, `!(tcp.port == 22)` hides winvm's own SSH                                     |
+| `winvm proxy start` ... `stop`         | HTTP(S) through mitmproxy with a live web UI. The VM trusts its CA while active; `seal` and `commit` refuse until `stop` |
+| `winvm trace start [--etw]` ... `stop` | Process Monitor `.pml` + `.csv` (+ ETW `.etl`)                                                                           |
 
 ---
 
