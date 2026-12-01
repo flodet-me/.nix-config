@@ -1,45 +1,70 @@
 # The opencode flake check (flake.nix, checks.opencode): the installed opencode
-# with the generated global config, offline, once per provider choice
-# (default.nix, opencode.provider). A fake OpenAI-compatible server
-# (fake-openai.py) stands in for every configured provider and is everyone's
+# with a global config, offline: the home-manager one and the portable copy
+# (packages.opencode-portable). A fake OpenAI-compatible server
+# (fake-openai.py) stands in for the local Qwen server and is everyone's
 # HTTP(S) proxy, so a request for any other host is recorded too.
-# Usage: test.sh <opencode> <unwrapped opencode> <config tree> <fake-openai.py> <schema> <provider>
-# (<provider>: the opencode.provider the tree was built with)
-# (<config tree>: ~/.config/opencode as installed: opencode.json, AGENTS.md, agents/, skills/)
+# Usage: test.sh <opencode> <unwrapped opencode> <config tree> <fake-openai.py> <schema> <mode>
+# (<mode>: `home`, the tree home-manager links, whose address comes from
+# QWEN_BASE_URL (the wrapper's default); `portable`, the copy for any system,
+# with the default address written in)
+# (<config tree>: the opencode config directory: opencode.json, AGENTS.md, agents/, skills/)
 # Needs HOME and XDG_* in a scratch directory, python3 with jsonschema, jq, git.
 set -euo pipefail
 
-opencode=$1 unwrapped=$2 tree=$3 fake=$4 schema=$5 expected=$6
+opencode=$1 unwrapped=$2 tree=$3 fake=$4 schema=$5 mode=$6
 config=$tree/opencode.json rules=$tree/AGENTS.md
-# the active provider and model, from the config's default model
-active=$(jq -r .model "$config")
-provider=${active%%/*} model=${active#*/}
-[ "$provider" = "$expected" ] || { echo "FAIL: active provider $provider, built with $expected" >&2 && exit 1; }
-case $provider in
-  qwen) placeholder=http://qwen:8000/v1 ;;
-  hetzner-experiment) placeholder=https://inference.hetzner.com/v1 ;;
-  *) echo "FAIL: unknown provider $provider" >&2 && exit 1 ;;
-esac
-# its key's variable (none for the self-hosted server), set to a fake key
-keyvar=$(jq -r --arg p "$provider" '.providers[$p].env[0] // empty' "$config")
-key="fake-key-for-the-check"
-export HETZNER_API_KEY=$key
 work=$PWD
 fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
+# llama-server's address as docs/opencode.md runs it, and the id its --alias gives the model
+default=http://127.0.0.1:8080/v1
+provider=qwen model=qwen3.8-27b
+active=$provider/$model
+case $mode in
+  home) address='{env:QWEN_BASE_URL}' ;;
+  portable) address=$default ;;
+  *) fail "unknown mode $mode" ;;
+esac
 
-echo "==> the generated config ($provider): address, model, title model, schema"
-[ "$(jq -r --arg p "$provider" '.providers[$p].settings.baseURL' "$config")" = "$placeholder" ] ||
-  fail "baseURL is not $placeholder"
+echo "==> the config ($mode): address, model, title model, schema"
+[ "$(jq -r .model "$config")" = "$active" ] || fail "the model is not $active"
+[ "$(jq -r '.providers.qwen.settings.baseURL' "$config")" = "$address" ] || fail "baseURL is not $address"
 [ "$(jq -r '.agents.title.model' "$config")" = "$active" ] || fail "the title model is not $active"
-[ "$(jq -r '.providers | keys | join(" ")' "$config")" = "hetzner-experiment qwen" ] ||
-  fail "providers other than hetzner-experiment and qwen"
+[ "$(jq -r '.providers | keys | join(" ")' "$config")" = qwen ] || fail "providers other than qwen"
 [ "$(jq -c '[.policies[] | select(.action == "provider.use") | [.resource, .effect]]' "$config")" = \
-  '[["*","deny"],["qwen","allow"],["hetzner-experiment","allow"]]' ] || fail "provider policies"
-[ "$(jq -c '[.providers[] | .env // empty]' "$config")" = '[["HETZNER_API_KEY"]]' ] ||
-  fail "the hosted provider does not read HETZNER_API_KEY"
+  '[["*","deny"],["qwen","allow"]]' ] || fail "provider policies"
+[ "$(jq -c '[.providers[] | .env // empty]' "$config")" = '[]' ] || fail "a provider reads a key"
+# llama-server's dialect and a slow first prompt (docs/opencode.md, "Local Qwen 3.8")
+kwargs='{"enable_thinking":true,"reasoning_effort":"low","preserve_thinking":false}'
+jq -e --arg m "$model" --argjson k "$kwargs" '.providers.qwen as $p | $p.models[$m] as $q |
+  $q.capabilities.input == ["text"] and $q.capabilities.output == ["text"] and
+  $q.compatibility.reasoningField == "reasoning_content" and $q.compatibility.maxTokensField == "max_tokens" and
+  $q.body.chat_template_kwargs == $k and $q.limit.output >= 32768 and $p.settings.headerTimeout >= 1800000' \
+  "$config" >/dev/null || fail "the model's thinking, text-only input, reasoning field or timeout"
+# the hard denies hold in both configs (the portable one too)
+for rule in provider.use:* integration.connect:* websearch.use:* "tool.use:shell:git push *" \
+  "tool.use:shell:sudo *" "tool.use:shell:nixos-rebuild *" "tool.use:shell:opencode service set *" \
+  "tool.use:edit:.config/opencode/*" "tool.use:read:.ssh/*"; do
+  jq -e --arg a "${rule%%:*}" --arg r "${rule#*:}" \
+    'any(.policies[]; .action == $a and .resource == $r and .effect == "deny")' "$config" >/dev/null ||
+    fail "no deny policy $rule"
+done
+if [ "$mode" = home ]; then
+  # the wrapper's default for QWEN_BASE_URL is llama-server's address
+  grep QWEN_BASE_URL "$opencode" | grep -qF "$default" ||
+    fail "the wrapper does not default QWEN_BASE_URL to $default"
+else
+  echo "==> the portable copy: plain files, no Nix store or home path"
+  [ -z "$(find "$tree" -type l)" ] || fail "links in the portable copy: $(find "$tree" -type l)"
+  # also a home path relative to / (the deny rules' whole-path form)
+  local_paths=$(grep -rnE '/nix/store|(^|[^[:alnum:]_.~-])/?home/[[:alnum:]_.-]+/' "$tree" || true)
+  [ -z "$local_paths" ] || fail "Nix store or home paths in the portable copy: $local_paths"
+  # opencode does not expand `~` in a policy: no such inert rule (config.nix, `relative`)
+  [ "$(jq '[.policies[].resource | select(test("^[a-z]+:~"))] | length' "$config")" = 0 ] ||
+    fail "a ~/ path rule in the portable copy"
+fi
 echo "==> generated agents and skills: no Claude Code tool names left"
 for f in implementer reviewer ux-reviewer; do
   [ -f "$tree/agents/$f.md" ] || fail "no agent $f"
@@ -113,7 +138,9 @@ jsonschema.Draft202012Validator(schema).validate(config)
 
 echo "==> fake server"
 echo '[]' >calls.json
-python3 -I "$fake" "$work/port" "$work/requests.jsonl" "$work/calls.json" 2>"$work/fake.log" &
+# home: any free port, reached through QWEN_BASE_URL; portable: llama-server's address
+if [ "$mode" = home ]; then listen=127.0.0.1:0; else listen=${default#http://} listen=${listen%/v1}; fi
+python3 -I "$fake" "$work/port" "$work/requests.jsonl" "$work/calls.json" "$listen" 2>"$work/fake.log" &
 # opencode's background service outlives its client: stop it, then the server
 trap '(cd "$HOME" && timeout 20 "$opencode" service stop) >/dev/null 2>&1 || true; kill %1 2>/dev/null || true' EXIT
 for _ in $(seq 50); do
@@ -122,18 +149,18 @@ for _ in $(seq 50); do
 done
 port=$(cat "$work/port")
 url=http://127.0.0.1:$port/v1
+# for the background service too: it is started below, with this environment
+if [ "$mode" = home ]; then export QWEN_BASE_URL=$url; fi
 export HTTP_PROXY=http://127.0.0.1:$port HTTPS_PROXY=http://127.0.0.1:$port
 export http_proxy=$HTTP_PROXY https_proxy=$HTTPS_PROXY NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 
-# The config at its place with the fake address (the only change); the rules
-# as installed; decoys in ~/.claude that opencode must not read, a decoy key
+# The config at its place, unchanged; decoys in ~/.claude that opencode must not read, a decoy key
 # in ~/.ssh it must not read. HOME is a git repository, so a session started
 # below it sees ~/.ssh as ../.ssh (opencode matches paths inside the session's
 # directory or git worktree relative to it).
 install_config() {
   mkdir -p "$1/opencode"
   cp -rL --no-preserve=mode "$tree/." "$1/opencode/"
-  jq --arg url "$url" '.providers |= map_values(.settings.baseURL = $url)' "$config" >"$1/opencode/opencode.json"
   find "$1/opencode" -type f -exec chmod a-w {} +
 }
 install_config "$XDG_CONFIG_HOME"
@@ -161,9 +188,7 @@ echo "==> opencode models"
 (cd project && timeout 60 "$opencode" models) >models.txt 2>models.err ||
   fail "opencode models: $(cat models.err)"
 cat models.txt
-# with the key set: opencode's own catalog entry for Hetzner (same variable) stays off
-[ "$(sort models.txt | tr '\n' ' ')" = "hetzner-experiment/Qwen3.8-27B qwen/Qwen/Qwen3.8-27B " ] ||
-  fail "models other than the two Qwen listed"
+[ "$(cat models.txt)" = "$active" ] || fail "models other than $active listed"
 
 echo "==> opencode debug agents: the factory agents as subagents on $active, the reviewers read-only"
 (cd project && timeout 60 "$opencode" debug agents) >agents.json 2>agents.err ||
@@ -266,34 +291,28 @@ jq -e --arg r "$reviewer" 'select([.body.messages[]? | select(.role == "system")
 jq -e '[.body.messages[]? | select(.role == "system")] | tostring | contains("<id>grill-me</id>")' requests.jsonl |
   grep -q true || fail "the grill-me skill is not offered"
 
-echo "==> without the key's variable"
-before=$(wc -l <requests.jsonl)
-if [ -n "$keyvar" ]; then
-  status=0
-  (cd project && env -u "$keyvar" timeout 60 "$opencode" run "Do it") >nokey.out 2>nokey.err || status=$?
-  cat nokey.err
-  [ "$status" != 0 ] || fail "opencode ran without $keyvar"
-  grep -q "$keyvar" nokey.err || fail "the error does not name $keyvar"
-  for args in --version "service status"; do
-    # shellcheck disable=SC2086 # two words for service status
-    (cd project && env -u "$keyvar" timeout 30 "$opencode" $args) >/dev/null 2>nokey.err ||
-      fail "opencode $args without $keyvar: $(cat nokey.err)"
-  done
-else
-  (cd project && env -u HETZNER_API_KEY timeout 60 "$opencode" models) >/dev/null 2>nokey.err ||
-    fail "opencode without HETZNER_API_KEY: $(cat nokey.err)"
-fi
-[ "$(wc -l <requests.jsonl)" = "$before" ] || fail "a request without the key"
-
 echo "==> requests"
 jq -c '{method, path, host, model: (.body.model? // null)}' requests.jsonl
 others=$(jq -c "select(.method != \"POST\" or .path != \"/v1/chat/completions\" or .host != \"127.0.0.1:$port\")" requests.jsonl)
 [ -z "$others" ] || fail "requests for other hosts or paths: $others"
 [ -z "$(jq -c "select(.body.model != \"$model\")" requests.jsonl)" ] || fail "a request for another model"
-# the key from the environment, only to the provider that reads it
-if [ -n "$keyvar" ]; then want="Bearer $key"; else want=null; fi
-[ -z "$(jq -c --arg w "$want" 'select((.authorization // "null") != $w) | .path' requests.jsonl)" ] ||
-  fail "a request without authorization $want"
+[ -z "$(jq -c 'select(.authorization) | .path' requests.jsonl)" ] || fail "a request with authorization"
+# what an agent request sends llama-server: tools, max_tokens (llama-server's
+# field) within the model's output, the thinking switches; the reasoning
+# streamed as reasoning_content comes back on the assistant's turn; no
+# top-level reasoning_effort (a variant's) overrides the template's kwarg
+echo "==> request bodies"
+output=$(jq -r --arg m "$model" '.providers.qwen.models[$m].limit.output' "$config")
+jq -c 'select(.body.tools | length > 0) | .body | {max_tokens, max_completion_tokens, chat_template_kwargs}' \
+  requests.jsonl | sort -u
+[ -n "$(jq -c 'select(.body.tools | length > 0)' requests.jsonl)" ] || fail "no request with tools"
+bad=$(jq -c --argjson out "$output" --argjson k "$kwargs" 'select(.body.tools | length > 0) | .body |
+  select((.max_tokens | type) != "number" or .max_tokens > $out or .max_completion_tokens != null or
+    .chat_template_kwargs != $k or has("reasoning_effort")) |
+  {max_tokens, max_completion_tokens, chat_template_kwargs, reasoning_effort}' requests.jsonl)
+[ -z "$bad" ] || fail "an agent request without max_tokens or the thinking switches: $bad"
+jq -e -s 'any(.[].body.messages[]?; .role == "assistant" and (.reasoning_content // "" | contains("FAKE-REASONING")))' \
+  requests.jsonl >/dev/null || fail "the streamed reasoning_content is not sent back with the assistant's turn"
 # every agent request carries the global rules, nothing from ~/.claude or ~/.ssh
 [ -z "$(jq -c 'select(.body.tools) | select(.body.messages[0].content | contains("# How I work") | not) | .path' requests.jsonl)" ] ||
   fail "the global rules (AGENTS.md) are not in every system prompt"
@@ -309,13 +328,15 @@ extra=$(diff <(cd -P "$tree" && find -L . | sort) <(cd "$XDG_CONFIG_HOME/opencod
 # the server's log (the background service logs there, not to run.log)
 server_log=$XDG_DATA_HOME/opencode/log/opencode.log
 grep -q 'location services booted' "$server_log" || fail "no server log at $server_log"
-# the service connects MCP servers in the background, maybe after the run
+# the service connects MCP servers in the background, maybe after the run;
+# the portable copy has none (docs/opencode.md, "Local Qwen 3.8")
 for _ in $(seq 60); do
+  if [ "$mode" = portable ]; then break; fi
   if grep -q 'mcp connected" server=playwright' "$server_log"; then break; fi
   sleep 0.5
 done
-grep -q 'mcp connected" server=playwright' "$server_log" ||
+[ "$mode" = portable ] || grep -q 'mcp connected" server=playwright' "$server_log" ||
   fail "Playwright MCP did not connect: $(grep -i mcp "$server_log" | tail -n 5)"
 ! grep -hE 'level=(WARN|ERROR)' ./*.log "$server_log" | grep -iE 'config|polic|permission|schema' ||
   fail "config warnings in the log"
-echo "opencode: ok"
+echo "opencode ($mode): ok"

@@ -1,6 +1,6 @@
 # 0009: opencode as a second, independent agent on a self-hosted model
 
-Date: 2026-11-30. Status: accepted, implemented on `desktop` and `laptop`; its "one shared text" (rules, agents and factory skill shared with Claude Code plus a note) is superseded by [ADR 0011](0011-opencode-qwen-rendering.md)
+Date: 2026-11-30. Status: accepted, implemented on `desktop` and `laptop`; its "one shared text" (rules, agents and factory skill shared with Claude Code plus a note) is superseded by [ADR 0011](0011-opencode-qwen-rendering.md); its server (a self-hosted server at a placeholder address) by [ADR 0013](0013-opencode-local-llama-server.md)
 ([opencode.md](../opencode.md)).
 
 ## Context
@@ -89,12 +89,9 @@ restart` (its background service keeps the old binary and environment). The
   in a jail runs its own private server; a TUI's background shells end with
   it ([opencode.md](../opencode.md#in-a-jail)).
 - The server itself, its GPU and an API key are outside this decision.
-- Until the server exists (G-23, 2026-12-01), the same model comes from
-  Hetzner's free hosted experiment (ends 2026-12-08), a second allowed
-  provider chosen by one line (`opencode.provider`): prompts and the files
-  the model reads leave the machine to Hetzner while it is active, and its
-  token comes from the user's shell (`HETZNER_API_KEY`). Switching back is
-  that line ([opencode.md](../opencode.md#hosted-qwen-for-now)).
+- The server is llama-server on loopback and the config also comes as a
+  portable copy ([ADR 0013](0013-opencode-local-llama-server.md)); G-23's
+  hosted stand-in was removed in G-24.
 
 ## Evidence
 

@@ -1,7 +1,10 @@
 """A fake OpenAI-compatible server for the opencode flake check (test.sh).
 
 Answers POST .../chat/completions (streamed as server-sent events or as one
-JSON body) and records every request it gets, as one JSON line per request,
+JSON body) in llama-server's dialect: a stream starts with the reasoning as
+`reasoning_content` deltas (REASONING), each tool call is split over several
+chunks (id and name first, then its arguments in pieces) and ends with
+`finish_reason: "tool_calls"`. It records every request it gets, as one JSON line per request,
 in the file given as the second argument (with its Authorization header). A request that offers tools and has
 no tool result yet gets the tool calls listed in the calls file (a JSON list
 of {"name", "arguments"}, read per request, so the test can change it between
@@ -23,6 +26,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPLY = "pong from the fake server"
+REASONING = "FAKE-REASONING: think briefly, then act."
 ids = itertools.count()
 
 
@@ -113,27 +117,42 @@ class Handler(BaseHTTPRequestHandler):
                 if call.get("if", "") in system
                 and not any(text in system for text in call.get("unless", []))
             ]
+        thinking = [
+            chunk({"reasoning_content": REASONING[:14]}),
+            chunk({"reasoning_content": REASONING[14:]}),
+        ]
         if body.get("tools") and not answered and calls:
-            tool_calls = [
-                {
+            middle = []
+            for i, call in enumerate(calls):
+                head = {
                     "index": i,
                     "id": f"call_{next(ids)}",
                     "type": "function",
-                    "function": {
-                        "name": call["name"],
-                        "arguments": json.dumps(call["arguments"]),
-                    },
+                    "function": {"name": call["name"], "arguments": ""},
                 }
-                for i, call in enumerate(calls)
-            ]
-            middle = [
-                chunk({"tool_calls": tool_calls}),
-                chunk({}, "tool_calls", usage),
-            ]
+                middle.append(chunk({"tool_calls": [head]}))
+                arguments = json.dumps(call["arguments"])
+                third = max(1, len(arguments) // 3)
+                for piece in (
+                    arguments[:third],
+                    arguments[third : 2 * third],
+                    arguments[2 * third :],
+                ):
+                    middle.append(
+                        chunk(
+                            {
+                                "tool_calls": [
+                                    {"index": i, "function": {"arguments": piece}}
+                                ]
+                            }
+                        )
+                    )
+            middle.append(chunk({}, "tool_calls", usage))
         else:
             middle = [chunk({"content": REPLY}), chunk({}, "stop", usage)]
         events = [
-            chunk({"role": "assistant", "content": ""}),
+            chunk({"role": "assistant", "content": None}),
+            *thinking,
             *middle,
             b"data: [DONE]\n\n",
         ]

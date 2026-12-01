@@ -107,7 +107,15 @@
       overlays = import ./overlays { inherit inputs; };
       packages =
         lib.recursiveUpdate
-          (forEachSystem (pkgs: import ./pkgs { inherit pkgs; } // import ./scripts { inherit pkgs; }))
+          (forEachSystem (
+            pkgs:
+            import ./pkgs { inherit pkgs; }
+            // import ./scripts { inherit pkgs; }
+            // {
+              # opencode's config for any system (docs/opencode.md, "Local Qwen 3.8")
+              opencode-portable = pkgs.callPackage ./home/flodet/_shared/components/opencode/portable.nix { };
+            }
+          ))
           {
             x86_64-linux.installer-iso = installer.config.system.build.isoImage;
             x86_64-linux.install-host = installer.config.system.build.installHost;
@@ -328,43 +336,35 @@
             touch $out
           '';
         # opencode as installed on the desktop, offline against a fake server,
-        # once per provider choice (opencode.provider: the installed one and
-        # the other): the configured address and model only, no other host,
-        # the key from the environment, the global rules, the factory agents
-        # and skill, git push blocked (docs/opencode.md).
+        # with the home-manager config and with the portable copy: the
+        # configured address (QWEN_BASE_URL's, or the default written in) and
+        # model only, no other host, the global rules, the factory agents and
+        # skill, git push blocked, no Nix store or home path in the portable
+        # copy (docs/opencode.md).
         opencode =
           let
-            installed = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
-            other = if installed.opencode.provider == "qwen" then "hetzner-experiment" else "qwen";
-            alternative =
-              (self.nixosConfigurations.desktop.extendModules {
-                modules = [ { home-manager.users.flodet.opencode.provider = other; } ];
-              }).config.home-manager.users.flodet;
+            hm = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
             dir = ./home/flodet/_shared/components/opencode;
-            run =
-              hm:
-              let
-                opencode = lib.findFirst (
-                  p: lib.getName p == "opencode"
-                ) (throw "opencode is not in home.packages") hm.home.packages;
-                # ~/.config/opencode as home-manager links it: config, rules, agents, skills
-                tree = pkgs.linkFarm "opencode-config-${hm.opencode.provider}" (
-                  lib.mapAttrsToList (name: file: {
-                    name = lib.removePrefix "opencode/" name;
-                    path = file.source;
-                  }) (lib.filterAttrs (name: _: lib.hasPrefix "opencode/" name) hm.xdg.configFile)
-                );
-              in
-              ''
-                echo "=== opencode.provider = ${hm.opencode.provider}"
-                mkdir $TMPDIR/${hm.opencode.provider}
-                cd $TMPDIR/${hm.opencode.provider}
-                export HOME=$PWD/home
-                export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state XDG_CACHE_HOME=$HOME/.cache
-                mkdir -p $HOME
-                bash ${dir}/test.sh ${lib.getExe opencode} ${lib.getExe opencode.unwrapped} ${tree} \
-                  ${dir}/fake-openai.py ${opencode}/share/config.json ${hm.opencode.provider}
-              '';
+            opencode = lib.findFirst (
+              p: lib.getName p == "opencode"
+            ) (throw "opencode is not in home.packages") hm.home.packages;
+            # ~/.config/opencode as home-manager links it: config, rules, agents, skills
+            home = pkgs.linkFarm "opencode-config" (
+              lib.mapAttrsToList (name: file: {
+                name = lib.removePrefix "opencode/" name;
+                path = file.source;
+              }) (lib.filterAttrs (name: _: lib.hasPrefix "opencode/" name) hm.xdg.configFile)
+            );
+            run = mode: tree: ''
+              echo "=== opencode with the ${mode} config"
+              mkdir $TMPDIR/${mode}
+              cd $TMPDIR/${mode}
+              export HOME=$PWD/home
+              export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share XDG_STATE_HOME=$HOME/.local/state XDG_CACHE_HOME=$HOME/.cache
+              mkdir -p $HOME
+              bash ${dir}/test.sh ${lib.getExe opencode} ${lib.getExe opencode.unwrapped} ${tree} \
+                ${dir}/fake-openai.py ${opencode}/share/config.json ${mode}
+            '';
           in
           pkgs.runCommand "opencode-check"
             {
@@ -375,8 +375,8 @@
               ];
             }
             ''
-              ${run installed}
-              ${run alternative}
+              ${run "home" home}
+              ${run "portable" "${self.packages.${pkgs.stdenv.hostPlatform.system}.opencode-portable}/opencode"}
               touch $out
             '';
         # VM test: what a repository jail can see and do (docs/jail.md).

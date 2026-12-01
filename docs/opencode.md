@@ -2,10 +2,12 @@
 
 [opencode](https://opencode.ai) (nixpkgs `opencode`, 2.3 in the locked
 nixpkgs) is a second coding agent next to Claude Code: it works on its own,
-on one model, Qwen3.8-27B behind an OpenAI-compatible API, meant to run on
-our own server. Until that exists, it uses the same model hosted by Hetzner's
-free experiment ([Hosted Qwen](#hosted-qwen-for-now)). Why this agent and this
-setup: [ADR 0009](adr/0009-opencode-second-harness.md).
+on one model, Qwen3.8-27B served by llama.cpp's `llama-server` on the same
+machine ([Local Qwen 3.8](#local-qwen-38-theory-untested), untested theory).
+Its config also comes as a portable copy for Linux, macOS and Windows
+(`packages.opencode-portable`). Why this agent and this setup:
+[ADR 0009](adr/0009-opencode-second-harness.md); the local server and the
+portable copy: [ADR 0013](adr/0013-opencode-local-llama-server.md).
 
 Module: `home/flodet/_shared/components/opencode` (workstations, imported
 next to claude-code in `home/flodet/_shared/desktop.nix`).
@@ -15,7 +17,7 @@ next to claude-code in `home/flodet/_shared/desktop.nix`).
 ```sh
 opencode                  # TUI in the current directory
 opencode run "<prompt>"   # one prompt, answer on stdout
-opencode models           # lists hetzner-experiment/Qwen3.8-27B and qwen/Qwen/Qwen3.8-27B, nothing else
+opencode models           # lists qwen/qwen3.8-27b, nothing else
 ```
 
 opencode 2 starts a background service (`opencode service status|stop`) that
@@ -40,7 +42,7 @@ Nix writes the global config; every file is a read-only link into the store:
 
 | File                                          | From                                                                                                                                              |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `~/.config/opencode/opencode.json`            | `settings` in `default.nix` (provider, model, policies, permissions, MCP)                                                                         |
+| `~/.config/opencode/opencode.json`            | `settings` in `config.nix` (provider, model, policies, permissions, MCP)                                                                          |
 | `~/.config/opencode/AGENTS.md`                | the personal rules, the machine and the jail lines, `claude-code/{personal,machine,jail}.md` (the files Claude Code reads), plus an opencode note |
 | `~/.config/opencode/agents/*.md`              | `implementer`, `reviewer`, `ux-reviewer` from `claude-code/agents/` ([Agents and skills](#agents-and-skills))                                     |
 | `~/.config/opencode/skills/factory/SKILL.md`  | `claude-code/skills/factory/SKILL.md`                                                                                                             |
@@ -73,6 +75,7 @@ is a wrapper (`wrapper.nix`) that sets them:
 | `OPENCODE_DISABLE_CLAUDE_CODE=1`             | no skills from `~/.claude` or a project's `.claude`                                                                                                                                                                                 |
 | `OPENCODE_DISABLE_FREE_MODELS=1`             | no hosted free models                                                                                                                                                                                                               |
 | `OPENCODE_DISABLE_AUTOUPDATE=true`           | set by nixpkgs' own wrapper: no update check                                                                                                                                                                                        |
+| `QWEN_BASE_URL`, a default only              | the Qwen server's address, `http://127.0.0.1:8080/v1` unless the shell sets another ([Local Qwen 3.8](#the-address-and-the-model))                                                                                                  |
 | `GIT_*` of `claude-code/settings.json` `env` | every opencode session (TUI, `!` commands, `run`, the background service) commits as the agent, unsigned (`Merge Goblin`, `commit.gpgsign=false`), as Claude Code does; a running service takes it after `opencode service restart` |
 
 ## Agents and skills
@@ -89,7 +92,7 @@ switch:
 
 - **Agents** (`agents/<name>.md`, opencode 2.3's V2 Markdown format): the
   frontmatter is rebuilt, the body rendered. `description` as is; `mode:
-subagent`; `model: inherit` becomes `qwen/Qwen/Qwen3.8-27B`; `maxTurns`
+subagent`; `model: inherit` becomes `qwen/qwen3.8-27b`; `maxTurns`
   becomes `steps`; `disallowedTools` becomes `permissions` (`Edit`, `Write`,
   `NotebookEdit` → `edit` denied; so `reviewer` and `ux-reviewer` are
   read-only: opencode does not even offer them `edit`, `write` or `patch`);
@@ -193,119 +196,267 @@ skills (an agent override, a skill the `## Factory` Skills line names) are not
 loaded (`OPENCODE_DISABLE_CLAUDE_CODE`): the note tells the agent to read such
 a file and follow it, and to pass an override's text to the subagent.
 
-## Hosted Qwen (for now)
+## Local Qwen 3.8 (theory, untested)
 
-Two providers, both allowed by the policies (every other provider is
-denied, free models stay off): `qwen`, the self-hosted server below, and
-`hetzner-experiment`, [Hetzner's Inference API
-experiment](https://docs.hetzner.com/general/company-and-policy/experiments/inference/)
-at `https://inference.hetzner.com/v1` with the model `Qwen3.8-27B` (the same
-model; dense, 262144 tokens of context, text and images; configured with the
-same `context` and `output` as the server). Not the id `hetzner`: opencode's
-bundled catalog has a provider of that id (stored compressed, so a text
-search of the binary misses it), and the config merges with it: with the id
-`hetzner`, `opencode models` also listed `hetzner/Qwen/Qwen3.6-35B-A3B-FP8`
-(reproduced offline: catalog fetch off, a dead proxy, an empty HOME).
+Nothing in this section was run here: no model was downloaded, no server
+started, no real session tried (G-24: the user reports later). Every size and
+speed is an estimate; `checks.opencode` only proves opencode's side against a
+fake server.
 
-**The switch** is one line in `default.nix`, the default of
-`opencode.provider`; back to the self-hosted server is `"qwen"` there:
+### The address and the model
 
-```nix
-default = "hetzner-experiment";
-```
+opencode's only provider, `qwen`, is llama.cpp's `llama-server` on the same
+machine, `http://127.0.0.1:8080/v1` (`url` in `config.nix`, the one place it
+is set). The model id is `qwen3.8-27b`, which `llama-server --alias
+qwen3.8-27b` answers in `/v1/models`; opencode's model is
+`qwen/qwen3.8-27b`, for sessions, titles (`agents.title`) and the agents. No
+API key.
 
-It chooses the provider of the default model, the session titles and the
-generated agents. Switch, then `opencode service restart`.
-
-**The token** never goes into the repository or the Nix store: opencode reads
-it from `HETZNER_API_KEY` (the provider's `env`) and sends it as
-`Authorization: Bearer`. Where to create it is **unverified**: Hetzner's
-two pages conflict. The experiment page (above) names the Experiments
-console (<https://experiments.hetzner.com>); Hetzner's newer Inference API
-docs (changed 2026-11-11) create tokens in the Hetzner Console, Project,
-Inference, give other limits (100 requests a minute per model and token, a
-default monthly spending cap of 10 EUR) and list no Qwen 3.8, and models.dev
-marks Hetzner's Qwen3.8-27B deprecated. Most likely the Hetzner Console.
-Read it into the shell you start opencode from without echo or shell
-history, then first ask which models are served (Hetzner calls that list
-definitive); if `Qwen3.8-27B` is not in it, switch back to `qwen`:
+The home-manager config reads the address from `QWEN_BASE_URL`
+(`"baseURL": "{env:QWEN_BASE_URL}"`: opencode 2.3 substitutes `{env:NAME}`
+when it loads a config; an unset one gives an empty string,
+`core/src/config/variable.ts:29`, so an empty `baseURL`), so the wrapper
+defaults the variable to `url`, and the portable copy has the literal URL. Another address without Nix:
 
 ```sh
-read -rs HETZNER_API_KEY && export HETZNER_API_KEY
-curl -s -H "Authorization: Bearer $HETZNER_API_KEY" https://inference.hetzner.com/v1/models
-opencode
+export QWEN_BASE_URL=http://192.168.1.20:8080/v1
+opencode service restart   # the background service keeps the environment it started with
 ```
 
-Every process started from that shell can read it, Claude Code too.
+`checks.opencode` runs the whole home-manager case through that variable,
+with the fake server on a non-default port. The portable copy has `url`
+written in; change it there in `opencode.json`.
 
-Without it (empty or unset) opencode itself would just send no key and say
-nothing (tried with 2.3); the wrapper stops every `opencode` command first, except `-h`, `--help`,
-`-v`, `--version`, `service stop` and `service status`:
+What opencode sends (read from opencode 2.3's source, asserted by
+`checks.opencode` against a fake server that answers as llama-server does:
+`reasoning_content` deltas first, tool calls split over chunks,
+`finish_reason: "tool_calls"`):
 
-```text
-opencode: HETZNER_API_KEY is not set: export your token first (docs/opencode.md, Hosted Qwen)
-```
+- **Thinking on, low effort** (ADR 0013): every request carries
+  `chat_template_kwargs: {"enable_thinking": true, "reasoning_effort": "low",
+"preserve_thinking": false}` (the model's `body` in `config.nix`, merged
+  into each request body, `core/src/model-resolver.ts:303`), switches of the
+  GGUF's own chat template. Off is `enable_thinking: false` there (and the
+  card's non-thinking sampling).
+- **Earlier turns' thinking dropped**: opencode sends each assistant turn's
+  `reasoning_content` back (a set `reasoningField` requires it); with
+  `preserve_thinking: false` the template renders it only for the turns
+  after the last user message (the current tool loop; tool results do not
+  count as one) and drops it from older ones, so old thinking does not fill
+  the 65536 context. Unset, the template keeps all of it. llama-server's
+  `--reasoning-preserve` (default on) sets the same template switch to true
+  before a request's kwargs, which then win (`common/chat.cpp`, build
+  12359); the command below also passes `--no-reasoning-preserve`, so a
+  client without the kwarg gets the same.
+- **No thinking variants**: `capabilities.reasoning` is `{supported: true}`
+  with no `effort` list, so opencode 2.3 makes no variants
+  (`core/src/variant.ts`, `config/plugin/provider.ts`) and the TUI offers
+  none; the default run's requests carry no top-level `reasoning_effort`
+  (asserted; a picked variant is read from the source, not run), which
+  would override the kwarg. Adding efforts there would create `low`,
+  `medium`, `high` variants that send it; the template accepts `low`,
+  `medium`, `high` (as `xhigh`) and `xhigh` and raises an error on any other
+  value, such as `minimal`.
+- **Sampling** from the model card for thinking: `temperature` 1.0, `top_p`
+  0.95, `top_k` 20, `min_p` 0, in the same `body`; opencode sends no
+  temperature of its own.
+- **Reasoning**: llama-server's `--reasoning-format deepseek` streams the
+  thinking as `reasoning_content`, which opencode reads
+  (`compatibility.reasoningField`) and sends back with the assistant's turns.
+- **`max_tokens`** (`compatibility.maxTokensField`; opencode would send
+  `max_completion_tokens` to a server it does not know): at most `output`,
+  32768, less when the context has less room. Thinking counts against it (a
+  write-up saw 8192 used up by thinking, opencode then ended without an
+  answer); `--reasoning-budget 8192` on the server caps the thinking.
+- **Text only** (`capabilities.input`): opencode tells the model it cannot
+  read an image instead of sending one (the server runs `--no-mmproj`).
+- **Timeouts**: `headerTimeout` 1800000 ms (default 300000) for a cold long
+  prompt; between stream chunks opencode waits 900000 ms by default.
 
-The background service has the environment of the command that started it:
-one started without the key, or before you changed it, needs
-`opencode service restart` from a shell that has it. Its own settings
-(`opencode service set`) are the user's, denied to the agent. Storing the
-token in sops is a human step and not done.
-
-**What leaves the machine** with it: every prompt, the system prompt (the
-personal rules, agents, skills), and every file, command output and web page
-the model reads in a session, to Hetzner. Hetzner says it stores no request
-or response content. The model's shell inherits `HETZNER_API_KEY`, so a
-session can read the token (`echo $HETZNER_API_KEY`) and a command can send
-it on.
-
-**Limits** (the experiment page; the newer docs above say otherwise): free
-while experimental, and "This Experiment will end on
-8 December 2026"; after that, switch back to `qwen`. Per API key and 60
-seconds: 10 requests, 4M input tokens, 100k output tokens (HTTP 429 over
-them); an agent session makes a request per step, so 10 a minute is the
-limit you meet first. **Unverified**: Hetzner documents neither tool calling
-nor streaming (opencode needs both); the check runs against a fake server, so
-the user's first real session is the test.
-
-## The server (placeholder)
-
-The address is a placeholder until the server exists: `qwenURL` in
-`default.nix`, `http://qwen:8000/v1`, the only place it is set. Change that
-line (and nothing else) to the server's `http(s)://<host>:<port>/v1`, then
-switch and `opencode service restart`. No API key for now; when the server
-gets one, add `env = [ "QWEN_API_KEY" ]` to the provider (opencode reads the
-key from that variable).
-
-The model is `Qwen/Qwen3.8-27B`; session titles use the same model
-(`agents.title`). Its context in the config, `context` in `default.nix`, is
-an assumption: 65536 tokens, with replies of up to 16000 (`output`). The
-model's real serving context is not sourced (262144 is the maximum in the
-published recipe, which is unverified, and a 27B model on one GPU is usually
-served with less), so the server's `--max-model-len` must be at least
-`context`; set `context` to the server's value once it exists. opencode
-(2.3, read from its bundled code, not tried) compacts a session at
-`context` minus the larger of 15% and 16000 tokens, so a prompt at that
-size plus a full reply fits. `checks.opencode`
+The context in the config, `context` in `config.nix`, is an assumption:
+65536 tokens; llama-server's `--ctx-size` must be at least that. opencode
+(2.3, read from its bundled code, not tried) compacts a session at `context`
+minus the larger of 15% and 16000 tokens, and asks for at most the room left,
+so a prompt at that size still gets a reply of about 15000 tokens. `checks.opencode`
 keeps `AGENTS.md`, the largest agent and the factory skill together, at
-bytes / 3 as tokens (conservative), within a fifth of `context`, which leaves the rest for
-opencode's own prompt and tools and the work. grill-me is not added: it loads
-with the factory, in a session that holds no agent, and the check keeps it
-smaller than the largest agent.
+bytes / 3 as tokens (conservative), within a fifth of `context`, which leaves
+the rest for opencode's own prompt and tools and the work. grill-me is not
+added: it loads with the factory, in a session that holds no agent, and the
+check keeps it smaller than the largest agent.
 
-Server recipe (from recipes.vllm.ai, **unverified**: not run here; its
-`--max-model-len 262144` lowered to `context`):
+### The model file
+
+[unsloth/Qwen3.8-27B-GGUF](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF)
+at revision `4af51b3542f775b0a8e4b310bfb3f17e01c306c9` (sizes and sha256
+from the Hub's tree API at that revision; sizes in GB of 10^9 bytes). Pick by
+the GPU's memory (Apple: the unified memory); the KV cache for 65536 tokens
+comes on top: the model is a hybrid, only 16 of its 64 layers keep a KV
+cache (4 KV heads of 256), about 34 KiB per token at `q8_0`, about 2.1 GiB
+for 65536 tokens (4 GiB at f16). Every fit below is an **estimate**:
+
+| Memory (estimate)             | File                            | Size    | sha256                                                             |
+| ----------------------------- | ------------------------------- | ------- | ------------------------------------------------------------------ |
+| 12 GB, tight                  | `Qwen3.8-27B-UD-Q2_K_XL.gguf`   | 9.9 GB  | `18f1187f38e7994b05c08cb45c674b90b7f17523687c83a4614fe493f7ea739d` |
+| 12 to 16 GB                   | `Qwen3.8-27B-UD-IQ3_XXS.gguf`   | 10.9 GB | `c0b7c3038681ed2e3040456c1dd45f9858b6c2290bed172c70388a94874f3eee` |
+| 16 GB                         | `Qwen3.8-27B-UD-Q3_K_XL.gguf`   | 13.1 GB | `7b20f0679da6f5c6ec7971e241630f44fe1e123e5c99bfea90c433268b355723` |
+| 20 to 24 GB                   | `Qwen3.8-27B-UD-Q4_K_M.gguf`    | 16.5 GB | `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` |
+| 24 GB, a 32 GB Mac            | `Qwen3.8-27B-UD-Q4_K_XL.gguf`   | 17.6 GB | `2a5f3565f39cf885103da591182c1266da64745737b42b452fd3e675369f1211` |
+| 8 GB (the desktop's RTX 3070) | `UD-IQ3_XXS`, partly on the CPU | 10.9 GB | as above: **expected slow, unmeasured**                            |
+
+On 8 GB nothing fits: the server's default `--fit on` with `-ngl auto`
+puts as many layers on the GPU as fit, leaving 1024 MiB free, and runs the
+rest on the CPU, from system RAM; the desktop's case is
+**expected slow, unmeasured**: community reports (weak) give 2 to 5 tokens/s
+of output on 8 GB cards and about 150 tokens/s of prompt, so a cold
+16000-token first prompt takes minutes (a write-up measured 17 s on a 24 GB
+RTX 3090).
 
 ```sh
-vllm serve Qwen/Qwen3.8-27B --max-model-len 65536 \
-  --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3
+rev=4af51b3542f775b0a8e4b310bfb3f17e01c306c9 f=Qwen3.8-27B-UD-Q4_K_XL.gguf
+curl -L -o "$f" "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/$rev/$f"
+sha256sum "$f"            # macOS: shasum -a 256 "$f"; Windows: Get-FileHash $f (PowerShell)
 ```
 
-opencode needs tool calls (`--enable-auto-tool-choice` and the parser) and
-streams. The desktop's RTX 3070 (8 GB) is far too small for a 27B model
-(about 54 GB of weights in bf16, about 14 GB in 4 bit, plus the KV cache
-for a long context); it needs a server GPU with enough memory, or a
-quantized build with a shorter `--max-model-len`.
+On Windows (PowerShell):
+
+```powershell
+$rev = "4af51b3542f775b0a8e4b310bfb3f17e01c306c9"; $f = "Qwen3.8-27B-UD-Q4_K_XL.gguf"
+curl.exe -L -o $f "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/$rev/$f"
+Get-FileHash $f -Algorithm SHA256
+```
+
+The hash must match the table.
+
+### The server
+
+The command, the same on every system (every flag checked against
+`llama-server --help` of the flake's pinned nixpkgs llama-cpp, build 12359,
+commit b1b770d; use that build or a newer one: an older one may lack a flag
+or `--fit`; its default port is 9931, so `--port` stays):
+
+```sh
+llama-server -m Qwen3.8-27B-UD-Q4_K_XL.gguf --alias qwen3.8-27b \
+  --ctx-size 65536 --parallel 1 --no-context-shift \
+  --jinja --reasoning-format deepseek --reasoning-budget 8192 \
+  --no-reasoning-preserve \
+  --no-mmproj --flash-attn on \
+  --cache-type-k q8_0 --cache-type-v q8_0 \
+  --host 127.0.0.1 --port 8080
+```
+
+`--alias` gives the model id opencode asks for; `--parallel 1` keeps one slot
+with the whole context (more slots split it); `--no-context-shift` makes a
+too-long prompt an error instead of silently dropping its start; `--jinja`
+uses the GGUF's chat template, which carries the tool calls (XML
+`<tool_call>` in the template, turned into OpenAI tool calls by the server)
+and the thinking switches; `--reasoning-format deepseek` returns the
+thinking as `reasoning_content`; `--reasoning-budget 8192` caps it;
+`--no-reasoning-preserve` drops earlier turns' thinking (see above);
+`--no-mmproj` loads no vision projector; `--flash-attn on` is the faster
+attention; the `q8_0` cache types halve
+the KV cache's memory against f16 (estimate). No `-ngl`: build 12359 fits
+by itself (`--fit` "whether to adjust unset arguments to fit in device
+memory", default `on`; `-ngl` default `auto`), and `-ngl all` with
+`--ctx-size` set leaves nothing to fit, so a card too small for the whole
+model runs out of memory. Only where the model and its cache surely fit (a
+24 GB card) `-ngl all` may be added to skip the fitting. On Windows
+(PowerShell) the line continuation is `` ` ``.
+
+- **NixOS**, with this flake's pinned nixpkgs (the build checked above):
+  `nix shell --inputs-from ~/.nix-config nixpkgs#llama-cpp` is the CPU build,
+  from cache.nixos.org. NVIDIA: `llama-cpp.override { cudaSupport = true; }`
+  is not in the public cache, so llama-cpp **compiles** on the machine (long;
+  its CUDA libraries are fetched, about 550 MiB, per `nix build --dry-run`;
+  not built here):
+
+  ```sh
+  nix shell --impure --expr 'let pkgs = import (builtins.getFlake (toString ~/.nix-config)).inputs.nixpkgs {
+    system = "x86_64-linux"; config.allowUnfree = true; }; in pkgs.llama-cpp.override { cudaSupport = true; }'
+  ```
+
+- **Windows**: the release zip from
+  [github.com/ggml-org/llama.cpp/releases](https://github.com/ggml-org/llama.cpp/releases),
+  the CUDA build for NVIDIA (with its CUDA runtime zip next to it) or the
+  Vulkan build for AMD and Intel; unpack and run `llama-server.exe` (asset
+  names change per release: not checked).
+- **macOS**: `brew install llama.cpp` (Metal on Apple silicon).
+
+Check it before opencode: `curl -s http://127.0.0.1:8080/v1/models` (Windows:
+`curl.exe`) should list `qwen3.8-27b`.
+
+### opencode on any system: the portable setup
+
+opencode itself, pinned to 2.3.0 (the version the config is checked
+with; on these workstations it is already installed, with the home-manager
+config). From opencode's own install script and README (not tried
+elsewhere):
+
+| System         | Install                                                                   |
+| -------------- | ------------------------------------------------------------------------- |
+| Linux, macOS   | `curl -fsSL https://opencode.ai/v2/install \| bash -s -- --version 2.3.0` |
+| Windows        | `npm i -g @opencode/cli@2.3.0` (or the script above in Git Bash)          |
+| any, with Node | `npm i -g @opencode/cli@2.3.0`                                            |
+
+Turn its updates off (`"update": "disable"` is in the portable
+`opencode.json`). Its config, rules, agents and skills come from the
+flake:
+
+```sh
+nix build .#opencode-portable   # result/opencode/ and result/opencode.zip
+```
+
+Copy the contents of `opencode/` (or unpack the zip) into opencode's global
+config directory, which opencode 2.3 takes as `$XDG_CONFIG_HOME/opencode`,
+else `.config/opencode` in the home directory, on every system (its bundled
+code, no per-system branch):
+
+| System  | Directory                         |
+| ------- | --------------------------------- |
+| Linux   | `~/.config/opencode/`             |
+| macOS   | `~/.config/opencode/`             |
+| Windows | `%USERPROFILE%\.config\opencode\` |
+
+Not on a home-manager machine: there those files are Nix's. The portable copy
+is built from the same values as the home-manager config (`config.nix`), with
+these differences, all checked by `checks.opencode` (it runs opencode against
+the copy, offline, and fails on a Nix store or home path in it):
+
+- the address written in (`url`), no `{env:}`;
+- `AGENTS.md` holds the personal rules and the opencode note, not this
+  machine's or the jail's lines (they describe NixOS here);
+- no MCP server (Playwright here is a Nix store path); to add one, give
+  `opencode.json` `"mcp": {"servers": {"playwright": {"type": "local",
+"command": ["npx", "-y", "@playwright/mcp@<version>"]}}}` (not tried);
+- the deny rules for files in the home directory (path denies outside a
+  project) (`~/.ssh`, `~/.gnupg`, ...)
+  keep only their relative forms (`.ssh/*`, `*../.ssh/*`): opencode 2.3 does
+  not expand `~` in a policy (the check saw such a read from a project
+  outside HOME only asked), so outside HOME those reads ask
+  (`external_directory`) instead of being blocked;
+- no wrapper: set `OPENCODE_DISABLE_MODELS_FETCH=1`,
+  `OPENCODE_DISABLE_CLAUDE_CODE=1` and `OPENCODE_DISABLE_FREE_MODELS=1` in
+  the user's environment (Windows: `setx NAME 1`) to get the same switches
+  ([Config](#config));
+- no git identity: the agents commit as the user's own git config says (here
+  they commit as the agent, unsigned).
+
+The provider deny (every provider but `qwen`), the reserved shell denies
+(`git push`, `sudo`, `nixos-rebuild`, ...) and the integration and web
+search denies are the same in both; `checks.opencode` asserts them.
+
+Then, with the server running: `opencode models` lists `qwen/qwen3.8-27b`,
+and `opencode` in a project starts a session.
+
+### If it fails
+
+| Symptom                                                | Likely cause and fix                                                                                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<tool_call>` or `<function=` as text in an answer     | the server did not parse tool calls: start it with `--jinja`, from build 12359 or newer, with the GGUF's own template (no `--chat-template`) |
+| `<think>` text in the answer                           | `--reasoning-format deepseek` missing                                                                                                        |
+| an empty answer, `opencode run` exits 0                | thinking used up `max_tokens`: check `--reasoning-budget`, or turn thinking off (`enable_thinking: false` in `opencode.json`)                |
+| a timeout before the first token                       | a cold long prompt on partial offload: raise `headerTimeout` in `opencode.json`, lower `--ctx-size` or use a smaller quantization            |
+| a context error (`exceeds the available context size`) | `--ctx-size` below the config's `context` (65536), or `--parallel` above 1 splitting it                                                      |
+| `opencode models` lists nothing or connection refused  | server not on `127.0.0.1:8080` (`curl /v1/models`), or a different `QWEN_BASE_URL`; `opencode service restart` after changing it             |
 
 ## Permissions
 
@@ -397,20 +548,19 @@ MCP: Playwright from nixpkgs, as for Claude Code (`mcp.servers.playwright`).
 
 ## What still leaves the machine
 
-With the self-hosted `qwen` active, nothing by itself: the flake check
-proves it for `opencode models` and `opencode run` (the TUI is not covered).
-With `hetzner-experiment` active (for now), every session sends its prompts
-and what the model reads to Hetzner ([Hosted Qwen](#hosted-qwen-for-now)).
+Nothing by itself: the flake check proves it for `opencode models` and
+`opencode run` (the TUI is not covered), with the home-manager config and the
+portable copy.
 What can, only when used: `webfetch` (asks), the shell
 tool (the model's commands), Playwright's browser, plugins or providers a
 project config adds as npm packages (fetched from npm when such a project is
 opened), the built-in `prettier`, `oxfmt` and `biome` formatters once a
 project config turns formatters on (fetched from npm when its `package.json`
 or `biome.json` asks for them), and `opencode upgrade` by hand. A project's `opencode.json` can
-point `providers.qwen.settings.baseURL` (or `hetzner-experiment`'s, which
-also gets your `HETZNER_API_KEY`) somewhere else (policies allow or
-deny a provider by its id, not its address), so a session in an untrusted
-repository can send its prompts, files and the token to the address that repository
+point `providers.qwen.settings.baseURL` somewhere else (policies allow or
+deny a provider by its id, not its address), and so can `QWEN_BASE_URL` in
+the environment, so a session in an untrusted
+repository can send its prompts and files to the address that repository
 names: look at a foreign project's `opencode.json` and `.opencode/` first.
 `OPENCODE_DISABLE_PROJECT_CONFIG=1` in the wrapper would close that hole at
 the price of every project config (an option, not done).
@@ -454,27 +604,22 @@ the jail's shell, with these differences:
   the host's service on `127.0.0.1:49374` is out of reach, and a server in
   the jail on that port is not reachable from the host (the VM test runs
   both at once). The model server is ordinary outbound traffic, which every
-  jail has (there is no egress allowlist), so nothing needs approving for
-  `qwenURL`: its host name must resolve (DNS, or `/etc/hosts`, which the
-  jail reads) and it must not be the workstation's own loopback. A model
-  served on the host's `127.0.0.1` is unreachable from every jail (`.jail`'s
-  `port` forwards only from the host into the jail): serve it on another
-  address of the host or on another machine.
+  jail has (there is no egress allowlist). But the jail clears the
+  environment, so `QWEN_BASE_URL` is the wrapper's default,
+  `127.0.0.1:8080`, which inside is the jail's own loopback: llama-server on
+  the host's `127.0.0.1` is unreachable from every jail (`.jail`'s `port`
+  forwards only from the host into the jail). In a jail, serve the model on
+  another address (of the host or another machine) and set it in the
+  project's `opencode.json` (`providers.qwen.settings.baseURL`), or run
+  llama-server inside the jail (not tried).
 - **Rules**: `AGENTS.md` carries Claude Code's lines for jails
   (`claude-code/jail.md`): when a port or a path outside the repository is
   unreachable and `$JAIL` is set, edit `.jail` and tell the user.
 
-With the hosted provider active, opencode in a jail fails with the
-missing-key message ([Hosted Qwen](#hosted-qwen-for-now)): the jail starts
-with a cleared environment and does not pass `HETZNER_API_KEY` in (not
-tried in a jail; read from `jail.sh`). Use it outside a jail for now, or
-switch to `qwen`.
-
-The jail VM test (`checks.jail`) sets `opencode.provider = "qwen"` and starts
-opencode there against a fake Qwen
-on another test machine, named `qwen` in the host's `/etc/hosts`, with the
-generated config otherwise unchanged (`http://qwen:8000/v1`): the reply arrives, the
-request goes to `qwen:8000` for `Qwen/Qwen3.8-27B` with the personal rules
+The jail VM test (`checks.jail`) starts opencode there against a fake Qwen
+started inside the same jail on `127.0.0.1:8080`, with the generated config
+unchanged (`{env:QWEN_BASE_URL}`, the wrapper's default): the reply arrives, the
+request goes to `127.0.0.1:8080` for `qwen3.8-27b` with the personal rules
 and the jail lines, writing, removing and renaming the config files fail,
 a command that starts the service on the host (`session list`) leaves no
 registration and `opencode service start` fails, a `git push` tool call is blocked by
@@ -485,26 +630,30 @@ host does not reach a server the jail runs on the same port.
 
 ## Check
 
-`checks.opencode` (flake, offline sandbox, about two minutes): the desktop's
-installed `opencode` and its generated config, with only the providers'
-addresses swapped for a fake OpenAI-compatible server (`fake-openai.py`, also
-the HTTP(S) proxy for every other host), and all of it again for the other
-provider choice (the desktop's configuration with `opencode.provider` set to
-it). It asserts the active provider's address and model in the config (also
-for session titles), the two providers and the two provider policies, that
-the hosted one reads `HETZNER_API_KEY`, that with a fake key every request
-carries it as `Bearer` when the hosted provider is active and no
-`Authorization` when the self-hosted one is, that without the variable the
-hosted choice fails naming it and sends nothing while the self-hosted one
-runs,
+`checks.opencode` (flake, offline sandbox, a few minutes): the desktop's
+installed `opencode`, twice: with its home-manager config as linked, the
+address coming from `QWEN_BASE_URL` set to a fake OpenAI-compatible server on
+a free port (`fake-openai.py`, also the HTTP(S) proxy for every other host),
+and with the portable copy (`packages.opencode-portable`), the fake on its
+written-in address `127.0.0.1:8080`. It asserts the address (`{env:QWEN_BASE_URL}`
+with the wrapper's default `127.0.0.1:8080/v1`, or that address written in)
+and model `qwen/qwen3.8-27b` in the config (also for session titles), the one
+provider and its two provider policies, no key and no `Authorization` on any
+request, that every agent request carries tools, `max_tokens` (within
+`output`, not `max_completion_tokens`) and the thinking switches
+(`chat_template_kwargs`), that the fake's streamed `reasoning_content` comes
+back on the assistant's turn and its tool calls, split over chunks as
+llama-server sends them, run, that the model is text-only with its reasoning
+field and header timeout, that both configs keep the provider, integration,
+web search and reserved shell denies, that the portable copy is plain files with no `/nix/store` or home
+path and no `~/` path rule (opencode does not expand it),
 the config against the schema opencode ships (`share/config.json`), that
-`opencode models` lists only the two Qwen models (with the key set, so
-opencode's own `hetzner` catalog entry would show), that every request of
-`opencode run` is a `POST /v1/chat/completions` to the fake for the active
+`opencode models` lists only `qwen/qwen3.8-27b`, that every request of
+`opencode run` is a `POST /v1/chat/completions` to the fake for the
 model (no other host, no models.opencode.ai), that the system
 prompt carries the personal rules and nothing from a decoy `~/.claude`, that
 `opencode debug agents` lists `implementer`, `reviewer` and `ux-reviewer` as
-subagents on the active provider's model with their steps and `edit` rule, that the
+subagents on that model with their steps and `edit` rule, that the
 generated files hold no Claude Code tool name, no Claude-only name (Codex,
 superpowers, obsidian, impeccable, brain, the `run` skill, ...) and no
 programming language or language tool (a word list, whole words, any case;
@@ -522,7 +671,7 @@ smaller than the largest agent, its procedure only in its own text), that
 reading a decoy `~/.ssh` key and writing `opencode.jsonc` into the config
 directory are blocked from a session in HOME and in `~/.config` (HOME a git
 repository), that the Playwright
-MCP server connects, that opencode wrote nothing into its config directory
+MCP server connects (home-manager config only), that opencode wrote nothing into its config directory
 but `service.json`, and that neither the CLI's nor the service's log shows a
 config warning. A positive control runs opencode without the wrapper first
 and asserts the proxy saw its models.opencode.ai fetch, so "no other host"

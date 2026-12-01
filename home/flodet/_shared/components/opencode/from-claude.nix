@@ -2,8 +2,10 @@
 # Code's files (../claude-code): one set of facts, rendered for a 27B model
 # (docs/opencode.md, "Agents and skills"; ADR 0011).
 # Inputs: `lib`; `model`, the opencode model id the agents run on.
-# Output: { agents.<name> = text; skills.<name> = text; rules = text; }, the
-# Markdown files for ~/.config/opencode (agents/, skills/, AGENTS.md).
+# Output: { agents.<name> = text; skills.<name> = text; rules = text;
+# portableRules = text; }, the Markdown files for opencode's config directory
+# (agents/, skills/, AGENTS.md; portableRules: without this machine's and the
+# jail's rules, for the portable copy).
 # The frontmatter is rebuilt in opencode's V2 format; the body is read as
 # Markdown blocks (a bullet, numbered item or paragraph with its wrapped lines
 # joined), blocks that exist only for Claude Code are dropped or rewritten
@@ -143,6 +145,9 @@ let
   };
   supplement =
     name: lib.concatMapStrings (p: "\n" + builtins.readFile (./qwen + "/${p}.md")) procedures.${name};
+
+  rulesOf =
+    names: lib.concatMapStrings (f: render (builtins.readFile (claude + "/${f}")) + "\n") names + note;
 
   # Only at the end of AGENTS.md, which every session and subagent gets.
   note = ''
@@ -365,11 +370,11 @@ assert lib.assertMsg (
     "grill-me"
   ] skill;
   # personal, this machine, what to do in a repository jail (Claude Code's rules)
-  rules =
-    lib.concatMapStrings (f: render (builtins.readFile (claude + "/${f}")) + "\n") [
-      "personal.md"
-      "machine.md"
-      "jail.md"
-    ]
-    + note;
+  rules = rulesOf [
+    "personal.md"
+    "machine.md"
+    "jail.md"
+  ];
+  # the portable copy's (any system): the personal rules only
+  portableRules = rulesOf [ "personal.md" ];
 }
