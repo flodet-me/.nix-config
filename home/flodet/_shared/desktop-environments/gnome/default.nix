@@ -72,8 +72,10 @@
       "application/vnd.ms-excel"
       "text/csv"
     ]
-    // for "impress.desktop" [
-      "application/vnd.oasis.opendocument.presentation"
+    // for "impress.desktop" [ "application/vnd.oasis.opendocument.presentation" ]
+    # PowerPoint decks: LibreOffice takes ~15 s of CPU to show one with large
+    # transparent images, ONLYOFFICE ~3 s (measured 2026-12-05)
+    // for "onlyoffice-desktopeditors.desktop" [
       "application/vnd.openxmlformats-officedocument.presentationml.presentation"
       "application/vnd.ms-powerpoint"
     ]
