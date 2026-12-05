@@ -35,8 +35,6 @@
     };
     # Account number via stdin so it never shows up in the process list.
     script = ''
-      # ML-KEM in the WireGuard handshake; fails (and retries) while the daemon is not up
-      mullvad tunnel set quantum-resistant on
       status=$(mullvad account get 2>&1 || true)
       case "$status" in
         *"has been revoked"*)
