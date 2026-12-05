@@ -56,12 +56,11 @@
       LoginGraceTime = 20;
       ClientAliveInterval = 300;
       ClientAliveCountMax = 2;
-      # Modern algorithms only (post-quantum hybrid KEX first)
+      # Post-quantum hybrid KEX only: no classical fallback a recorded
+      # session could be decrypted through later (needs OpenSSH >= 9.0)
       KexAlgorithms = [
         "mlkem768x25519-sha256"
         "sntrup761x25519-sha512@openssh.com"
-        "curve25519-sha256"
-        "curve25519-sha256@libssh.org"
       ];
       Ciphers = [
         "chacha20-poly1305@openssh.com"
