@@ -177,10 +177,9 @@
     exec sh -c "$last"
     EOF
       chmod +x ~/fakessh
-      mkdir -p Nextcloud brain .cache/nix .cache/docker .local/bin .local/share/uv/tools
+      mkdir -p Nextcloud .cache/nix .cache/docker .local/bin .local/share/uv/tools
       mkdir -p .claude/skills .claude/rules .claude/agents .claude/plugins/data/p .claude/projects .codex/rules
       echo secret > Nextcloud/secret
-      echo note > brain/note
       touch .cache/nix/hostmark .claude/plugins/data/p/hostmark .claude/projects/hostmark
       echo '{}' > .claude/settings.json
       echo host > .claude/CLAUDE.md
@@ -199,7 +198,7 @@
 
     with subtest("only the repository and the login are shared"):
         alice("cat ~/Nextcloud/secret && test -d ~/.cache/docker")
-        jail("test ! -e ~/Nextcloud && test ! -e ~/brain && test ! -e ~/.cache/docker && test ! -e ~/.gitconfig")
+        jail("test ! -e ~/Nextcloud && test ! -e ~/.cache/docker && test ! -e ~/.gitconfig")
         jail('test "$HOME" = /home/alice && test "$PWD" = /home/alice/repo')
         # the host's name, resolvable (pasta's own name is not: zsh's hostname --fqdn failed)
         jail('test "$(cat /proc/sys/kernel/hostname)" = machine && getent ahosts machine')

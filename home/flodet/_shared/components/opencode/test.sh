@@ -80,7 +80,7 @@ claude_only=$(grep -RnoE 'mcp__[a-z_]*|subagent_type|SendMessage|run_in_backgrou
 texts=("$rules" "$tree"/agents/*.md "$tree"/skills/*/SKILL.md)
 echo "==> generated texts: no Claude-only names, no language names"
 # shellcheck disable=SC2016 # literal backticks
-plugins=$(grep -noiE 'codex|superpowers|obsidian|impeccable|brain|auto memory|`run` skill|`isolation` option' "${texts[@]}" || true)
+plugins=$(grep -noiE 'codex|superpowers|impeccable|auto memory|`run` skill|`isolation` option' "${texts[@]}" || true)
 [ -z "$plugins" ] || fail "Claude-only names in the generated texts: $plugins"
 # languages and their tools as whole words, any case; Nix (the machine) is allowed
 languages='js|rust|rustc|cargo|clippy|rustfmt|dotnet|\.net|asp\.net|c#|csharp|f#|nuget|msbuild|typescript|javascript|npm|npx|pnpm|yarn|node|nodejs|node\.js|deno|python3?|pip|pytest|golang|java|kotlin|gradle|maven|ruby|php|haskell|elixir'

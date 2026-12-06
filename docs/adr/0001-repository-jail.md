@@ -16,7 +16,7 @@ repositories. Permission rules match command text, Codex's `read-only` mode
 still reads the whole disk, and `docker`, `libvirtd`, `wheel` and nix
 `trusted-users` are ways to root. Agent-written files (`.envrc`, `flake.nix`
 shellHooks, `.nvim.lua`, git hooks) run later in your unjailed tools. Agents
-must still use the brain, Nix, the network and KVM (winvm, Windows targets).
+must still use Nix, the network and KVM (winvm, Windows targets).
 Details and verification: [agent-isolation.md](../agent-isolation.md).
 
 ## Options

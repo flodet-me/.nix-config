@@ -705,15 +705,6 @@ each session; a second browser MCP, `chrome-devtools`, next to Playwright).
 Uninstalled on 2026-11-10 (`claude plugin uninstall ecc@ecc`,
 `claude plugin marketplace remove ecc`).
 
-### Removed: claude-obsidian (`claude-obsidian@agricidaniel-claude-obsidian`)
-
-Removed 2026-12-06 with the brain (`~/brain`): its listing cost about 1,700
-tokens in every session and spawn, and it did not pay off. `claude-plugins-sync`
-uninstalls it and its marketplace (`removedPlugins`, `removedMarketplaces` in
-`default.nix`); the jail no longer shares `~/brain`. The vault itself is left
-on disk. To restore, add the plugin, its marketplace and the `CLAUDE_OBSIDIAN_*`
-`env` back (git history) and the rules on it in `personal.md`.
-
 ## References
 
 - Plugins: <https://code.claude.com/docs/en/plugins>

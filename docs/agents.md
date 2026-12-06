@@ -28,7 +28,7 @@ agents-context --claude-dir /some/other/.claude
   `CLAUDE_CONFIG_DIR` and `HOME` in a scratch directory, so nothing in
   `~/.claude` or `~` changes. These rows list an agent as its frontmatter
   gives it; Claude Code's own listing adds the agent's tools, so the
-  transcript's lines are longer (claude-obsidian's agents: 942 here, 1,032
+  transcript's lines are longer (a plugin's three agents: 942 here, 1,032
   there).
 - `user`: the skills in `~/.claude/skills` the model sees (`skillOverrides`
   `off` and `user-invocable-only` are not listed).
@@ -76,8 +76,8 @@ context.
 | Global rules               | `~/.claude/CLAUDE.md` 227 (graphify), `rules/personal.md` 4,742, `rules/jail.md` 502    | `~/.codex/AGENTS.md`: 3,306 generated (1,847 deployed) | `opencode/AGENTS.md` 8,502 (personal + machine + jail + a 1.6 KB note)     |
 | Project rules              | project `CLAUDE.md` + its `@AGENTS.md` (here 1,459 + 8,265), `MEMORY.md` 136            | project `AGENTS.md`                                    | project `AGENTS.md` only; the note tells it to read `CLAUDE.md`            |
 | Skill listing              | 57 skills, 19,995: plugins 10,706 (their `plugin` rows: 10,718), bundled 8,683, own 606 | none                                                   | 2 skills (factory, grill-me)                                               |
-| Agent listing              | 12 types, 6,165: built-in 4,603, claude-obsidian 1,032, own 519, 11 newlines            | none                                                   | 3 agents (implementer, reviewer, ux-reviewer)                              |
-| Hook context per session   | 7,345: superpowers 3,417, ponytail 3,231, claude-obsidian 697                           | none                                                   | none                                                                       |
+| Agent listing              | 12 types, 6,165: built-in 4,603, a removed plugin 1,032, own 519, 11 newlines           | none                                                   | 3 agents (implementer, reviewer, ux-reviewer)                              |
+| Hook context per session   | 7,345: superpowers 3,417, ponytail 3,231, a removed plugin 697                          | none                                                   | none                                                                       |
 | Tool schemas               | 17 tools, 80,093 (Artifact alone 36,933); 30+ deferred tools as names only, 1,184       | built in                                               | built in; Playwright MCP through `execute`                                 |
 | MCP                        | Playwright: 25 tools, deferred (880 of names); 20,874 of schemas only when loaded       | none                                                   | Playwright (Code Mode)                                                     |
 | Per spawn: agent body      | implementer 3,450, reviewer 2,910 (system prompt as sent)                               | —                                                      | implementer 4,348, reviewer 3,163, ux-reviewer 17,446 (each with the note) |
@@ -95,7 +95,7 @@ context.
 | Deferred tool names                                    | 1,184   | 296     |
 | Advisor instructions                                   | 2,054   | 514     |
 | Instructions (CLAUDE.md, rules, project files, MEMORY) | 15,331  | 3,833   |
-| Hook context (superpowers, ponytail, claude-obsidian)  | 7,345   | 1,836   |
+| Hook context (superpowers, ponytail, a removed plugin) | 7,345   | 1,836   |
 | Total before the first prompt                          | 141,925 | ~35,500 |
 
 Largest tools: Artifact 36,933, Workflow 5,674, SendFeedback 5,537,
@@ -104,7 +104,7 @@ loaded later adds its schema (this session grew to 21 tools, 96,359 bytes,
 with Monitor 7,891, SendMessage 6,261, TaskStop and WebSearch).
 
 The hooks run again on `/clear` and compaction (superpowers and ponytail:
-`startup|clear|compact`, claude-obsidian also on `resume` and `fork`).
+`startup|clear|compact`).
 
 The advisor (`advisorModel` "fable" in settings.json) costs three things: its
 tool schema (92 bytes), its instructions (2,054, in the session and every
@@ -175,16 +175,15 @@ configured 65,536-token context.
 Per factory item = one session's share plus one implementer and one reviewer
 spawn (listings and instructions repeat in each).
 
-| Plugin                                        | Session                                          | Per implementer / reviewer spawn | Per item | Proposal                           |
-| --------------------------------------------- | ------------------------------------------------ | -------------------------------- | -------- | ---------------------------------- |
-| superpowers                                   | listing 2,891 (15 skills) + hook 3,417 = 6,308   | 2,891 + preloaded 13,446 / 2,891 | 25,536   | cut skills, or replace (below)     |
-| claude-obsidian                               | listing 5,730 (15) + agents 942 (3) + hot.md 697 | 6,672 / 6,672                    | 20,713   | cut skills                         |
-| ponytail                                      | listing 1,750 (6) + hook 3,231                   | 1,750 + 2,860 / 1,750            | 11,341   | keep, cut 2 skills                 |
-| frontend-slides                               | listing 347                                      | 347 / 347                        | 1,041    | keep (cheap) or opt-in per project |
-| rust-analyzer-lsp, typescript-lsp, csharp-lsp | 0 (the LSP tool is deferred)                     | 0                                | 0        | done: opt-in (G-20 P3b)            |
-| impeccable                                    | 0 (off; projects enable it)                      | 0                                | 0        | keep opt-in                        |
-| Playwright MCP                                | 880 of deferred names                            | 880 / 880                        | ~2,600   | keep                               |
-| graphify                                      | `CLAUDE.md` 227; skill `user-invocable-only`     | 227 / 227                        | 681      | keep                               |
+| Plugin                                        | Session                                        | Per implementer / reviewer spawn | Per item | Proposal                           |
+| --------------------------------------------- | ---------------------------------------------- | -------------------------------- | -------- | ---------------------------------- |
+| superpowers                                   | listing 2,891 (15 skills) + hook 3,417 = 6,308 | 2,891 + preloaded 13,446 / 2,891 | 25,536   | cut skills, or replace (below)     |
+| ponytail                                      | listing 1,750 (6) + hook 3,231                 | 1,750 + 2,860 / 1,750            | 11,341   | keep, cut 2 skills                 |
+| frontend-slides                               | listing 347                                    | 347 / 347                        | 1,041    | keep (cheap) or opt-in per project |
+| rust-analyzer-lsp, typescript-lsp, csharp-lsp | 0 (the LSP tool is deferred)                   | 0                                | 0        | done: opt-in (G-20 P3b)            |
+| impeccable                                    | 0 (off; projects enable it)                    | 0                                | 0        | keep opt-in                        |
+| Playwright MCP                                | 880 of deferred names                          | 880 / 880                        | ~2,600   | keep                               |
+| graphify                                      | `CLAUDE.md` 227; skill `user-invocable-only`   | 227 / 227                        | 681      | keep                               |
 
 - **superpowers.** Used: `test-driven-development`, `systematic-debugging`,
   `verification-before-completion` (implementer).
@@ -204,14 +203,6 @@ spawn (listings and instructions repeat in each).
   Q1 needs anyway as numbered procedures for Qwen: that drops the hook, the
   listing and the language examples (~25 KB per item) at the price of
   upstream updates.
-- **claude-obsidian.** The largest plugin listing, in the session and every
-  spawn. The personal rules let the model query the brain
-  (`/claude-obsidian:wiki-query`) and write inbox drafts by hand, and forbid
-  `save` and `wiki-ingest`; `autoresearch` and `defuddle` reach the web (local
-  first). Proposal: keep the plugin (the vault's tooling and hot.md), hide
-  every skill but `wiki-query` from the model (`user-invocable-only`, ~5,360
-  bytes less per session and spawn), and its three agents if a switch for
-  plugin agents exists (none found).
 - **ponytail.** Its rules are the implementer's coding style and
   `/ponytail-review` and `/ponytail-audit` are the chosen review paths.
   Proposal: keep; `ponytail-gain` and `ponytail-help` to `user-invocable-only`
@@ -248,7 +239,6 @@ new session; W1 measured them without one (After W1).
 | superpowers                  | off (`optInPlugins`); own `test-first`, `debugging`, `verify` skills instead (ADR 0012)                                                           | 0; own skills: listing 446, implementer preload ~2,876       |
 | Artifact tools               | `disallowedTools: Artifact, ArtifactComments, ArtifactData` in implementer, reviewer, ux-reviewer                                                 | session unchanged; spawn −36,933 schemas, −30 deferred names |
 | Bundled skills               | `simplify` (overlaps `/ponytail-review`), `schedule` (cloud agents), `claude-in-chrome` (Playwright is the browser driver): `user-invocable-only` | −1,119 listing, session and spawn                            |
-| claude-obsidian              | removed 2026-12-06 with the brain (docs/claude-code.md "Removed: claude-obsidian")                                                                | 0                                                            |
 | ponytail                     | kept: the implementer's coding style, `/ponytail-review` and `/ponytail-audit`; `ponytail-gain`/`-help` cannot be hidden (plugin skills)          | 1,750 + 3,231 / 1,750 (+ 2,860 implementer)                  |
 | frontend-slides              | kept: the only deck tool, cheap                                                                                                                   | 347 / 347                                                    |
 | Playwright MCP               | kept: the web UI driver (implementer, ux-reviewer)                                                                                                | 880 deferred names / 880                                     |
@@ -289,13 +279,13 @@ Reviewed 2026-12-01 (G-21 W1) for token use and clarity: cut what the spawn
 already has from its preloaded skills or the personal rules, and stale or
 vague lines; every rule that changes behaviour stays. Bytes per file:
 
-| File                                                                  | C1     | W1     | What changed                                                                                                                                                                                                                                                                                                                                                                     |
-| --------------------------------------------------------------------- | ------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agents/implementer.md`                                               | 2,808  | 2,627  | maintainer comment (sent to the model) to docs/claude-code.md; "new behavior gets tests" and the ADR line: `test-first` and the personal rules carry them                                                                                                                                                                                                                        |
-| `agents/ux-reviewer.md`                                               | 15,832 | 15,417 | description (listed in every session) 849 → 434 bytes; body unchanged                                                                                                                                                                                                                                                                                                            |
-| `skills/factory/SKILL.md`                                             | 10,496 | 10,310 | the superpowers paragraph only for projects that turn it on; its own "Local only" line is gone, so local first follows `personal.md` (a project's CLAUDE.md can allow remotes); its stop-early list points at `personal.md`'s "Ask me only about", which adds readings of a goal that lead to different results as a reason to stop; the brain line points at the personal rules |
-| `skills/consult-codex/SKILL.md`                                       | 3,039  | 2,251  | numbered rules; the lead text the personal rules already give is gone                                                                                                                                                                                                                                                                                                            |
-| `agents/reviewer.md`, `skills/{test-first,verify,debugging,grill-me}` | 7,318  | 7,318  | reviewed, unchanged: nothing in them repeats what their spawn already holds                                                                                                                                                                                                                                                                                                      |
+| File                                                                  | C1     | W1     | What changed                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------- | ------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agents/implementer.md`                                               | 2,808  | 2,627  | maintainer comment (sent to the model) to docs/claude-code.md; "new behavior gets tests" and the ADR line: `test-first` and the personal rules carry them                                                                                                                                                                           |
+| `agents/ux-reviewer.md`                                               | 15,832 | 15,417 | description (listed in every session) 849 → 434 bytes; body unchanged                                                                                                                                                                                                                                                               |
+| `skills/factory/SKILL.md`                                             | 10,496 | 10,310 | the superpowers paragraph only for projects that turn it on; its own "Local only" line is gone, so local first follows `personal.md` (a project's CLAUDE.md can allow remotes); its stop-early list points at `personal.md`'s "Ask me only about", which adds readings of a goal that lead to different results as a reason to stop |
+| `skills/consult-codex/SKILL.md`                                       | 3,039  | 2,251  | numbered rules; the lead text the personal rules already give is gone                                                                                                                                                                                                                                                               |
+| `agents/reviewer.md`, `skills/{test-first,verify,debugging,grill-me}` | 7,318  | 7,318  | reviewed, unchanged: nothing in them repeats what their spawn already holds                                                                                                                                                                                                                                                         |
 
 Measured: `claude -p` in a scratch `CLAUDE_CONFIG_DIR` and `HOME` (the
 deployed `settings.json` with the repository's merged over it, superpowers,
@@ -386,8 +376,8 @@ deployed, older agents):
   plugins' own environment switches: ponytail `PONYTAIL_DEFAULT_MODE=off`
   (no rules at all), `PONYTAIL_MAP=0`, `PONYTAIL_SUBAGENT_MATCHER`
   (`hooks/ponytail-config.js`, `ponytail-activate.js`,
-  `ponytail-subagent.js`); claude-obsidian `CLAUDE_OBSIDIAN_SESSION_CONTEXT`
-  (`claude_obsidian/hook_adapter.py`); superpowers none
+  `ponytail-subagent.js`);
+  superpowers none
   (`hooks/session-start` always injects).
 - **Pinning:** a marketplace's GitHub source takes `ref` ("Git branch, tag or
   full commit id", bundle schema); none of ours sets one, so an install takes
@@ -502,9 +492,8 @@ Recommendation, one per job:
 Planning paths: the factory (goal → items → implementer/reviewer), superpowers
 `brainstorming`, `writing-plans`, `executing-plans`,
 `subagent-driven-development`, `dispatching-parallel-agents`, built-in plan
-mode and the `Plan` agent, claude-obsidian `think`. Recommendation: the
-factory for anything needing more than one mergeable step (the personal rules
-already say so), built-in plan mode for a small thing, `grill-me` (the factory's planning
+mode and the `Plan` agent. Recommendation: the
+factory only when the user asks for it by name (the personal rules, since
+2026-12-06), otherwise direct work or built-in plan mode, `grill-me` (the factory's planning
 stage) only when the user asks. Applied (C1): plugin skills cannot be hidden
-(Switches), so superpowers is off as a whole (ADR 0012); `think` stays listed
-with claude-obsidian.
+(Switches), so superpowers is off as a whole (ADR 0012).

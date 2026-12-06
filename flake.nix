@@ -245,7 +245,7 @@
                   done
                   # Claude Code's names (case-sensitive words: AGENTS.md, "Agents may" stay legal)
                   claude_names() {
-                    grep -noE "(^|[^[:alnum:]_])(mcp__[a-z_]*|subagent_type|SendMessage|run_in_background|Agent|Skill|superpowers|claude-obsidian|wiki-query|wiki-ingest|consult-codex|grill-me|brainstorming|advisor|Auto memory|[.]claude/[[:alnum:]_./-]*)([^[:alnum:]_]|\$)" "$1" || true
+                    grep -noE "(^|[^[:alnum:]_])(mcp__[a-z_]*|subagent_type|SendMessage|run_in_background|Agent|Skill|superpowers|consult-codex|grill-me|brainstorming|advisor|Auto memory|[.]claude/[[:alnum:]_./-]*)([^[:alnum:]_]|\$)" "$1" || true
                   }
                   names=$(claude_names $codex)
                   [ -z "$names" ] || { echo "Claude Code names in codex/AGENTS.md: $names"; exit 1; }

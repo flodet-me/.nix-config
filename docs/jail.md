@@ -556,7 +556,7 @@ the jail decides only where its data is.
 ## Tested
 
 `nix build .#checks.x86_64-linux.jail` (NixOS VM; the test script itself takes
-about 140 s, with a second VM): hidden home paths, `~/brain` and `~/.cache/docker` absent; writes to `~/.claude` config (`CLAUDE.md`, `settings.json`,
+about 140 s, with a second VM): hidden home paths and `~/.cache/docker` absent; writes to `~/.claude` config (`CLAUDE.md`, `settings.json`,
 `skills/`, `rules/`, `agents/`, `plugins/`) and `~/.codex` (`config.toml`,
 `AGENTS.md`, `rules/`) fail; the logins are shared; state written in
 `~/.claude` (new names, `projects/`, `shell-snapshots/`, `plugins/data/`),

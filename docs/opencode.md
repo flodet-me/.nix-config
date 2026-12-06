@@ -655,7 +655,7 @@ prompt carries the personal rules and nothing from a decoy `~/.claude`, that
 `opencode debug agents` lists `implementer`, `reviewer` and `ux-reviewer` as
 subagents on that model with their steps and `edit` rule, that the
 generated files hold no Claude Code tool name, no Claude-only name (Codex,
-superpowers, obsidian, impeccable, brain, the `run` skill, ...) and no
+superpowers, impeccable, the `run` skill, ...) and no
 programming language or language tool (a word list, whole words, any case;
 Nix is the machine and allowed; the one exemption is ux-reviewer's `js`
 snippets, which run in the browser through Playwright's `browser_evaluate`;

@@ -148,8 +148,8 @@ outside it.
 5. **Untrusted third-party code**: option D (microVM) for that repository.
 
 Tested by hand on 2026-11-27 with a subset of these binds (`/nix`, `/etc`,
-daemon socket, `/dev/kvm`, `~/brain` read-only, one repository,
-`--share-net`): `~/Nextcloud` absent, `~/brain` readable,
+daemon socket, `/dev/kvm`, one repository,
+`--share-net`): `~/Nextcloud` absent,
 `KVM_GET_API_VERSION` 12 on `/dev/kvm`, `nix build` through the daemon and DNS
 worked; `/run/user/1000`, `systemd-run --user`, the Docker and libvirt sockets
 unreachable. Also tested: read-only binds of `.git/hooks` inside the writable

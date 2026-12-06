@@ -7,8 +7,8 @@ text" part of [ADR 0009](0009-opencode-second-harness.md). Decided by: agent.
 ## Context
 
 ADR 0009 gave opencode Claude Code's rules, agents and factory skill as one
-shared text plus a note that cancelled what does not exist there (Codex, the
-brain, superpowers, impeccable, the `run` skill). opencode runs a self-hosted
+shared text plus a note that cancelled what does not exist there (Codex,
+superpowers, impeccable, the `run` skill). opencode runs a self-hosted
 Qwen3.8-27B. G-21 asks for the three harnesses to be "similar but not
 identical", with Qwen getting more detailed instructions, and for the shared
 texts to name no programming language (a project names its own). A 27B model
@@ -94,7 +94,7 @@ factory skill (bytes / 3 as tokens, conservative) within a fifth of it.
   evaluation by design: whoever changes a shared source updates its rule in
   `from-claude.nix` in the same change.
 - `checks.opencode` fails on a Claude-only name (Codex, superpowers,
-  obsidian, impeccable, brain, the `run` skill, ...) or a language name in
+  impeccable, the `run` skill, ...) or a language name in
   the generated texts, on a procedure missing from or misplaced in an agent,
   and on the size budget.
 - The generated text has its wrapped lines joined (one line per bullet or
