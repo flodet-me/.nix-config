@@ -96,18 +96,6 @@ let
     '';
   };
 
-  # Desktop notification when Claude waits for you (permission, idle input).
-  notify = pkgs.writeShellApplication {
-    name = "claude-notify";
-    runtimeInputs = [
-      pkgs.jq
-      pkgs.libnotify
-    ];
-    text = ''
-      notify-send -a "Claude Code" "Claude Code" "$(jq -r '.message // "Waiting for you"')"
-    '';
-  };
-
   # Claude delegates an independent review to Codex; Codex never edits this
   # checkout. Its own CLI login and subscription remain separate from Claude's.
   codexReview = pkgs.writeShellApplication {
@@ -164,20 +152,9 @@ let
       type = "command";
       command = lib.getExe statusline;
     };
-    hooks = {
-      Notification = [
-        {
-          # only when Claude waits for you, not on auth or agent events
-          matcher = "permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input|quota_auto_resume_fired|quota_auto_resume_stale|quota_auto_resume_disabled";
-          hooks = [
-            {
-              type = "command";
-              command = lib.getExe notify;
-            }
-          ];
-        }
-      ];
-    };
+    # No desktop notifications. Kept as an empty owned key so the activation
+    # removes hooks an earlier generation wrote.
+    hooks = { };
   };
   managedSettings = pkgs.writeText "claude-managed-settings.json" (builtins.toJSON managed);
   # Every Nix-owned object key: the activation deletes them before merging.

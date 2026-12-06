@@ -89,9 +89,7 @@ The dev shell also has `claude-code`, but not the plugins.
   Claude cannot inspect the remaining account quota itself; Claude Code owns
   that state and displays the reset time. It will not auto-continue if the
   machine slept through the reset for about 30 minutes, when it has already
-  retried three continuations, or after the session exits. The desktop
-  notification hook reports automatic continuation, a stale wait, and a
-  disabled wait so the user can intervene.
+  retried three continuations, or after the session exits.
   `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_TELEMETRY` and
   `DO_NOT_TRACK` skip Claude Code's feature-flag fetch (no `/skill-doctor`,
   `/import`, and Remote Control only with conditions), so neither `env` nor
@@ -133,11 +131,9 @@ The dev shell also has `claude-code`, but not the plugins.
 - **Status line** (`claude-statusline` in the module): model, folder and git
   branch, context used, session cost, ponytail badge. Watch the context
   number: around 60-70 % is a good moment for `/compact` or `/clear`.
-- **Desktop notification** (`Notification` hook, `notify-send`, matcher
-  `permission_prompt|idle_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input|quota_auto_resume_fired|quota_auto_resume_stale|quota_auto_resume_disabled`)
-  when Claude waits for a permission or your input, or when a usage-limit wait
-  continues, becomes stale after sleep, or is disabled, so you can work
-  elsewhere meanwhile.
+- **No desktop notifications:** `hooks` is Nix-owned and empty, so the
+  activation removes any `Notification` hook (the `notify-send` one was
+  removed 2026-12-06 at the user's request).
 - **Permissions:** interactive sessions start in auto mode, where Claude Code
   drops the blanket `Bash` allow and its classifier decides on each shell
   command (tuned by `autoMode`); `Bash` applies again in manual mode
