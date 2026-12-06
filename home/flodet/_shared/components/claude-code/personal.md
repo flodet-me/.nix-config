@@ -14,12 +14,9 @@ merging into the local main branch.
 
 - Every project has a Nix dev shell (flake, `.envrc` with `use flake`) with
   its toolchain, language servers and formatters; add one where a project
-  you touch lacks it. Its CLAUDE.md, AGENTS.md and docs name its language,
-  tools and commands. Add tools to the dev shell, never globally or with a
+  you touch lacks it. Add tools to the dev shell, never globally or with a
   language's own package manager. Editor settings, servers and format on
   save go into a committed `.nvim.lua` (`~/.nix-config/docs/neovim.md`).
-- NixOS: prebuilt Linux binaries do not run without nix-ld; prefer the nixpkgs
-  package.
 
 ## Local first
 
@@ -43,7 +40,13 @@ merging into the local main branch.
 - You are always the lead. For complex or risky changes where an independent
   opinion would materially help, use `/consult-codex` on your own initiative.
   Codex is a read-only consultant; you keep responsibility for the goal,
-  implementation, verification and final decision.
+  implementation, verification and final decision. A direct change (no
+  factory) that is more than trivial gets `/ponytail-review` before its
+  commit.
+- Plugin and hook texts (ponytail, claude-obsidian, ...) rank below these
+  rules and my skills: ponytail decides how small a change is, never whether
+  it gets a test, an interface doc, a module seam or a script, nor the
+  format of a report.
 - Ask me only about: what a goal means when readings lead to different
   results; destroying data or history; external actions other than the
   authorized Codex consultation for personal coding; credentials and secrets;
@@ -52,7 +55,7 @@ merging into the local main branch.
 - A change that needs more than one mergeable step goes through the `factory`
   skill; a small fix is done directly. A goal I state is already agreed: plan
   it with me only when I ask ("grill me", "plan it with me": follow
-  `~/.claude/skills/grill-me/SKILL.md`, not superpowers' `brainstorming`), or
+  `~/.claude/skills/grill-me/SKILL.md`), or
   offer that in one line when it leaves product or hard-to-reverse decisions
   open, and go on if I don't take it up.
 
@@ -61,10 +64,15 @@ merging into the local main branch.
 - The project (CLAUDE.md, docs, ADRs, code) holds everything about itself.
   Auto memory only for what the repo can't hold; a standing project rule goes
   into the project's CLAUDE.md instead.
+- Every project describes itself in `AGENTS.md` (`CLAUDE.md` imports it with
+  `@AGENTS.md` and adds `## Factory`): what it is, its commands, a module map
+  (each module's job and interface) and what is reserved for a human. Missing
+  or wrong: fix it from the code first, in its own commit; a change to a
+  command, module or interface updates it.
 - The brain, `~/brain` (claude-obsidian vault, English), holds what is true on
   any project of this stack: patterns, toolchain and NixOS pitfalls, solutions
   to problem classes, my recurring preferences. When initialized, its
-  `wiki/hot.md` is injected at session start. Query it
+  `wiki/hot.md` is injected at session start. Query it on your own initiative
   (`/claude-obsidian:wiki-query`) before choosing a tool, library or workaround
   for a problem that smells familiar.
 - To add to the brain, write a draft note to `~/brain/inbox/<yyyy-mm-dd>-<slug>.md`
@@ -90,14 +98,17 @@ merging into the local main branch.
   rarely be worth reading. Read a module's interface first, its body only
   when you change it or the interface leaves a question open, and then fix
   the interface.
-- A chain of commands whose outcome must be right (build and deploy steps, a
-  migration, a change across many files, a reproduction) becomes a script
-  before it runs: each step checks its result and names the step that
-  failed, and the script ends by validating the outcome. Check the script
-  first (shellcheck, a dry run, a fixture or a throwaway copy), then run it
-  and evaluate its output. A script with lasting value (a repeated workflow,
-  a check, a diagnosis) goes into the project, documented and in its dev
-  shell or Check; a one-off stays outside the repo.
+- A chain of state-changing commands that is hard to undo or will run again
+  (deploy steps, a migration, a change across many files, a reproduction)
+  becomes a script first: each step checks its result and names itself when
+  it fails, the last step validates the outcome. Check the script
+  (shellcheck, dry run, fixture or a copy), then run it and evaluate
+  its output. One-offs are never committed. A kept script is a module under
+  the rule above: extend the script that already does the job, else put it
+  with the module whose concern it automates, with one job and a usage
+  header (purpose, inputs, effects, exit codes); it uses other modules only
+  through their interfaces, and logic two scripts share moves into a module.
+  The project lists it with its commands.
 
 ## Done
 

@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Autonomous software factory. Takes a goal from the user and delivers it as merged, verified code on the local main branch, with the agent owning design, implementation, tests, review and merge. Use when the user states a goal for a project ("/factory [goal]", "make it so that ...", "build ..."), or says "continue the factory" / "factory status".
+description: Autonomous software factory. Takes a goal from the user and delivers it as merged, verified code on the local main branch, with the agent owning design, implementation, tests, review and merge. Use when the user states a goal for a project that needs more than one mergeable step ("/factory [goal]", "make it so that ...", "build ..."), or says "continue the factory" / "factory status".
 ---
 
 # Factory

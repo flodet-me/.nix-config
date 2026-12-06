@@ -38,6 +38,7 @@ let
       section = "Knowledge";
       keys = [
         "holds everything about itself"
+        "describes itself"
         "~/brain/inbox"
       ];
     }

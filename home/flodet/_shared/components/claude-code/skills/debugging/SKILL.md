@@ -1,6 +1,6 @@
 ---
 name: debugging
-description: Use when a test, the Check or a command fails and the cause is not known - find the root cause before changing anything.
+description: Use when a test, the Check or a command fails, or the user reports wrong behavior, and the cause is not known - find the root cause before changing anything.
 ---
 
 <!-- adapted from github.com/obra/superpowers@22f0b463e7a5e579904dd6211a520321035526f7 (systematic-debugging), MIT, Copyright (c) 2025 Jesse Vincent: LICENSE -->

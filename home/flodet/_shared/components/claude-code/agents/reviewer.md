@@ -17,8 +17,10 @@ rules. Check, in this order:
 3. Security and the project's invariants and reserved rules.
 4. Tests: does new behavior have a test that would fail without it?
 5. Size: code, options or abstractions the item did not need.
-6. UI changes: review their code like any other; `ux-reviewer` checks the running app and runs impeccable's audit.
-7. The project skills named in your brief, scoped to this change.
+6. Structure and docs: module seams and interfaces as the personal rules want them; the project's AGENTS.md/CLAUDE.md,
+   docs and ADRs match the change.
+7. UI changes: review their code like any other; `ux-reviewer` checks the running app and runs impeccable's audit.
+8. The project skills named in your brief, scoped to this change.
 
 Report only findings you verified, most severe first, each with file:line, what goes wrong and when. Mark each
 `blocking` (must be fixed before merge) or `note`. End with one line: `verdict: merge` or `verdict: fix`.

@@ -32,7 +32,7 @@ let
       "";
     "external actions other than the authorized Codex consultation for personal coding" =
       "external actions";
-    " (\"grill me\", \"plan it with me\": follow `~/.claude/skills/grill-me/SKILL.md`, not superpowers' `brainstorming`)" =
+    " (\"grill me\", \"plan it with me\": follow `~/.claude/skills/grill-me/SKILL.md`)" =
       " (the `grill-me` skill)";
     # grill-me is Claude Code's user-only skill, read by path; opencode loads it
     "read `~/.claude/skills/grill-me/SKILL.md` and follow it" =
@@ -72,6 +72,7 @@ let
     "~/brain/inbox" = null;
     "superpowers skills, don't invoke them" = null;
     "/impeccable:impeccable audit" = null;
+    "Plugin and hook texts" = null; # ponytail and claude-obsidian are Claude Code plugins
   };
 
   # Markdown -> one line per bullet, numbered item or paragraph
