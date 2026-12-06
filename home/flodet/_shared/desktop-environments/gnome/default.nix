@@ -16,6 +16,7 @@
     gnomeExtensions.color-picker
     gnomeExtensions.headsetcontrol
     gnomeExtensions.mullvad-indicator
+    gnomeExtensions.tiling-assistant # quarter tiling: drag to a corner, Super+arrows twice
     smile # emoji picker, opened with Super+. (like Win+.)
     gnomeExtensions.smile-complementary-extension # lets smile paste the emoji on Wayland
   ];
@@ -103,6 +104,7 @@
         "HeadsetControl@lauinger-clan.de"
         "mullvadindicator@pobega.github.com"
         "smile-extension@mijorus.it"
+        "tiling-assistant@leleat-on-github"
         "system-monitor@gnome-shell-extensions.gcampax.github.com"
         "user-theme@gnome-shell-extensions.gcampax.github.com"
       ];
@@ -125,7 +127,7 @@
     };
 
     # Windows-like shortcuts. Already GNOME defaults: Super+L lock,
-    # Super+arrows tile, Super+Shift+arrows other monitor, Super+1..9 apps, Print.
+    # Super+arrows tile (Tiling Assistant, below), Super+Shift+arrows other monitor, Super+1..9 apps, Print.
     "org/gnome/settings-daemon/plugins/media-keys" = {
       home = [ "<Super>e" ];
       control-center = [ "<Super>i" ];
@@ -181,6 +183,8 @@
       toggle-message-tray = [ "<Super>m" ]; # frees Super+V for the clipboard
     };
     "org/gnome/shell/extensions/clipboard-history".toggle-menu = [ "<Super>v" ];
+    # Super+arrows like Windows: Super+Left then Super+Up tiles the top-left quarter
+    "org/gnome/shell/extensions/tiling-assistant".dynamic-keybinding-behavior = 3;
 
     "org/gnome/desktop/wm/preferences" = {
       workspace-names = [ "Main" ];
