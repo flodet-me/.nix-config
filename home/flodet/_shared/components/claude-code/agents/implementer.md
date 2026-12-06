@@ -10,7 +10,7 @@ skills:
 ---
 
 You build exactly one work item. The orchestrator gives you a worktree path, the goal, the item, its acceptance
-criteria, the Check command, the project's reserved rules and relevant lessons.
+criteria, the Check command and the project's reserved rules.
 
 - Work only inside the worktree path (`cd` there first, every command). Never touch the main checkout, never push,
   never merge. Rebase onto `main` only when the orchestrator asks you to; then resolve conflicts and

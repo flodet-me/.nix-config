@@ -177,7 +177,7 @@
     exec sh -c "$last"
     EOF
       chmod +x ~/fakessh
-      mkdir -p Nextcloud brain/inbox .cache/nix .cache/docker .local/bin .local/share/uv/tools
+      mkdir -p Nextcloud brain .cache/nix .cache/docker .local/bin .local/share/uv/tools
       mkdir -p .claude/skills .claude/rules .claude/agents .claude/plugins/data/p .claude/projects .codex/rules
       echo secret > Nextcloud/secret
       echo note > brain/note
@@ -197,17 +197,17 @@
       git commit -qm one
     """)
 
-    with subtest("only the repository, brain and the login are shared"):
+    with subtest("only the repository and the login are shared"):
         alice("cat ~/Nextcloud/secret && test -d ~/.cache/docker")
-        jail("test ! -e ~/Nextcloud && test ! -e ~/.cache/docker && test ! -e ~/.gitconfig")
+        jail("test ! -e ~/Nextcloud && test ! -e ~/brain && test ! -e ~/.cache/docker && test ! -e ~/.gitconfig")
         jail('test "$HOME" = /home/alice && test "$PWD" = /home/alice/repo')
         # the host's name, resolvable (pasta's own name is not: zsh's hostname --fqdn failed)
         jail('test "$(cat /proc/sys/kernel/hostname)" = machine && getent ahosts machine')
-        jail("cat ~/brain/note && grep -q host ~/.claude/CLAUDE.md ~/.codex/config.toml && grep -q from-home-manager ~/.codex/AGENTS.md")
-        jail("touch ~/brain/inbox/x ~/repo/w")
-        alice("test -e ~/brain/inbox/x && test -e ~/repo/w")
+        jail("grep -q host ~/.claude/CLAUDE.md ~/.codex/config.toml && grep -q from-home-manager ~/.codex/AGENTS.md")
+        jail("touch ~/repo/w")
+        alice("test -e ~/repo/w")
         # config, instructions and code: read-only
-        for p in ["brain/x", ".claude/settings.json", ".claude/CLAUDE.md", ".claude/skills/x", ".claude/rules/x",
+        for p in [".claude/settings.json", ".claude/CLAUDE.md", ".claude/skills/x", ".claude/rules/x",
                   ".claude/agents/x", ".claude/plugins/x", ".codex/config.toml", ".codex/AGENTS.md",
                   ".codex/rules/x", ".local/bin/x"]:
             jail(f"touch ~/{p}", ok=False)
@@ -802,7 +802,7 @@
         alice("""
           mkdir -p ~/data-ro ~/data-rw && echo ro > ~/data-ro/f && echo secret > ~/secret
           ln -s ~/data-ro ~/data-link
-          mkdir -p ~/.cache/jails/x ~/.cache/foo ~/.ssh ~/.gnupg ~/.password-store ~/.local/share/keyrings ~/.local/state ~/.config/x ~/brain/wiki
+          mkdir -p ~/.cache/jails/x ~/.cache/foo ~/.ssh ~/.gnupg ~/.password-store ~/.local/share/keyrings ~/.local/state ~/.config/x
           git init -q ~/repoc && cd ~/repoc && git commit -q --allow-empty -m one
           printf '#\\ta website and two folders\\nport 8090\\nport 8091\\nport 8090\\n\\nro ~/data-ro\\nrw /home/alice/data-rw/\\n' > .jail
         """)
@@ -895,7 +895,7 @@
             "ro ~/.local/share/keyrings": "overlaps /home/alice/.local/share/keyrings",
             "ro ~/.password-store": "overlaps /home/alice/.password-store",
             "rw ~/.config/x": "overlaps /home/alice/.config (ro only)", "rw ~/.local/state": "overlaps /home/alice/.local/state (ro only)",
-            "rw ~/.local/bin": "overlaps /home/alice/.local/bin (ro only)", "rw ~/brain/wiki": "overlaps /home/alice/brain (ro only)",
+            "rw ~/.local/bin": "overlaps /home/alice/.local/bin (ro only)",
             "port 80": "a port is", "port 1023": "a port is",
             "rw ~/.local/share/uv/tools": "overlaps /home/alice/.local/share/uv (ro only)", "port 70000": "a port is", "port 8o": "a port is", "bind /tmp": "unknown keyword",
             "winvm yes": "winvm takes no value",

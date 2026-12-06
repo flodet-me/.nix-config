@@ -141,11 +141,10 @@ authorization, secrets, the read-only reviewer under `claude-codex-review`,
 which lifts the rules below), then bullets picked from `personal.md`
 (Language; Stack's dev-shell bullet without the editor sentence; Deciding's
 ADR for hard-to-reverse choices and "ask me only about"; Knowledge's "the
-project holds itself" and the brain inbox draft; Code with the module rule
+project holds itself" and "every project describes itself"; Code with the module rule
 shortened to its first sentence; Done and Data whole), then `machine.md` and
 `jail.md` verbatim. Left out as Claude Code's: the lead and
-`/consult-codex`, the factory and grill-me, the brain's vault and
-`wiki-query`, auto memory, the personal vault; left out as terse: "inside a
+`/consult-codex`, the factory and grill-me, auto memory, the personal vault; left out as terse: "inside a
 goal you decide" and `.nvim.lua` (Codex had the `.nvim.lua` sentence before). `personal.md` is read
 as Markdown blocks by the parser opencode uses (`markdown-blocks.nix`); a
 section, key or cut phrase that no longer matches fails the evaluation, and
@@ -244,17 +243,17 @@ exists without a switch; the rest is computed from the baseline's rows and
 marked so. The `session`/`spawn` rows of `agents-context` need a switch and a
 new session; W1 measured them without one (After W1).
 
-| Plugin or item               | Decision                                                                                                                                                                       | Cost now (session / per spawn)                               |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| superpowers                  | off (`optInPlugins`); own `test-first`, `debugging`, `verify` skills instead (ADR 0012)                                                                                        | 0; own skills: listing 446, implementer preload ~2,876       |
-| Artifact tools               | `disallowedTools: Artifact, ArtifactComments, ArtifactData` in implementer, reviewer, ux-reviewer                                                                              | session unchanged; spawn −36,933 schemas, −30 deferred names |
-| Bundled skills               | `simplify` (overlaps `/ponytail-review`), `schedule` (cloud agents), `claude-in-chrome` (Playwright is the browser driver): `user-invocable-only`                              | −1,119 listing, session and spawn                            |
-| claude-obsidian              | kept: the brain (hot.md, `wiki-query` in the personal rules) and your own `/save`, ingest, lint; no switch hides its other skills (tested, below), so `personal.md` rules them | 5,730 + 942 + 697 / 6,672                                    |
-| ponytail                     | kept: the implementer's coding style, `/ponytail-review` and `/ponytail-audit`; `ponytail-gain`/`-help` cannot be hidden (plugin skills)                                       | 1,750 + 3,231 / 1,750 (+ 2,860 implementer)                  |
-| frontend-slides              | kept: the only deck tool, cheap                                                                                                                                                | 347 / 347                                                    |
-| Playwright MCP               | kept: the web UI driver (implementer, ux-reviewer)                                                                                                                             | 880 deferred names / 880                                     |
-| graphify                     | kept, `user-invocable-only`                                                                                                                                                    | 227 / 227                                                    |
-| language servers, impeccable | opt-in per project (G-20 P3b)                                                                                                                                                  | 0                                                            |
+| Plugin or item               | Decision                                                                                                                                          | Cost now (session / per spawn)                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| superpowers                  | off (`optInPlugins`); own `test-first`, `debugging`, `verify` skills instead (ADR 0012)                                                           | 0; own skills: listing 446, implementer preload ~2,876       |
+| Artifact tools               | `disallowedTools: Artifact, ArtifactComments, ArtifactData` in implementer, reviewer, ux-reviewer                                                 | session unchanged; spawn −36,933 schemas, −30 deferred names |
+| Bundled skills               | `simplify` (overlaps `/ponytail-review`), `schedule` (cloud agents), `claude-in-chrome` (Playwright is the browser driver): `user-invocable-only` | −1,119 listing, session and spawn                            |
+| claude-obsidian              | removed 2026-12-06 with the brain (docs/claude-code.md "Removed: claude-obsidian")                                                                | 0                                                            |
+| ponytail                     | kept: the implementer's coding style, `/ponytail-review` and `/ponytail-audit`; `ponytail-gain`/`-help` cannot be hidden (plugin skills)          | 1,750 + 3,231 / 1,750 (+ 2,860 implementer)                  |
+| frontend-slides              | kept: the only deck tool, cheap                                                                                                                   | 347 / 347                                                    |
+| Playwright MCP               | kept: the web UI driver (implementer, ux-reviewer)                                                                                                | 880 deferred names / 880                                     |
+| graphify                     | kept, `user-invocable-only`                                                                                                                       | 227 / 227                                                    |
+| language servers, impeccable | opt-in per project (G-20 P3b)                                                                                                                     | 0                                                            |
 
 Before and after, bytes:
 

@@ -122,7 +122,7 @@ subagent`; `model: inherit` becomes `qwen/qwen3.8-27b`; `maxTurns`
   code stay as they are), so a key does not depend on how the source wraps.
   Then:
   - `blocks` drops a block that contains a key (Codex consultation, the
-    brain and its drafts, the superpowers paragraph of the factory,
+    plugin-ranking rule, the superpowers paragraph of the factory,
     impeccable's audit step) or replaces it; a block that two keys hit
     fails the evaluation;
   - `mapping` rewrites names and phrases: `run_in_background` → the shell
@@ -130,7 +130,7 @@ subagent`; `model: inherit` becomes `qwen/qwen3.8-27b`; `maxTurns`
     agent's `sessionID`; "die at 10 minutes" → their timeout (2 minutes);
     `.claude/agents/` → `.claude/agents/` or `.opencode/agents/` (skills
     likewise: opencode loads a project's `.opencode` ones, the note says to
-    read the `.claude` ones by hand); the Codex, brain ("relevant lessons"),
+    read the `.claude` ones by hand); the Codex,
     superpowers, impeccable and `run` skill phrases inside kept bullets; the
     factory's parallel items;
   - HTML comments (notes for maintainers) are dropped, and no line ends in
@@ -188,7 +188,7 @@ How opencode 2.3 runs them (from its source, `packages/core/src/tool/plugin/`):
   acceptable.
 
 What differs from Claude Code: no Codex consultation; no superpowers
-(the procedures instead), claude-obsidian (brain queries and drafts),
+(the procedures instead), ponytail,
 impeccable or `run` skill; the factory builds one item at a time; no `isolation`
 option (the factory makes its worktrees itself anyway); asks in `opencode
 run` are rejected; one model for everything; a project's `.claude` agents and

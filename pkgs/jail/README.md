@@ -11,9 +11,9 @@ repository.
 ## What the jail sees
 
 - **read-write:** the repository; its own `~/.cache`; the Claude Code and
-  Codex logins; `~/brain/inbox`; the Nix daemon; `/dev/kvm`; the `rw` paths
+  Codex logins; the Nix daemon; `/dev/kvm`; the `rw` paths
   of an approved `.jail`.
-- **read-only:** `/nix`, `/etc`, the system; `~/brain`; your `~/.claude`,
+- **read-only:** `/nix`, `/etc`, the system; your `~/.claude`,
   `~/.codex` and `~/.config/opencode` config; the `ro` paths of an approved
   `.jail`.
 - **its own:** a home (`~/.local/share/jails/<name>/home`) with your
@@ -151,7 +151,7 @@ winvm
   the repository, each with what is in it and above it; in, at or above
   `~/.ssh`, `~/.gnupg`, `~/.claude`, `~/.codex`, `~/.claude.json`,
   `~/.local/share/keyrings`, `~/.password-store`; and as `rw` (fine as `ro`)
-  the same for `~/.config`, `~/.local/state`, `~/.local/bin`, `~/.local/share/uv`, `~/brain`.
+  the same for `~/.config`, `~/.local/state`, `~/.local/bin`, `~/.local/share/uv`.
 - `rw` gives up the isolation for that path, and `ro` shows the jail
   whatever is in it: read the paths you approve.
 

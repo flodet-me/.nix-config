@@ -104,7 +104,7 @@ The dev shell also has `claude-code`, but not the plugins.
   `~/.claude/rules/personal.md`, read in every session): who I am, answer
   language, stack (every project: flake dev shell with its language servers,
   `.nvim.lua` for editor settings, [neovim.md](neovim.md)), local first, what Claude decides and what it asks,
-  knowledge (project, brain, personal vault), done. Edit the file in the repo and switch; keep it short,
+  knowledge (project, personal vault), done. Edit the file in the repo and switch; keep it short,
   it costs tokens in every session. It, the other rules, agents, skills and `settings.json` name no
   programming language or language tool: a project names its own (`checks.scripts`,
   `claude-generic-test`, fails on one, with `checks.opencode`'s word list). `/memory` shows which files are loaded.
@@ -120,14 +120,14 @@ The dev shell also has `claude-code`, but not the plugins.
   checked with `jail config`, approved by you on a host terminal
   ([jail.md](jail.md)).
 - **Skills reserved for you** (`skillOverrides`, values `on`, `name-only`,
-  `user-invocable-only`, `off`): `graphify` and the bundled `simplify`
-  (`/ponytail-review` is the review path), `schedule` (cloud agents, not local)
+  `user-invocable-only`, `off`): `graphify`, the bundled `simplify`,
+  `code-review` and `security-review` (`/ponytail-review` is Claude's review
+  path), `schedule` (cloud agents, not local)
   and `claude-in-chrome` (Playwright MCP drives browsers) are
   `user-invocable-only`, hidden from Claude but still `/name`. Claude Code
   2.1.329 ignores overrides of plugin skills, qualified or bare (tested,
-  [agents.md](agents.md) "Switches"), so for `claude-obsidian:save` and
-  `claude-obsidian:wiki-ingest` the instruction in `personal.md` remains the
-  only control, and superpowers is off as a whole (ADR 0012).
+  [agents.md](agents.md) "Switches"), so superpowers is off as a whole (ADR
+  0012).
 - **Status line** (`claude-statusline` in the module): model, folder and git
   branch, context used, session cost, ponytail badge. Watch the context
   number: around 60-70 % is a good moment for `/compact` or `/clear`.
@@ -203,9 +203,10 @@ First the rules for adding one and its measured cost (`agents-context`):
 
 `enabledPlugins` and `extraKnownMarketplaces` come only from Nix: activation
 replaces them, so removing a plugin or marketplace from the lists disables it
-at the next switch. Its downloaded files stay in `~/.claude/plugins/`; to
-delete them, run `claude plugin uninstall <plugin>@<marketplace>` (and
-`claude plugin marketplace remove <name>`) once. MCP servers and graphify
+at the next switch. Its downloaded files stay in `~/.claude/plugins/` unless
+you also list it in `removedPlugins` (and its marketplace in
+`removedMarketplaces`): the sync service then uninstalls them where still
+present. MCP servers and graphify
 are not removed by a switch: `claude mcp remove -s user <name>`,
 `graphify uninstall`.
 
@@ -244,22 +245,24 @@ Several plugins can do the same thing. Use this one, ignore the others:
 
 | Job                                    | Use                                                                                                            | Not                              |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Deliver a goal end to end, unattended  | `/factory <goal>` (see [Factory](#factory))                                                                    | —                                |
+| Deliver a goal end to end, unattended  | `/factory <goal>`, only when you ask for it by name (see [Factory](#factory))                                  | —                                |
 | Settle a goal's open decisions with me | `/grill-me`, or "grill" / "plan it with me" in `/factory` (only when you ask; offered when decisions are open) | superpowers `brainstorming`      |
 | Record a decision                      | ADR by hand, format in `personal.md`                                                                           | —                                |
 | Understand an unfamiliar or large repo | `/graphify .`, then ask                                                                                        | —                                |
-| Plan and implement by hand             | built-in plan mode for a small thing; `/factory` for more than one mergeable step                              | superpowers (off, ADR 0012)      |
+| Plan and implement                     | Claude works directly, plan mode when you want a plan first; `/factory` only when you ask                      | superpowers (off, ADR 0012)      |
 | Tests first, bug hunts, before a claim | own `test-first`, `debugging`, `verify` skills                                                                 | superpowers' TDD, debugging      |
 | Library/API docs                       | built-in web search/fetch ("check the current docs of X")                                                      | —                                |
 | UI                                     | `/impeccable:impeccable` (craft, polish, audit, critique; enable per project), check it with Playwright MCP    | —                                |
 | Review a factory item                  | the factory's `reviewer` (+ `ux-reviewer` for UI)                                                              | anything else                    |
 | Review before commit                   | `/ponytail-review`                                                                                             | `/simplify` (hidden from Claude) |
-| Deep review of a branch                | built-in `/code-review`, `/security-review`                                                                    | —                                |
+| Deep review of a branch                | built-in `/code-review`, `/security-review` (you run them; hidden from Claude)                                 | —                                |
 | Independent second model               | `/consult-codex`                                                                                               | —                                |
 | Whole repo health                      | `/ponytail-audit`                                                                                              | —                                |
 | Talk/demo deck                         | `/frontend-slides:frontend-slides`                                                                             | —                                |
 
-A goal: `/factory <goal>`. A small fix: just ask, then `/ponytail-review`.
+A goal or a fix: just ask; Claude works directly and runs `/ponytail-review`
+before a non-trivial commit. The factory runs only on `/factory <goal>` or
+"use the factory".
 
 Local first: Claude itself and things installed on this machine, nothing that
 needs another online service, account or subscription at runtime (downloads
@@ -281,7 +284,9 @@ each is a `…@claude-plugins-official` line), and language servers globally
 ## Factory
 
 `/factory <goal>` in a project: you state the goal, Claude owns the rest and
-merges verified code into the local `main` (never pushes). Files:
+merges verified code into the local `main` (never pushes). It runs only when
+you ask for it by name (`personal.md`, "Deciding"); otherwise Claude works
+directly. Files:
 `components/claude-code/skills/factory/SKILL.md` (the orchestrator) and
 `agents/implementer.md`, `agents/reviewer.md`, `agents/ux-reviewer.md`, linked into `~/.claude/` by
 home-manager; the ownership rules are in `personal.md` ("Deciding"). The
@@ -405,8 +410,6 @@ term` (`pkgs/ux-drive`, on the workstations' PATH; `ux-drive --help`): tmux
   replaces the global one (project agents beat user agents by name). Project skills can't
   replace `factory` (personal skills win), so the `Skills:` line says which
   project skills run on which items.
-- Lessons go as drafts to `~/brain/inbox/`; you ingest them (see
-  [Brain](#brain-shared-knowledge)).
 - `worktree.baseRef` is `head` in `settings.json`: Claude Code's own worktrees
   (`--worktree`, `EnterWorktree`, subagent `isolation: worktree`) branch from
   the local HEAD. The default, `fresh`, branches from
@@ -433,51 +436,6 @@ term` (`pkgs/ux-drive`, on the workstations' PATH; `ux-drive --help`): tmux
 - A project's own CLAUDE.md rules that reserve a decision for a person win:
   those items stop at ready-to-merge.
 - `continue the factory` resumes, `factory status` summarizes.
-
-## Brain (shared knowledge)
-
-One Obsidian vault, `~/brain`, holds what is true beyond a single project;
-the claude-obsidian plugin (`claude-obsidian@agricidaniel-claude-obsidian`,
-<https://github.com/AgriciDaniel/claude-obsidian>, MIT, plain Markdown, no
-telemetry) reads and writes it from every project. `personal.md`
-("Knowledge") says what goes where: project knowledge in the project, lessons
-that outlive it in the brain.
-
-- `env` (set in `default.nix`, path from the home directory):
-  `CLAUDE_OBSIDIAN_VAULT` picks the brain for every skill from any directory
-  (it beats the working directory, which also keeps the personal vault safe);
-  `CLAUDE_OBSIDIAN_SESSION_CONTEXT_VAULT` repeats that exact path as the
-  explicit allow-list for startup context, since `~/brain` is outside each
-  project;
-  `CLAUDE_OBSIDIAN_SESSION_CONTEXT=1` injects the vault's bounded
-  `wiki/hot.md` at startup, resume, `/clear`, compaction and fork. The plugin
-  sanitizes and bounds the context; the hook never writes. Python 3 is on
-  `PATH` for the plugin hook.
-- Writing: Claude never calls `save` or `wiki-ingest` itself (the skills
-  require your explicit request). It drops drafts into `~/brain/inbox/` and lists
-  them; you read them and run `/claude-obsidian:wiki-ingest`. Reading:
-  `/claude-obsidian:wiki-query`, any time; `/claude-obsidian:wiki-lint` finds
-  dead links and orphans.
-- 15 skills, of which wiki, wiki-query, wiki-ingest, save and wiki-lint
-  matter here; check their listing cost with `/skill-doctor`.
-- Keep `wiki/hot.md` short (under ~4 KiB): it is injected into every session.
-  For scale, the other always-loaded texts: personal.md ~1000
-  tokens, ponytail ~700 plus a codebase map of up to 2,000
-  characters in code projects.
-- `wiki-retrieve`'s optional reranking talks only to a local Ollama
-  (`127.0.0.1:11434`); nothing else leaves the machine unless asked.
-- Open it in Obsidian with "Open folder as vault" next to the personal vault.
-  It stays local; it is not in Nextcloud.
-- First use, once after the switch: run `claude-plugins-sync`, restart Claude
-  Code, then run `/claude-obsidian:wiki` and ask it to initialize or adopt the
-  configured vault at `~/brain`. Review and approve its preview. It creates
-  `wiki/`, `inbox/`, `.raw/`, `.obsidian/`, `.claude-obsidian.json` and
-  `.gitignore`. The startup hook stays silent until `wiki/hot.md` exists;
-  queries explain when the vault is not ready. If startup context is still
-  absent, check that `~/.claude/settings.json` contains the two
-  `CLAUDE_OBSIDIAN_SESSION_CONTEXT*` values above, then restart Claude Code.
-  The plugin's own doctor is `/claude-obsidian:wiki-lint`; `git -C ~/brain init`
-  is optional local history.
 
 ## Token usage
 
@@ -585,8 +543,8 @@ Best use:
   [Factory](#factory)); its implementer preloads the own `test-first` and
   `verify`, not superpowers'.
 - The official marketplace auto-updates by default and pins superpowers to a
-  commit, so it moves on its own; the third-party ones (ponytail, impeccable,
-  claude-obsidian) don't.
+  commit, so it moves on its own; the third-party ones (ponytail, impeccable)
+  don't.
 - `brainstorming` asks you questions before building; `personal.md` says a
   goal you state is already agreed, so it runs only when you ask.
 - `finishing-a-development-branch` offers a PR; with local git the answer is
@@ -746,6 +704,15 @@ on every tool call (a "fact-forcing gate" blocked the first Bash command of
 each session; a second browser MCP, `chrome-devtools`, next to Playwright).
 Uninstalled on 2026-11-10 (`claude plugin uninstall ecc@ecc`,
 `claude plugin marketplace remove ecc`).
+
+### Removed: claude-obsidian (`claude-obsidian@agricidaniel-claude-obsidian`)
+
+Removed 2026-12-06 with the brain (`~/brain`): its listing cost about 1,700
+tokens in every session and spawn, and it did not pay off. `claude-plugins-sync`
+uninstalls it and its marketplace (`removedPlugins`, `removedMarketplaces` in
+`default.nix`); the jail no longer shares `~/brain`. The vault itself is left
+on disk. To restore, add the plugin, its marketplace and the `CLAUDE_OBSIDIAN_*`
+`env` back (git history) and the rules on it in `personal.md`.
 
 ## References
 

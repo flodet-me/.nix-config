@@ -26,7 +26,7 @@ let
     # a project's .claude files are read by hand (`note`), .opencode's load
     ".claude/agents/`" = ".claude/agents/` or `.opencode/agents/`";
     ".claude/skills/`" = ".claude/skills/` or `.opencode/skills/`";
-    # Codex, the brain (claude-obsidian), superpowers, impeccable and the
+    # Codex, superpowers, impeccable and the
     # `run` skill exist only in Claude Code: their phrases go
     " The user has authorized Claude to consult Codex using the user's OpenAI subscription; this does not require another confirmation." =
       "";
@@ -40,11 +40,6 @@ let
     "up with subagents (`Explore` for code)" = "up yourself (read files, run read-only commands)";
     "Auto memory only for what the repo can't hold; a standing project rule goes into the project's CLAUDE.md instead." =
       "A standing project rule goes into the project's CLAUDE.md.";
-    "open questions, brain drafts, risks" = "open questions, risks";
-    "If the goal smells like a known problem class, `/claude-obsidian:wiki-query quick: <question>` (the brain's hot.md is already in context). " =
-      "";
-    ", relevant brain lessons" = "";
-    ", brain drafts to ingest" = "";
     "(Not the subagent `isolation` option: the factory needs its own branch name and path to resume.) " =
       "";
     "README, `run` skill or code" = "README or code";
@@ -53,8 +48,6 @@ let
     "; in a project that enables impeccable, UI work goes through `/impeccable:impeccable` (keep `\"telemetry\": false` in its `.impeccable/config.json`)" =
       "";
     " and runs impeccable's audit" = "";
-    "the Check command, the project's reserved rules and relevant lessons" =
-      "the Check command and the project's reserved rules"; # brain lessons
     "5. Stop everything you started" = "4. Stop everything you started"; # step 4 was impeccable's
     "with the `debugging` skill" = "with the debugging procedure below";
     # the factory one item and one subagent at a time (ADR 0011)
@@ -68,11 +61,9 @@ let
   # A block that contains the key -> null (dropped) or this block instead.
   blocks = {
     "/consult-codex" = null;
-    "claude-obsidian vault" = null;
-    "~/brain/inbox" = null;
     "superpowers skills, don't invoke them" = null;
     "/impeccable:impeccable audit" = null;
-    "Plugin and hook texts" = null; # ponytail and claude-obsidian are Claude Code plugins
+    "Plugin and hook texts" = null; # ponytail is a Claude Code plugin
   };
 
   # Markdown -> one line per bullet, numbered item or paragraph

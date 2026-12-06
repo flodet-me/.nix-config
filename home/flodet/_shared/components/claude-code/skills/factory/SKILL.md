@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Autonomous software factory. Takes a goal from the user and delivers it as merged, verified code on the local main branch, with the agent owning design, implementation, tests, review and merge. Use when the user states a goal for a project that needs more than one mergeable step ("/factory [goal]", "make it so that ...", "build ..."), or says "continue the factory" / "factory status".
+description: Autonomous software factory. Takes a goal from the user and delivers it as merged, verified code on the local main branch, with the agent owning design, implementation, tests, review and merge. Use only when the user asks for the factory by name ("/factory [goal]", "use the factory"), or says "continue the factory" / "factory status"; any other goal is worked on directly.
 ---
 
 # Factory
@@ -78,9 +78,7 @@ under Assumptions. Nothing open: skip it. Only you edit the goals file.
 
 ## 3. Plan
 
-If the goal smells like a known problem class, `/claude-obsidian:wiki-query quick: <question>` (the brain's hot.md is
-already in context). Split the goal into items: each one concern, mergeable alone, Check-green alone, ordered by
-dependency. Hard-to-reverse choices get an ADR (`Decided by: agent`) inside the item that needs them. Write the items
+Split the goal into items: each one concern, mergeable alone, Check-green alone, ordered by dependency. Hard-to-reverse choices get an ADR (`Decided by: agent`) inside the item that needs them. Write the items
 into the table and commit it.
 
 ## 4. Build an item
@@ -98,7 +96,7 @@ git worktree list --porcelain | grep -qxF "worktree $wt" \
 
 (Not the subagent `isolation` option: the factory needs its own branch name and path to resume.) Spawn `implementer`
 with: worktree path, goal id, item, acceptance criteria, the files and docs that matter, the Check command, the
-reserved rules, relevant brain lessons; for an item that changes UI, the project's `UI:` line (or what the UI is, how to
+reserved rules; for an item that changes UI, the project's `UI:` line (or what the UI is, how to
 start it and the driver) and the captures directory `$logs/<item>-ux/`. For a resumed branch add
 `git -C "$wt" log --oneline main..HEAD`.
 
@@ -147,16 +145,13 @@ is removed from `docs/goals.md` in that commit (git history keeps it), so the fi
 Stop early and report when: a step needs the user (the personal rules' "ask me only about", or reserved), two items
 in a row end blocked, or the same Gate failure returns after a fix.
 
-Lessons that outlive the goal (a pattern, a pitfall, a tool lesson): one draft each in `~/brain/inbox/` (personal
-rules, "Knowledge").
-
 Final message, nothing else:
 
 - Goal: done / blocked, each Accept line with its evidence (command and result).
 - Merged: commits, one line each.
 - Screenshots: `$logs/<item>-ux/` of each UI item.
 - Decided by you: assumptions and ADRs, linked.
-- For the user: questions, items waiting for a human, ready-to-merge items, brain drafts to ingest.
+- For the user: questions, items waiting for a human, ready-to-merge items.
 - Risks and what was not checked.
 
 `continue the factory`: read the goals file, resume the first open goal at its first open item; existing

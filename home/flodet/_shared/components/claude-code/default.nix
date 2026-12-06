@@ -18,7 +18,6 @@ let
   marketplaces = {
     ponytail = "DietrichGebert/ponytail";
     impeccable = "pbakaus/impeccable";
-    agricidaniel-claude-obsidian = "AgriciDaniel/claude-obsidian";
     frontend-slides = "zarazhangrui/frontend-slides";
   };
 
@@ -27,7 +26,6 @@ let
   # only: nothing that needs an online service or subscription at runtime.
   plugins = [
     "ponytail@ponytail" # smallest change, review
-    "claude-obsidian@agricidaniel-claude-obsidian" # the shared brain: ~/brain, see `brain` below
     "frontend-slides@frontend-slides"
   ];
 
@@ -48,6 +46,11 @@ let
     "typescript-lsp@claude-plugins-official"
     "csharp-lsp@claude-plugins-official"
   ];
+
+  # Once declared, now dropped: the sync uninstalls them where still present
+  # (removing a declaration alone leaves the plugin and its marketplace on disk).
+  removedPlugins = [ "claude-obsidian@agricidaniel-claude-obsidian" ];
+  removedMarketplaces = [ "agricidaniel-claude-obsidian" ];
 
   # Non-sensitive plugin options (what /plugin configure stores).
   pluginConfigs = {
@@ -127,19 +130,10 @@ let
     '';
   };
 
-  # Cross-project knowledge: one Obsidian vault, separate from the personal
-  # notes vault, used by claude-obsidian from every project.
-  brain = "${config.home.homeDirectory}/brain";
   settings = lib.importJSON ./settings.json;
 
   # Everything the activation merges into ~/.claude/settings.json.
   managed = settings // {
-    env = settings.env // {
-      CLAUDE_OBSIDIAN_VAULT = brain; # skills write here from any project
-      CLAUDE_OBSIDIAN_SESSION_CONTEXT = "1"; # inject the vault's bounded wiki/hot.md at session start, /clear, compaction
-      # Explicit consent is required because ~/brain is outside project roots.
-      CLAUDE_OBSIDIAN_SESSION_CONTEXT_VAULT = brain;
-    };
     extraKnownMarketplaces = lib.mapAttrs (_: repo: {
       source = {
         source = "github";
@@ -193,6 +187,16 @@ let
       try mkdir -p "$HOME/.claude"
       [ -e "$HOME/.claude/ponytail-statusline.sh" ] || try touch "$HOME/.claude/ponytail-statusline.sh"
 
+      ${lib.concatMapStrings (p: ''
+        if claude plugin list 2>/dev/null | grep -qF ${lib.escapeShellArg p}; then
+          try claude plugin uninstall -s user ${p}
+        fi
+      '') removedPlugins}
+      ${lib.concatMapStrings (m: ''
+        if claude plugin marketplace list 2>/dev/null | grep -qxF ${lib.escapeShellArg "  ❯ ${m}"}; then
+          try claude plugin marketplace remove ${m}
+        fi
+      '') removedMarketplaces}
       ${lib.concatMapStrings (repo: ''
         try claude plugin marketplace add ${repo}
       '') (lib.attrValues marketplaces)}

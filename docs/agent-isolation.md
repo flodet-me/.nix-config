@@ -9,14 +9,13 @@ An agent session (Claude Code, Codex, and everything they start: builds,
 tests, `build.rs`, npm/MSBuild scripts, language servers) works on one
 repository and sees only what that needs:
 
-| Allowed                                                                      | Hidden                                            |
-| ---------------------------------------------------------------------------- | ------------------------------------------------- |
-| the repository (read-write)                                                  | `~/Nextcloud`, `~/Documents`, `~/Pictures`, ...   |
-| `~/brain` (read; `inbox/` writable)                                          | other repositories                                |
-| `/nix/store`, the Nix daemon, its own caches                                 | `~/.ssh`, `~/.gnupg`, gpg-agent, YubiKey          |
-| the Claude and Codex login; their config read-only (`~/.claude`, `~/.codex`) | GNOME keyring / Secret Service, browser profiles  |
-| network (model API, caches, registries)                                      | session D-Bus, `systemd --user`, Nextcloud client |
-| `/dev/kvm`: QEMU VMs incl. Windows (winvm)                                   | `/run/secrets`, Docker and libvirt system sockets |
+| Allowed                                                                      | Hidden                                                         |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| the repository (read-write)                                                  | `~/Nextcloud`, `~/Documents`, `~/Pictures`, other repositories |
+| `/nix/store`, the Nix daemon, its own caches                                 | `~/.ssh`, `~/.gnupg`, gpg-agent, YubiKey                       |
+| the Claude and Codex login; their config read-only (`~/.claude`, `~/.codex`) | GNOME keyring / Secret Service, browser profiles               |
+| network (model API, caches, registries)                                      | session D-Bus, `systemd --user`, Nextcloud client              |
+| `/dev/kvm`: QEMU VMs incl. Windows (winvm)                                   | `/run/secrets`, Docker and libvirt system sockets              |
 
 ## Why today's setup is not a boundary
 
@@ -91,10 +90,10 @@ outside it.
    `claude`, `codex`, `nvim` are started from that shell.
    - `--unshare-all --die-with-parent --new-session`, `--tmpfs /home`, own
      `/proc`, `/dev`, `/tmp`.
-   - Read-only: `/nix`, `/etc`, `/run/current-system`, `~/brain`, and the
+   - Read-only: `/nix`, `/etc`, `/run/current-system`, and the
      Nix-made dotfiles the shell and editor need (`~/.zshrc`,
      `~/.config/{nvim,git,direnv}`, `~/.local/share/nvim/site`).
-   - Read-write: the repository, `~/brain/inbox`, the Nix daemon socket,
+   - Read-write: the repository, the Nix daemon socket,
      `/dev/kvm`, a per-repository jail home (`~/.local/share/jails/<repo>`:
      shell history, nvim state and `:trust` list, direnv allow list) and its
      own caches (`~/.cache/jails/<repo>` as its `~/.cache`, outside the

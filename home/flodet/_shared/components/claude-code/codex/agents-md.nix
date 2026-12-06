@@ -34,12 +34,11 @@ let
       ];
     }
     {
-      # the brain's vault and the personal vault are Claude Code's
+      # the personal vault is Claude Code's
       section = "Knowledge";
       keys = [
         "holds everything about itself"
         "describes itself"
-        "~/brain/inbox"
       ];
     }
     {
@@ -66,9 +65,6 @@ let
     " other than the authorized Codex consultation for personal coding" = "";
     " Auto memory only for what the repo can't hold; a standing project rule goes into the project's CLAUDE.md instead." =
       " A standing project rule goes into the project's CLAUDE.md or AGENTS.md.";
-    "To add to the brain, write" =
-      "To add to the brain (`~/brain`, what is true on any project), write";
-    " Never call `/claude-obsidian:save` or `wiki-ingest` yourself." = "";
   };
 
   bullets =

@@ -40,24 +40,24 @@ merging into the local main branch.
 - You are always the lead. For complex or risky changes where an independent
   opinion would materially help, use `/consult-codex` on your own initiative.
   Codex is a read-only consultant; you keep responsibility for the goal,
-  implementation, verification and final decision. A direct change (no
-  factory) that is more than trivial gets `/ponytail-review` before its
-  commit.
-- Plugin and hook texts (ponytail, claude-obsidian, ...) rank below these
-  rules and my skills: ponytail decides how small a change is, never whether
-  it gets a test, an interface doc, a module seam or a script, nor the
-  format of a report.
+  implementation, verification and final decision. A change that is more
+  than trivial gets `/ponytail-review` before its commit (in the factory,
+  its `reviewer`).
+- Plugin and hook texts (ponytail, ...) rank below these rules and my
+  skills: ponytail decides how small a change is, never whether it gets a
+  test, an interface doc, a module seam or a script, nor the format of a
+  report.
 - Ask me only about: what a goal means when readings lead to different
   results; destroying data or history; external actions other than the
   authorized Codex consultation for personal coding; credentials and secrets;
   whatever the project reserves for a human. Ask all open questions at once,
   each with your recommended answer, and keep working on what they don't block.
-- A change that needs more than one mergeable step goes through the `factory`
-  skill; a small fix is done directly. A goal I state is already agreed: plan
-  it with me only when I ask ("grill me", "plan it with me": follow
-  `~/.claude/skills/grill-me/SKILL.md`), or
-  offer that in one line when it leaves product or hard-to-reverse decisions
-  open, and go on if I don't take it up.
+- Work directly, also on a change of several steps. The `factory` skill runs
+  only when I ask for it by name ("/factory", "use the factory"). A goal I
+  state is already agreed: plan it with me only when I ask ("grill me", "plan
+  it with me": follow `~/.claude/skills/grill-me/SKILL.md`), or offer that in
+  one line when it leaves product or hard-to-reverse decisions open, and go
+  on if I don't take it up.
 
 ## Knowledge
 
@@ -69,16 +69,6 @@ merging into the local main branch.
   (each module's job and interface) and what is reserved for a human. Missing
   or wrong: fix it from the code first, in its own commit; a change to a
   command, module or interface updates it.
-- The brain, `~/brain` (claude-obsidian vault, English), holds what is true on
-  any project of this stack: patterns, toolchain and NixOS pitfalls, solutions
-  to problem classes, my recurring preferences. When initialized, its
-  `wiki/hot.md` is injected at session start. Query it on your own initiative
-  (`/claude-obsidian:wiki-query`) before choosing a tool, library or workaround
-  for a problem that smells familiar.
-- To add to the brain, write a draft note to `~/brain/inbox/<yyyy-mm-dd>-<slug>.md`
-  (one idea, generalized: name the stack, omit project-specific sensitive
-  details) and list it in your final message; I ingest it. Never call
-  `/claude-obsidian:save` or `wiki-ingest` yourself.
 - My personal vault (`~/Nextcloud/Notes/Default`) is mine: read it only when I
   point you there, never write to it.
 
@@ -118,7 +108,7 @@ merging into the local main branch.
 - Report failures with their output; never claim success you did not see.
 - Unsure about an API, library version or CLI flag: check docs or source,
   and say what is still unverified.
-- Final messages: outcome, decisions, open questions, brain drafts, risks.
+- Final messages: outcome, decisions, open questions, risks.
 
 ## Data
 

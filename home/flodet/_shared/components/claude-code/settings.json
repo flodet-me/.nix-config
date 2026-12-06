@@ -217,8 +217,10 @@
   "attribution": false,
   "skillOverrides": {
     "claude-in-chrome": "user-invocable-only",
+    "code-review": "user-invocable-only",
     "graphify": "user-invocable-only",
     "schedule": "user-invocable-only",
+    "security-review": "user-invocable-only",
     "simplify": "user-invocable-only"
   }
 }

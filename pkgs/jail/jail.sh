@@ -197,7 +197,7 @@ bind_path() {
   }
   # keys, logins, transcripts; with rw also what your host session runs or loads
   local sensitive=(.ssh .gnupg .claude .codex .claude.json .local/share/keyrings .password-store) ro_only=()
-  [ "$2" = ro ] || ro_only=(.config .local/state .local/bin .local/share/uv brain)
+  [ "$2" = ro ] || ro_only=(.config .local/state .local/bin .local/share/uv)
   for x in "${sensitive[@]}" "${ro_only[@]}"; do
     if within "$p" "$HOME/$x" || within "$HOME/$x" "$p"; then
       echo "overlaps $HOME/$x$([[ " ${ro_only[*]} " != *" $x "* ]] || echo " (ro only)")"
@@ -772,8 +772,6 @@ args=(
 )
 # same path inside, only if it exists
 bind() { [ -e "$2" ] && args+=("$1" "$2" "$2") || true; }
-bind --ro-bind "$HOME/brain"
-bind --bind "$HOME/brain/inbox"
 # ~/.claude, ~/.codex: the jail's own directories, so state, temp files
 # and new names stay in the jail; host entries on top (see the patterns).
 host_entries() {
