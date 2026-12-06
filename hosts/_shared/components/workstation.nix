@@ -16,6 +16,7 @@
     ./cli-defaults.nix
     ./git.nix
     ./yubikey-gpg.nix
+    ./ausweisapp.nix
     ./firmware-updates.nix
     ./workstation-health.nix
     ./libvirt.nix
