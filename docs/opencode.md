@@ -83,7 +83,7 @@ is a wrapper (`wrapper.nix`) that sets them:
 
 The factory works under opencode as under Claude Code, from the same facts:
 `from-claude.nix` generates opencode's files from Claude Code's
-(`home/flodet/_shared/components/claude-code`), rendered for a small local model:
+(`home/flodet/_shared/components/claude-code`), rendered for a small model:
 what exists only in Claude Code is removed, and numbered procedures are
 added ([ADR 0011](adr/0011-opencode-qwen-rendering.md)). To change an agent,
 the factory skill or the rules, edit the Claude Code file; the next switch
@@ -460,7 +460,8 @@ MCP: Playwright from nixpkgs, as for Claude Code (`mcp.servers.playwright`).
 
 ## What still leaves the machine
 
-Nothing by itself: the flake check proves it for `opencode models` and
+Nothing by itself besides the prompts and files a session sends to the Qwen
+server, wherever its address points: the flake check proves it for `opencode models` and
 `opencode run` (the TUI is not covered), with the home-manager config and the
 portable copy.
 What can, only when used: `webfetch` (asks), the shell

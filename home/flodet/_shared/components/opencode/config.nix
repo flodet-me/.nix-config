@@ -168,7 +168,7 @@ let
       # the wrapper sets a default and the portable copy has the literal URL
       settings = {
         baseURL = if portable then url else "{env:${urlVar}}";
-        # a cold 65536-token prompt with partial offload takes minutes before
+        # a slow server can take minutes on a cold 65536-token prompt before
         # the first byte (estimate); opencode's default is 300000 ms
         # (core/src/provider.ts); between chunks it waits 900000
         headerTimeout = 1800000;
