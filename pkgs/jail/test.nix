@@ -446,7 +446,7 @@
         assert "pong from the fake server" in out, out
         new = f"tail -n +{before + 1} {fake}/requests.jsonl"
         alice(f"{new} | jq -se 'map(select(.method == \"POST\" and .path == \"/v1/chat/completions\""
-              f" and .host == \"127.0.0.1:8080\" and .body.model == \"qwen3.8-27b\")) | length > 0'")
+              f" and .host == \"127.0.0.1:8080\" and .body.model == \"qwen4-35b-a3b\")) | length > 0'")
         # with the personal rules and the jail's lines
         alice(f"{new} | grep -q '# How I work' && {new} | grep -q 'you are in a repository jail'")
         # the policies hold: git push is blocked

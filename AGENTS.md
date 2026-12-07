@@ -31,7 +31,7 @@ claude-plugins-sync                        # install declared Claude Code plugin
 agents-context [--session FILE]            # what enters the agents' context per plugin, session and spawn (docs/agents.md)
 
 # On the workstations' PATH (home-manager)
-opencode                                   # second coding agent on Qwen3.8-27B via a local llama-server (theory, untested; docs/opencode.md)
+opencode                                   # second coding agent on Qwen4-35B-A3B via a local llama-server (theory, untested; docs/opencode.md)
 winvm help                                 # Windows test VMs on QEMU/KVM (pkgs/winvm/README.md); data in WINVM_HOME
 ux-drive --help                            # a TUI or CLI in tmux, a desktop app in a headless cage, for the ux-reviewer agent (pkgs/ux-drive)
 ```

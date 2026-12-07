@@ -112,7 +112,7 @@
             import ./pkgs { inherit pkgs; }
             // import ./scripts { inherit pkgs; }
             // {
-              # opencode's config for any system (docs/opencode.md, "Local Qwen 3.8")
+              # opencode's config for any system (docs/opencode.md, "Local Qwen 4")
               opencode-portable = pkgs.callPackage ./home/flodet/_shared/components/opencode/portable.nix { };
             }
           ))

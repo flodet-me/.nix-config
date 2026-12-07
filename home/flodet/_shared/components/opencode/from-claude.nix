@@ -1,5 +1,5 @@
 # opencode's agents, factory skill and global rules, generated from Claude
-# Code's files (../claude-code): one set of facts, rendered for a 27B model
+# Code's files (../claude-code): one set of facts, rendered for a small local model
 # (docs/opencode.md, "Agents and skills"; ADR 0011).
 # Inputs: `lib`; `model`, the opencode model id the agents run on.
 # Output: { agents.<name> = text; skills.<name> = text; rules = text;

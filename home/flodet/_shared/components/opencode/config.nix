@@ -18,26 +18,27 @@
   playwright ? null,
 }:
 let
-  # llama-server on loopback (docs/opencode.md, "Local Qwen 3.8"); its
+  # llama-server on loopback (docs/opencode.md, "Local Qwen 4"); its
   # `--alias` is the model id it answers in /v1/models
   url = "http://127.0.0.1:8080/v1";
   urlVar = "QWEN_BASE_URL";
-  modelId = "qwen3.8-27b";
+  modelId = "qwen4-35b-a3b";
   active = "qwen/${modelId}";
   # Assumed, not sourced: the context the server runs (llama-server's
-  # `--ctx-size` in docs/opencode.md must be at least this); a 27B model on
-  # one consumer GPU serves less than the model's maximum.
+  # `--ctx-size` in docs/opencode.md must be at least this); far below the
+  # model's 1M, as prompt processing on a consumer GPU with the experts in
+  # system RAM is the limit, not the cache.
   # opencode 2.3 compacts at context - max(15%, 16000) tokens (read from its
   # bundled code, not tried) and asks each step for at most `output` tokens,
   # less when the context has less room (session/model-request.ts,
   # outputLimit). Reasoning counts against `output`: a write-up saw 8192
   # used up by thinking alone, so 32768.
   # checks.opencode keeps the generated rules, largest agent and factory
-  # skill within a fifth of it (docs/opencode.md, "Local Qwen 3.8"; ADR 0011).
+  # skill within a fifth of it (docs/opencode.md, "Local Qwen 4"; ADR 0011).
   context = 65536;
   output = 32768;
   qwenModel = {
-    name = "Qwen3.8 27B";
+    name = "Qwen4 35B-A3B";
     limit = { inherit context output; };
     capabilities = {
       tools = true;
@@ -262,7 +263,7 @@ let
       ];
   }
   # Playwright from nixpkgs, with its own browsers (as for Claude Code); none
-  # in the portable copy (docs/opencode.md, "Local Qwen 3.8")
+  # in the portable copy (docs/opencode.md, "Local Qwen 4")
   // lib.optionalAttrs (!portable) {
     mcp.servers.playwright = {
       type = "local";

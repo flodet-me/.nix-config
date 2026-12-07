@@ -71,7 +71,7 @@ context.
 
 ## The three harnesses side by side
 
-| Loads                      | Claude Code (2.1.329)                                                                   | Codex (0.171.0)                                        | opencode (Qwen3.8-27B)                                                     |
+| Loads                      | Claude Code (2.1.329)                                                                   | Codex (0.171.0)                                        | opencode (Qwen4-35B-A3B)                                                   |
 | -------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------- |
 | Global rules               | `~/.claude/CLAUDE.md` 227 (graphify), `rules/personal.md` 4,742, `rules/jail.md` 502    | `~/.codex/AGENTS.md`: 3,306 generated (1,847 deployed) | `opencode/AGENTS.md` 8,502 (personal + machine + jail + a 1.6 KB note)     |
 | Project rules              | project `CLAUDE.md` + its `@AGENTS.md` (here 1,459 + 8,265), `MEMORY.md` 136            | project `AGENTS.md`                                    | project `AGENTS.md` only; the note tells it to read `CLAUDE.md`            |

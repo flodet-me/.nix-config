@@ -4,7 +4,7 @@
   pkgs,
   ...
 }:
-# opencode, a second coding agent next to Claude Code, on Qwen3.8-27B served
+# opencode, a second coding agent next to Claude Code, on Qwen4-35B-A3B served
 # by a local llama-server (docs/opencode.md, ADR 0009 and 0013; its rules and
 # agents: ADR 0011). Nix owns its global config: read-only links in
 # ~/.config/opencode (the directory itself stays opencode's; agents/ and

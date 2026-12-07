@@ -4,6 +4,8 @@
 - Date: 2026-12-01
 - Decided by: agent
 - Replaces the server assumption of [ADR 0009](0009-opencode-second-harness.md)
+- Its model (Qwen3.8-27B) and llama.cpp build are replaced by
+  [ADR 0014](0014-opencode-qwen4.md)
 
 ## Context
 
@@ -35,7 +37,7 @@ any opencode.
 Option 2. opencode's one provider `qwen` is `http://127.0.0.1:8080/v1` with
 the model id `qwen3.8-27b` (llama-server's `--alias`); the documented command,
 the pinned GGUF revision and a quantization per memory size are in
-[opencode.md](../opencode.md#local-qwen-38-theory-untested). The home-manager
+[opencode.md](../opencode.md#local-qwen-4-theory-untested). The home-manager
 config reads the address from `QWEN_BASE_URL` (opencode's `{env:}`), which
 the wrapper defaults, so another address needs no Nix. `config.nix` holds
 every setting once; home-manager links its files, and

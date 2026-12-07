@@ -20,7 +20,7 @@ fail() {
 }
 # llama-server's address as docs/opencode.md runs it, and the id its --alias gives the model
 default=http://127.0.0.1:8080/v1
-provider=qwen model=qwen3.8-27b
+provider=qwen model=qwen4-35b-a3b
 active=$provider/$model
 case $mode in
   home) address='{env:QWEN_BASE_URL}' ;;
@@ -36,7 +36,7 @@ echo "==> the config ($mode): address, model, title model, schema"
 [ "$(jq -c '[.policies[] | select(.action == "provider.use") | [.resource, .effect]]' "$config")" = \
   '[["*","deny"],["qwen","allow"]]' ] || fail "provider policies"
 [ "$(jq -c '[.providers[] | .env // empty]' "$config")" = '[]' ] || fail "a provider reads a key"
-# llama-server's dialect and a slow first prompt (docs/opencode.md, "Local Qwen 3.8")
+# llama-server's dialect and a slow first prompt (docs/opencode.md, "Local Qwen 4")
 kwargs='{"enable_thinking":true,"reasoning_effort":"low","preserve_thinking":false}'
 jq -e --arg m "$model" --argjson k "$kwargs" '.providers.qwen as $p | $p.models[$m] as $q |
   $q.capabilities.input == ["text"] and $q.capabilities.output == ["text"] and
@@ -329,7 +329,7 @@ extra=$(diff <(cd -P "$tree" && find -L . | sort) <(cd "$XDG_CONFIG_HOME/opencod
 server_log=$XDG_DATA_HOME/opencode/log/opencode.log
 grep -q 'location services booted' "$server_log" || fail "no server log at $server_log"
 # the service connects MCP servers in the background, maybe after the run;
-# the portable copy has none (docs/opencode.md, "Local Qwen 3.8")
+# the portable copy has none (docs/opencode.md, "Local Qwen 4")
 for _ in $(seq 60); do
   if [ "$mode" = portable ]; then break; fi
   if grep -q 'mcp connected" server=playwright' "$server_log"; then break; fi
