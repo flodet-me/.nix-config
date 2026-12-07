@@ -69,7 +69,9 @@ in
     veracrypt
     bitwarden-desktop # Firefox extension: firefox.nix
 
-    jetbrains.rider
+    # jetbrains.rider: removed while nixpkgs marks 2026.2.4 insecure (bundled
+    # .NET, CVE-2026-111497) and cannot package 2026.3
+    # (github.com/NixOS/nixpkgs/issues/590447); add back once it ships a fix
 
     # API client (HTTP, gRPC); collections are plain files that go in git
     bruno
