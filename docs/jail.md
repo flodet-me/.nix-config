@@ -115,6 +115,12 @@ private server: the shared jail and its one-offs would otherwise stop each
 other's); the model server must be reachable as outbound traffic, not on
 the host's loopback. Details: [opencode.md](opencode.md#in-a-jail).
 
+pi: its `~/.pi/agent/models.json` and `settings.json` are home-manager
+files, linked into the jail home like the others; its sessions stay there.
+No jail lines in its context and no permission system, so the jail is its
+only boundary; the same Qwen address rule as opencode
+([pi.md](pi.md#in-a-jail), not covered by the jail VM test).
+
 The three agents carry a few lines for jails (`~/.claude/rules/jail.md`, the
 end of `~/.codex/AGENTS.md` and of `~/.config/opencode/AGENTS.md`, from `home/flodet/_shared/components/claude-code/`):
 when a port or a path outside the repository is unreachable and `$JAIL` is
@@ -570,7 +576,7 @@ variable and `home.sessionPath`; the jail's `~/.cache` is in
 `.cache` in the jail home, and an old cache in the jail home stays, unused, with one
 message; codex inside reports `danger-full-access` (`codex debug
 prompt-input`, the host's default outside) and `codex features list` works
-there; opencode inside answers from a fake llama-server it starts in the
+there; opencode inside answers from a fake Qwen server it starts in the
 jail at `127.0.0.1:8080` (the generated config's `{env:QWEN_BASE_URL}` and
 the wrapper's default), cannot write, remove or rename its
 config, starts no background service, blocks a `git push` tool call, keeps

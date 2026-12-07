@@ -2,13 +2,13 @@
 
 [opencode](https://opencode.ai) (nixpkgs `opencode`, 2.3 in the locked
 nixpkgs) is a second coding agent next to Claude Code: it works on its own,
-on one model, Qwen4-35B-A3B served by llama.cpp's `llama-server` on the same
-machine ([Local Qwen 4](#local-qwen-4-theory-untested), untested theory).
+on one model, Qwen4-35B-A3B from an OpenAI-compatible server that this
+repository does not run ([The Qwen server](#the-qwen-server)).
 Its config also comes as a portable copy for Linux, macOS and Windows
 (`packages.opencode-portable`). Why this agent and this setup:
-[ADR 0009](adr/0009-opencode-second-harness.md); the local server and the
-portable copy: [ADR 0013](adr/0013-opencode-local-llama-server.md); Qwen4
-and its llama.cpp: [ADR 0014](adr/0014-opencode-qwen4.md).
+[ADR 0009](adr/0009-opencode-second-harness.md); the portable copy:
+[ADR 0013](adr/0013-opencode-local-llama-server.md); Qwen4, client only:
+[ADR 0014](adr/0014-opencode-qwen4.md).
 
 Module: `home/flodet/_shared/components/opencode` (workstations, imported
 next to claude-code in `home/flodet/_shared/desktop.nix`).
@@ -76,7 +76,7 @@ is a wrapper (`wrapper.nix`) that sets them:
 | `OPENCODE_DISABLE_CLAUDE_CODE=1`             | no skills from `~/.claude` or a project's `.claude`                                                                                                                                                                                 |
 | `OPENCODE_DISABLE_FREE_MODELS=1`             | no hosted free models                                                                                                                                                                                                               |
 | `OPENCODE_DISABLE_AUTOUPDATE=true`           | set by nixpkgs' own wrapper: no update check                                                                                                                                                                                        |
-| `QWEN_BASE_URL`, a default only              | the Qwen server's address, `http://127.0.0.1:8080/v1` unless the shell sets another ([Local Qwen 4](#the-address-and-the-model))                                                                                                    |
+| `QWEN_BASE_URL`, a default only              | the Qwen server's address, `http://127.0.0.1:8080/v1` unless the shell sets another ([The Qwen server](#the-address-and-the-model))                                                                                                 |
 | `GIT_*` of `claude-code/settings.json` `env` | every opencode session (TUI, `!` commands, `run`, the background service) commits as the agent, unsigned (`Merge Goblin`, `commit.gpgsign=false`), as Claude Code does; a running service takes it after `opencode service restart` |
 
 ## Agents and skills
@@ -197,24 +197,35 @@ skills (an agent override, a skill the `## Factory` Skills line names) are not
 loaded (`OPENCODE_DISABLE_CLAUDE_CODE`): the note tells the agent to read such
 a file and follow it, and to pass an override's text to the subagent.
 
-## Local Qwen 4 (theory, untested)
+## The Qwen server
 
-Nothing in this section was run with the model: no model was downloaded, no
-real session tried (G-24: the user reports later). The server was started
-once on the GGUF's real header over zero weights (the first 32 MiB of each
-file, the rest sparse): that proves the llama.cpp version, the flags, the
-chat template and the memory the cache takes, not a single answer. Every size and
-speed is an estimate; `checks.opencode` only proves opencode's side against a
-fake server.
+This repository holds only the clients (opencode here, [pi](pi.md) next to
+it): no model, inference server or hosting is installed or described here.
+They need an OpenAI-compatible server for Qwen4-35B-A3B somewhere they can
+reach; nothing here was tried against a real one. `checks.opencode` proves
+opencode's side against a fake server that answers in llama.cpp's
+`llama-server` dialect. What the server must do:
+
+- answer the model id `qwen4-35b-a3b` in `/v1/models` and on
+  `/v1/chat/completions`, without an API key;
+- run at least the configured context (65536 tokens) in one slot;
+- render requests with the model's own chat template, which reads
+  `chat_template_kwargs` (below), and turn Qwen's `<tool_call>` output into
+  OpenAI tool calls;
+- stream the thinking separately as `reasoning_content`, not as `<think>`
+  text in the answer;
+- take `max_tokens` and the sampling fields `top_k` and `min_p`.
+
+Its address, model id and context are in one file for both clients,
+`home/flodet/_shared/components/qwen-server.nix`.
 
 ### The address and the model
 
-opencode's only provider, `qwen`, is llama.cpp's `llama-server` on the same
-machine, `http://127.0.0.1:8080/v1` (`url` in `config.nix`, the one place it
-is set). The model id is `qwen4-35b-a3b`, which `llama-server --alias
-qwen4-35b-a3b` answers in `/v1/models`; opencode's model is
-`qwen/qwen4-35b-a3b`, for sessions, titles (`agents.title`) and the agents. No
-API key.
+opencode's only provider, `qwen`, defaults to `http://127.0.0.1:8080/v1`
+(`url` in `qwen-server.nix`, the one place it is set). The model id is
+`qwen4-35b-a3b`; the server must answer it in `/v1/models`. opencode's
+model is `qwen/qwen4-35b-a3b`, for sessions, titles (`agents.title`) and
+the agents. No API key.
 
 The home-manager config reads the address from `QWEN_BASE_URL`
 (`"baseURL": "{env:QWEN_BASE_URL}"`: opencode 2.3 substitutes `{env:NAME}`
@@ -240,7 +251,7 @@ What opencode sends (read from opencode 2.3's source, asserted by
   `chat_template_kwargs: {"enable_thinking": true, "reasoning_effort": "low",
 "preserve_thinking": false}` (the model's `body` in `config.nix`, merged
   into each request body, `core/src/model-resolver.ts:303`), switches of the
-  GGUF's own chat template. Off is `enable_thinking: false` with
+  model's own chat template. Off is `enable_thinking: false` with
   `reasoning_effort: "off"` there (the template raises an error on `false`
   with `low`), and the card's non-thinking sampling.
 - **Earlier turns' thinking dropped**: opencode sends each assistant turn's
@@ -248,11 +259,7 @@ What opencode sends (read from opencode 2.3's source, asserted by
   `preserve_thinking: false` the template renders it only for the turns
   after the last user message (the current tool loop; tool results do not
   count as one) and drops it from older ones, so old thinking does not fill
-  the 65536 context. Unset, the template keeps all of it. llama-server's
-  `--reasoning-preserve` (default on) sets the same template switch to true
-  before a request's kwargs, which then win (`common/chat.cpp`, v1.1.1);
-  the command below also passes `--no-reasoning-preserve`, so a
-  client without the kwarg gets the same.
+  the 65536 context. Unset, the template keeps all of it.
 - **No thinking variants**: `capabilities.reasoning` is `{supported: true}`
   with no `effort` list, so opencode 2.3 makes no variants
   (`core/src/variant.ts`, `config/plugin/provider.ts`) and the TUI offers
@@ -265,21 +272,21 @@ What opencode sends (read from opencode 2.3's source, asserted by
 - **Sampling** from the model card for thinking: `temperature` 1.0, `top_p`
   0.95, `top_k` 20, `min_p` 0, in the same `body`; opencode sends no
   temperature of its own.
-- **Reasoning**: llama-server's `--reasoning-format deepseek` streams the
-  thinking as `reasoning_content`, which opencode reads
+- **Reasoning**: the server streams the thinking as `reasoning_content`,
+  which opencode reads
   (`compatibility.reasoningField`) and sends back with the assistant's turns.
 - **`max_tokens`** (`compatibility.maxTokensField`; opencode would send
   `max_completion_tokens` to a server it does not know): at most `output`,
   32768, less when the context has less room. Thinking counts against it (a
   write-up saw 8192 used up by thinking, opencode then ended without an
-  answer); `--reasoning-budget 8192` on the server caps the thinking.
+  answer); a thinking budget on the server, if it has one, caps it.
 - **Text only** (`capabilities.input`): opencode tells the model it cannot
-  read an image instead of sending one (the server runs `--no-mmproj`).
+  read an image instead of sending one.
 - **Timeouts**: `headerTimeout` 1800000 ms (default 300000) for a cold long
   prompt; between stream chunks opencode waits 900000 ms by default.
 
 The context in the config, `context` in `config.nix`, is an assumption:
-65536 tokens; llama-server's `--ctx-size` must be at least that. opencode
+65536 tokens; the server's context must be at least that. opencode
 (2.3, read from its bundled code, not tried) compacts a session at `context`
 minus the larger of 15% and 16000 tokens, and asks for at most the room left,
 so a prompt at that size still gets a reply of about 15000 tokens. `checks.opencode`
@@ -288,137 +295,6 @@ bytes / 3 as tokens (conservative), within a fifth of `context`, which leaves
 the rest for opencode's own prompt and tools and the work. grill-me is not
 added: it loads with the factory, in a session that holds no agent, and the
 check keeps it smaller than the largest agent.
-
-### The model file
-
-[unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF)
-at revision `400b9113d44de8dfb8541a690aebbeaf8f597d3b` (sizes and sha256
-from the Hub's API at that revision; sizes in GB of 10^9 bytes). Each
-quantization is two files in its own folder: `…-00001-of-00002.gguf`, the
-model, and `…-00002-of-00002.gguf`, the n-gram table (11.5 GB, the same file
-for every quantization below). The model is a mixture of experts: 3B of its
-35B parameters work per token, so the server keeps the experts that do not
-fit on the GPU in system RAM (`--fit`, below), where each token reads only
-the few it routes to. The n-gram table is read from disk as needed (llama.cpp's
-`--lazy-mode auto`: the log says "lazy read enabled"), not held in memory.
-Pick by GPU memory plus the system RAM free for the model (Apple: the
-unified memory). On top comes about 1 GiB for 65536 tokens of context, as
-loaded: KV cache 680 MiB (only 10 of its 40 layers keep one, 2 KV heads of
-256, `q8_0`), the sparse-attention indexer 170 MiB, the recurrent state
-63 MiB, plus the compute buffer. Every fit below is an **estimate**:
-
-| GPU + free RAM (estimate)                    | Folder and first file (`Qwen4-35B-A3B-…`) | Size    | sha256 of the first file                                           |
-| -------------------------------------------- | ----------------------------------------- | ------- | ------------------------------------------------------------------ |
-| 16 GB, tight                                 | `UD-IQ2_XXS/…-UD-IQ2_XXS-00001-of-00002`  | 11.9 GB | `a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b` |
-| 24 GB                                        | `UD-Q3_K_XL/…-UD-Q3_K_XL-00001-of-00002`  | 19.4 GB | `8f74f0d5a9dda914c5dc2046249002d529cdbb84155559514921779d68b61810` |
-| 32 GB, a 48 GB Mac                           | `UD-Q4_K_XL/…-UD-Q4_K_XL-00001-of-00002`  | 24.7 GB | `df7f699db92f4950ec820c89925eb40d912ea6a4c3f0388610b37ffe8a9421e6` |
-| 8 GB GPU + 32 GB RAM (the desktop, RTX 3070) | `UD-Q3_K_XL`, experts in RAM              | 19.4 GB | as above: **unmeasured**                                           |
-| every row: the second file                   | `…-00002-of-00002`                        | 11.5 GB | `419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4` |
-
-The desktop: the server puts what is not an expert (attention, shared
-experts, embeddings) and as many experts as fit on the 8 GB card and the
-rest in RAM; with the desktop session running, about 20 to 23 GB of its 31 GiB
-are free, so `UD-Q4_K_XL` would be tight. `--cache-ram 0` keeps
-llama-server's prompt cache (up to 8192 MiB of RAM by default) from
-competing with the experts. Speed is **unmeasured**.
-
-```sh
-rev=400b9113d44de8dfb8541a690aebbeaf8f597d3b q=UD-Q4_K_XL
-for n in 1 2; do
-  f=Qwen4-35B-A3B-$q-0000$n-of-00002.gguf
-  curl -L -o "$f" "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/$rev/$q/$f"
-done
-sha256sum Qwen4-35B-A3B-$q-*.gguf   # macOS: shasum -a 256; Windows: Get-FileHash (PowerShell)
-```
-
-On Windows (PowerShell):
-
-```powershell
-$rev = "400b9113d44de8dfb8541a690aebbeaf8f597d3b"; $q = "UD-Q4_K_XL"
-foreach ($n in 1, 2) {
-  $f = "Qwen4-35B-A3B-$q-0000$n-of-00002.gguf"
-  curl.exe -L -o $f "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/$rev/$q/$f"
-}
-Get-FileHash "Qwen4-35B-A3B-$q-*.gguf" -Algorithm SHA256
-```
-
-The hashes must match the table. Keep both files in one directory: the
-server is given the first and loads the second by its name.
-
-### The server
-
-llama.cpp **v1.1.1** (2026-12-04) or newer: Qwen4 support came in build
-b12969; the locked nixpkgs' llama-cpp (v1.0.0, build 12359) stops with
-`unknown pre-tokenizer type: 'qwen4'`, and nixos-unstable's v1.1.0 predates
-it too ([ADR 0014](adr/0014-opencode-qwen4.md)). The command, the same on
-every system (every flag checked against `llama-server --help` of v1.1.1;
-its default port is 9931, so `--port` stays):
-
-```sh
-llama-server -m Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --alias qwen4-35b-a3b \
-  --ctx-size 65536 --parallel 1 --no-context-shift \
-  --jinja --reasoning-format deepseek --reasoning-budget 8192 \
-  --no-reasoning-preserve \
-  --no-mmproj --flash-attn on \
-  --cache-type-k q8_0 --cache-type-v q8_0 \
-  --host 127.0.0.1 --port 8080
-```
-
-`--alias` gives the model id opencode asks for; `--parallel 1` keeps one slot
-with the whole context (more slots split it); `--no-context-shift` makes a
-too-long prompt an error instead of silently dropping its start; `--jinja`
-uses the GGUF's chat template, which carries the tool calls (XML
-`<tool_call>` in the template, turned into OpenAI tool calls by the server)
-and the thinking switches; `--reasoning-format deepseek` returns the
-thinking as `reasoning_content`; `--reasoning-budget 8192` caps it;
-`--no-reasoning-preserve` drops earlier turns' thinking (see above);
-`--no-mmproj` loads no vision projector; `--flash-attn on` is the faster
-attention; the `q8_0` cache types halve the KV cache's memory against f16.
-No `-ngl`: the server fits by itself (`--fit` "whether to adjust unset
-arguments to fit in device memory", default `on`; `-ngl` default `auto`;
-for a mixture of experts it moves whole layers' experts to system RAM
-first, `common/fit.cpp`), and `-ngl all` with `--ctx-size` set leaves
-nothing to fit, so a card too small for the whole model runs out of memory.
-On Windows (PowerShell) the line continuation is `` ` ``.
-
-What was run (v1.1.1 CPU build, the command above on port 18081, the GGUF's
-real first 32 MiB over zero weights): the model loads, `/v1/models` lists
-`qwen4-35b-a3b` with `n_ctx` 65536, the cache sizes above are its log's,
-the template renders opencode's request (tools, a tool call and its result,
-the current loop's thinking kept) with `low`, raises on `medium`, and a
-chat completion returns `reasoning_content`. The answers of zero weights
-are noise: nothing about the model's quality or speed is known.
-
-- **NixOS**: llama.cpp's own Nix expression at v1.1.1, built with this
-  flake's locked nixpkgs. It **compiles** on the machine (the CPU build
-  took minutes here and is the command below with `useCuda = false`; the
-  CUDA one is longer and was only evaluated, not built). For NVIDIA keep `useCuda = true`, for the CPU build
-  `false`:
-
-  ```sh
-  nix shell --impure --expr 'let
-    pkgs = import (builtins.getFlake "git+file://${toString ~/.nix-config}").inputs.nixpkgs {
-      system = "x86_64-linux"; config.allowUnfree = true; };
-    src = builtins.fetchTree { type = "github"; owner = "ggml-org"; repo = "llama.cpp";
-      rev = "1579b02545274244eb159d204218d8dfab37baf0"; # v1.1.1
-      narHash = "sha256-TbaztJwADE4M3BsdAQ/tz44UuzHWDRU6uWZWInzjgLw="; };
-  in (pkgs.callPackage "${src}/.devops/nix/scope.nix" { llamaVersion = "1.1.1"; }).llama-cpp.override { useCuda = true; }'
-  ```
-
-  Once nixpkgs ships llama.cpp with Qwen4 support (newer than v1.1.0),
-  `nix shell --inputs-from ~/.nix-config nixpkgs#llama-cpp` after a
-  `nix flake update` replaces this.
-
-- **Windows**: the v1.1.1 (or newer) release zip from
-  [github.com/ggml-org/llama.cpp/releases](https://github.com/ggml-org/llama.cpp/releases),
-  the CUDA build for NVIDIA (with its CUDA runtime zip next to it) or the
-  Vulkan build for AMD and Intel; unpack and run `llama-server.exe` (asset
-  names change per release: not checked).
-- **macOS**: `brew install llama.cpp` (Metal on Apple silicon); check
-  `llama-server --version` says 1.1.1 or newer.
-
-Check it before opencode: `curl -s http://127.0.0.1:8080/v1/models` (Windows:
-`curl.exe`) should list `qwen4-35b-a3b`.
 
 ### opencode on any system: the portable setup
 
@@ -485,14 +361,14 @@ and `opencode` in a project starts a session.
 
 ### If it fails
 
-| Symptom                                                | Likely cause and fix                                                                                                                                     |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<tool_call>` or `<function=` as text in an answer     | the server did not parse tool calls: start it with `--jinja`, from v1.1.1 or newer, with the GGUF's own template (no `--chat-template`)                  |
-| `<think>` text in the answer                           | `--reasoning-format deepseek` missing                                                                                                                    |
-| an empty answer, `opencode run` exits 0                | thinking used up `max_tokens`: check `--reasoning-budget`, or turn thinking off (`enable_thinking: false`, `reasoning_effort: "off"` in `opencode.json`) |
-| a timeout before the first token                       | a cold long prompt on partial offload: raise `headerTimeout` in `opencode.json`, lower `--ctx-size` or use a smaller quantization                        |
-| a context error (`exceeds the available context size`) | `--ctx-size` below the config's `context` (65536), or `--parallel` above 1 splitting it                                                                  |
-| `opencode models` lists nothing or connection refused  | server not on `127.0.0.1:8080` (`curl /v1/models`), or a different `QWEN_BASE_URL`; `opencode service restart` after changing it                         |
+| Symptom                                                | Likely cause and fix                                                                                                                               |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<tool_call>` or `<function=` as text in an answer     | the server does not parse Qwen's tool calls: it must use the model's own chat template                                                             |
+| `<think>` text in the answer                           | the server does not split the thinking off as `reasoning_content`                                                                                  |
+| an empty answer, `opencode run` exits 0                | thinking used up `max_tokens`: cap it on the server, or turn thinking off (`enable_thinking: false`, `reasoning_effort: "off"` in `opencode.json`) |
+| a timeout before the first token                       | a slow server on a cold long prompt: raise `headerTimeout` in `opencode.json`                                                                      |
+| a context error (`exceeds the available context size`) | the server runs less than the config's `context` (65536)                                                                                           |
+| `opencode models` lists nothing or connection refused  | server not at `QWEN_BASE_URL` (default `127.0.0.1:8080`; `curl /v1/models`); `opencode service restart` after changing it                          |
 
 ## Permissions
 
@@ -642,12 +518,11 @@ the jail's shell, with these differences:
   both at once). The model server is ordinary outbound traffic, which every
   jail has (there is no egress allowlist). But the jail clears the
   environment, so `QWEN_BASE_URL` is the wrapper's default,
-  `127.0.0.1:8080`, which inside is the jail's own loopback: llama-server on
+  `127.0.0.1:8080`, which inside is the jail's own loopback: a server on
   the host's `127.0.0.1` is unreachable from every jail (`.jail`'s `port`
-  forwards only from the host into the jail). In a jail, serve the model on
+  forwards only from the host into the jail). In a jail, use a server on
   another address (of the host or another machine) and set it in the
-  project's `opencode.json` (`providers.qwen.settings.baseURL`), or run
-  llama-server inside the jail (not tried).
+  project's `opencode.json` (`providers.qwen.settings.baseURL`).
 - **Rules**: `AGENTS.md` carries Claude Code's lines for jails
   (`claude-code/jail.md`): when a port or a path outside the repository is
   unreachable and `$JAIL` is set, edit `.jail` and tell the user.
@@ -679,7 +554,7 @@ request, that every agent request carries tools, `max_tokens` (within
 `output`, not `max_completion_tokens`) and the thinking switches
 (`chat_template_kwargs`), that the fake's streamed `reasoning_content` comes
 back on the assistant's turn and its tool calls, split over chunks as
-llama-server sends them, run, that the model is text-only with its reasoning
+llama-server does, run, that the model is text-only with its reasoning
 field and header timeout, that both configs keep the provider, integration,
 web search and reserved shell denies, that the portable copy is plain files with no `/nix/store` or home
 path and no `~/` path rule (opencode does not expand it),

@@ -41,7 +41,8 @@ update                                    # this machine: build, review, switch 
 | Testing, VMs, closure diffs           | [docs/testing.md](docs/testing.md)                   |
 | Neovim, per-project LSP               | [docs/neovim.md](docs/neovim.md)                     |
 | Claude Code                           | [docs/claude-code.md](docs/claude-code.md)           |
-| opencode (self-hosted Qwen)           | [docs/opencode.md](docs/opencode.md)                 |
+| opencode (Qwen client)                | [docs/opencode.md](docs/opencode.md)                 |
+| pi (Qwen client)                      | [docs/pi.md](docs/pi.md)                             |
 | Agent isolation (design, ADRs)        | [docs/agent-isolation.md](docs/agent-isolation.md)   |
 | Repository jail (`jail`, `jail push`) | [docs/jail.md](docs/jail.md)                         |
 | Privacy, telemetry                    | [docs/privacy.md](docs/privacy.md)                   |

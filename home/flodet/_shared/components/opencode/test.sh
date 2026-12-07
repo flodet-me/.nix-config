@@ -1,7 +1,7 @@
 # The opencode flake check (flake.nix, checks.opencode): the installed opencode
 # with a global config, offline: the home-manager one and the portable copy
 # (packages.opencode-portable). A fake OpenAI-compatible server
-# (fake-openai.py) stands in for the local Qwen server and is everyone's
+# (fake-openai.py) stands in for the Qwen server and is everyone's
 # HTTP(S) proxy, so a request for any other host is recorded too.
 # Usage: test.sh <opencode> <unwrapped opencode> <config tree> <fake-openai.py> <schema> <mode>
 # (<mode>: `home`, the tree home-manager links, whose address comes from
@@ -18,7 +18,7 @@ fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
-# llama-server's address as docs/opencode.md runs it, and the id its --alias gives the model
+# the Qwen server's default address and model id (../qwen-server.nix)
 default=http://127.0.0.1:8080/v1
 provider=qwen model=qwen4-35b-a3b
 active=$provider/$model
@@ -36,7 +36,7 @@ echo "==> the config ($mode): address, model, title model, schema"
 [ "$(jq -c '[.policies[] | select(.action == "provider.use") | [.resource, .effect]]' "$config")" = \
   '[["*","deny"],["qwen","allow"]]' ] || fail "provider policies"
 [ "$(jq -c '[.providers[] | .env // empty]' "$config")" = '[]' ] || fail "a provider reads a key"
-# llama-server's dialect and a slow first prompt (docs/opencode.md, "Local Qwen 4")
+# llama-server's dialect and a slow first prompt (docs/opencode.md, "The Qwen server")
 kwargs='{"enable_thinking":true,"reasoning_effort":"low","preserve_thinking":false}'
 jq -e --arg m "$model" --argjson k "$kwargs" '.providers.qwen as $p | $p.models[$m] as $q |
   $q.capabilities.input == ["text"] and $q.capabilities.output == ["text"] and
@@ -52,7 +52,7 @@ for rule in provider.use:* integration.connect:* websearch.use:* "tool.use:shell
     fail "no deny policy $rule"
 done
 if [ "$mode" = home ]; then
-  # the wrapper's default for QWEN_BASE_URL is llama-server's address
+  # the wrapper's default for QWEN_BASE_URL is the Qwen server's address
   grep QWEN_BASE_URL "$opencode" | grep -qF "$default" ||
     fail "the wrapper does not default QWEN_BASE_URL to $default"
 else
@@ -138,7 +138,7 @@ jsonschema.Draft202012Validator(schema).validate(config)
 
 echo "==> fake server"
 echo '[]' >calls.json
-# home: any free port, reached through QWEN_BASE_URL; portable: llama-server's address
+# home: any free port, reached through QWEN_BASE_URL; portable: the Qwen server's default address
 if [ "$mode" = home ]; then listen=127.0.0.1:0; else listen=${default#http://} listen=${listen%/v1}; fi
 python3 -I "$fake" "$work/port" "$work/requests.jsonl" "$work/calls.json" "$listen" 2>"$work/fake.log" &
 # opencode's background service outlives its client: stop it, then the server
@@ -297,7 +297,7 @@ others=$(jq -c "select(.method != \"POST\" or .path != \"/v1/chat/completions\" 
 [ -z "$others" ] || fail "requests for other hosts or paths: $others"
 [ -z "$(jq -c "select(.body.model != \"$model\")" requests.jsonl)" ] || fail "a request for another model"
 [ -z "$(jq -c 'select(.authorization) | .path' requests.jsonl)" ] || fail "a request with authorization"
-# what an agent request sends llama-server: tools, max_tokens (llama-server's
+# what an agent request sends the server: tools, max_tokens (llama-server's
 # field) within the model's output, the thinking switches; the reasoning
 # streamed as reasoning_content comes back on the assistant's turn; no
 # top-level reasoning_effort (a variant's) overrides the template's kwarg
@@ -329,7 +329,7 @@ extra=$(diff <(cd -P "$tree" && find -L . | sort) <(cd "$XDG_CONFIG_HOME/opencod
 server_log=$XDG_DATA_HOME/opencode/log/opencode.log
 grep -q 'location services booted' "$server_log" || fail "no server log at $server_log"
 # the service connects MCP servers in the background, maybe after the run;
-# the portable copy has none (docs/opencode.md, "Local Qwen 4")
+# the portable copy has none (docs/opencode.md, "opencode on any system")
 for _ in $(seq 60); do
   if [ "$mode" = portable ]; then break; fi
   if grep -q 'mcp connected" server=playwright' "$server_log"; then break; fi

@@ -4,9 +4,9 @@
   pkgs,
   ...
 }:
-# opencode, a second coding agent next to Claude Code, on Qwen4-35B-A3B served
-# by a local llama-server (docs/opencode.md, ADR 0009 and 0013; its rules and
-# agents: ADR 0011). Nix owns its global config: read-only links in
+# opencode, a second coding agent next to Claude Code, on Qwen4-35B-A3B from
+# an OpenAI-compatible server outside this repository (../qwen-server.nix;
+# docs/opencode.md, ADR 0009, 0013 and 0014; its rules and agents: ADR 0011). Nix owns its global config: read-only links in
 # ~/.config/opencode (the directory itself stays opencode's; agents/ and
 # skills/ go next to them the same way), from config.nix, which also builds
 # the portable copy (packages.opencode-portable). The checks.opencode flake

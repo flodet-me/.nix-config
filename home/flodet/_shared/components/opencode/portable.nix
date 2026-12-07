@@ -3,7 +3,7 @@
 # (config.nix), as plain files with no Nix store or home path.
 # Output: $out/opencode/ (opencode.json, AGENTS.md, agents/, skills/), to copy
 # into opencode's config directory, and $out/opencode.zip of that directory
-# (docs/opencode.md, "Local Qwen 4").
+# (docs/opencode.md, "opencode on any system").
 {
   lib,
   runCommand,

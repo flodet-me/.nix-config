@@ -112,7 +112,7 @@
             import ./pkgs { inherit pkgs; }
             // import ./scripts { inherit pkgs; }
             // {
-              # opencode's config for any system (docs/opencode.md, "Local Qwen 4")
+              # opencode's config for any system (docs/opencode.md, "opencode on any system")
               opencode-portable = pkgs.callPackage ./home/flodet/_shared/components/opencode/portable.nix { };
             }
           ))
@@ -377,6 +377,34 @@
             ''
               ${run "home" home}
               ${run "portable" "${self.packages.${pkgs.stdenv.hostPlatform.system}.opencode-portable}/opencode"}
+              touch $out
+            '';
+        # pi as installed on the desktop, offline against opencode's fake
+        # server on the Qwen server's address: the model, the request body,
+        # every thinking level, a tool call, no other host (docs/pi.md).
+        pi =
+          let
+            hm = self.nixosConfigurations.desktop.config.home-manager.users.flodet;
+            dir = ./home/flodet/_shared/components/pi;
+            qwen = import ./home/flodet/_shared/components/qwen-server.nix;
+            pi = lib.findFirst (p: lib.getName p == "pi") (throw "pi is not in home.packages") hm.home.packages;
+            file = name: hm.home.file.".pi/agent/${name}".source;
+            author =
+              (lib.importJSON ./home/flodet/_shared/components/claude-code/settings.json).env.GIT_AUTHOR_NAME;
+          in
+          pkgs.runCommand "pi-check"
+            {
+              nativeBuildInputs = [
+                pkgs.python3
+                pkgs.jq
+                pkgs.git
+              ];
+            }
+            ''
+              export HOME=$TMPDIR/home
+              bash ${dir}/test.sh ${lib.getExe pi} ${file "models.json"} ${file "settings.json"} \
+                ${./home/flodet/_shared/components/opencode/fake-openai.py} ${qwen.url} ${qwen.modelId} \
+                ${lib.escapeShellArg author}
               touch $out
             '';
         # VM test: what a repository jail can see and do (docs/jail.md).

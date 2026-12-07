@@ -403,7 +403,7 @@
         assert "danger-full-access" in jail("codex -c 'model=\"m\"' " + sandbox.removeprefix("codex "), repo="~/repo")
 
     with subtest("opencode in a jail: the Qwen address, config read-only, state per jail, no background service"):
-        # the fake Qwen server on llama-server's address, the jail's own loopback (the
+        # the fake Qwen server on the default address, the jail's own loopback (the
         # jail clears QWEN_BASE_URL, so the wrapper's default applies); its files in oc1
         fake = "/home/alice/oc1/.git/fake-qwen"
 

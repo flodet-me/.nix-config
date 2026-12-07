@@ -7,9 +7,9 @@
 # address from `urlVar`, deny rules under `home` and `configHome`, the
 # Playwright MCP server `playwright`, a command).
 # Output: { files.<path> = text or a file to copy; url; urlVar; }: <path>
-# relative to opencode's config directory; `url`, llama-server's address as
-# docs/opencode.md runs it; `urlVar`, the variable home-manager's config reads
-# the address from (the wrapper defaults it to `url`).
+# relative to opencode's config directory; `url`, the Qwen server's default
+# address (../qwen-server.nix); `urlVar`, the variable home-manager's config
+# reads the address from (the wrapper defaults it to `url`).
 {
   lib,
   portable,
@@ -18,45 +18,30 @@
   playwright ? null,
 }:
 let
-  # llama-server on loopback (docs/opencode.md, "Local Qwen 4"); its
-  # `--alias` is the model id it answers in /v1/models
-  url = "http://127.0.0.1:8080/v1";
+  qwen = import ../qwen-server.nix;
+  inherit (qwen) url modelId;
   urlVar = "QWEN_BASE_URL";
-  modelId = "qwen4-35b-a3b";
   active = "qwen/${modelId}";
-  # Assumed, not sourced: the context the server runs (llama-server's
-  # `--ctx-size` in docs/opencode.md must be at least this); far below the
-  # model's 1M, as prompt processing on a consumer GPU with the experts in
-  # system RAM is the limit, not the cache.
-  # opencode 2.3 compacts at context - max(15%, 16000) tokens (read from its
-  # bundled code, not tried) and asks each step for at most `output` tokens,
-  # less when the context has less room (session/model-request.ts,
-  # outputLimit). Reasoning counts against `output`: a write-up saw 8192
-  # used up by thinking alone, so 32768.
-  # checks.opencode keeps the generated rules, largest agent and factory
-  # skill within a fifth of it (docs/opencode.md, "Local Qwen 4"; ADR 0011).
-  context = 65536;
-  output = 32768;
   qwenModel = {
-    name = "Qwen4 35B-A3B";
-    limit = { inherit context output; };
+    inherit (qwen) name;
+    limit = { inherit (qwen) context output; };
     capabilities = {
       tools = true;
       reasoning.supported = true;
-      # no image input: llama-server runs without the vision projector (--no-mmproj)
+      # no image input: the server may run without the vision projector
       input = [ "text" ];
       output = [ "text" ];
     };
     compatibility = {
-      # llama-server --reasoning-format deepseek streams the thinking as
-      # reasoning_content; named, opencode also sends it back with the
+      # the server streams the thinking as reasoning_content (llama-server:
+      # --reasoning-format deepseek); named, opencode also sends it back with the
       # assistant's turns (ai/src/protocols/openai-chat.ts)
       reasoningField = "reasoning_content";
       # opencode sends max_completion_tokens to a provider it does not know
       maxTokensField = "max_tokens";
     };
     # merged into every request body (core/src/model-resolver.ts:303): the
-    # GGUF's chat template switches (thinking on, low effort, earlier turns'
+    # model's chat template switches (thinking on, low effort, earlier turns'
     # thinking dropped: ADR 0013) and the model card's sampling for thinking
     # (opencode sends no temperature itself). `capabilities.reasoning` lists
     # no efforts, so opencode makes no variants and sends no top-level
@@ -67,11 +52,8 @@ let
         reasoning_effort = "low";
         preserve_thinking = false;
       };
-      temperature = 1.0;
-      top_p = 0.95;
-      top_k = 20;
-      min_p = 0;
-    };
+    }
+    // qwen.sampling;
   };
 
   # agents, factory skill and rules from Claude Code's files
@@ -179,7 +161,7 @@ let
   settings = {
     "$schema" = "https://opencode.ai/config.json";
     providers.qwen = {
-      name = "Qwen (local llama-server)";
+      name = "Qwen";
       package = "@opencode/ai/providers/openai-compatible";
       # opencode substitutes `{env:NAME}` when it loads the config; an unset
       # one gives "" (core/src/config/variable.ts:29), an empty baseURL, so
@@ -263,7 +245,7 @@ let
       ];
   }
   # Playwright from nixpkgs, with its own browsers (as for Claude Code); none
-  # in the portable copy (docs/opencode.md, "Local Qwen 4")
+  # in the portable copy (docs/opencode.md, "opencode on any system")
   // lib.optionalAttrs (!portable) {
     mcp.servers.playwright = {
       type = "local";

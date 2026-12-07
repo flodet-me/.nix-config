@@ -89,9 +89,10 @@ restart` (its background service keeps the old binary and environment). The
   in a jail runs its own private server; a TUI's background shells end with
   it ([opencode.md](../opencode.md#in-a-jail)).
 - The server itself, its GPU and an API key are outside this decision.
-- The server is llama-server on loopback and the config also comes as a
-  portable copy ([ADR 0013](0013-opencode-local-llama-server.md)); G-23's
-  hosted stand-in was removed in G-24.
+- The config also comes as a portable copy
+  ([ADR 0013](0013-opencode-local-llama-server.md)); G-23's hosted stand-in
+  was removed in G-24; the server is outside this repository, which holds
+  only the clients ([ADR 0014](0014-opencode-qwen4.md)).
 
 ## Evidence
 
