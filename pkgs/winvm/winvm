@@ -1488,8 +1488,7 @@ ssh_opts() {
 cmd_ssh() {
   need_vm
   ssh_opts
-  # PowerShell explicitly: the guest's login shell may be cmd.exe (vs-deploy
-  # recipe, for Rider).
+  # PowerShell explicitly: the guest's login shell may be cmd.exe.
   (($#)) || exec ssh -t "${SSH_OPTS[@]}" -p "$P_SSH" "$WIN_USER@127.0.0.1" powershell -NoLogo
   # COMMAND goes as a script (UTF-8 with BOM, as typed), so the command line
   # has no quotes and stdin stays the command's. The script deletes itself
@@ -1523,7 +1522,7 @@ cmd_scp() { # paths prefixed with vm: refer to the guest
   exec scp "${SSH_OPTS[@]}" -P "$P_SSH" "${args[@]}"
 }
 
-# --- deploy a build; VS Code and Rider over SSH --------------------------------
+# --- deploy a build; VS Code over SSH -------------------------------------------
 
 # Copies a build output folder to C:\deploy\APP; lib/guest/deploy.ps1 does the
 # guest side (stops what runs from there; --run: starts it on the desktop,
@@ -1635,12 +1634,10 @@ vm_ssh_args() {
   printf '%s\n' -T "${SSH_OPTS[@]}" -o BatchMode=yes -o LogLevel=ERROR -p "$P_SSH" "$WIN_USER@127.0.0.1"
 }
 
-# `vscode setup` / `rider setup`: IDE configurations for a solution's apps
-# (lib/ide/ide-setup.ps1 with pwsh). IDE: vscode or rider; then the arguments.
-ide_setup() {
-  local ide=$1
-  shift
-  local usage="usage: winvm [-n NAME] $ide setup SOLUTION.sln|SOLUTION.slnx|FOLDER [--project NAME,...] [--remove]"
+# `vscode setup`: VS Code configurations for a solution's apps
+# (lib/ide/ide-setup.ps1 with pwsh).
+vscode_setup() {
+  local usage="usage: winvm [-n NAME] vscode setup SOLUTION.sln|SOLUTION.slnx|FOLDER [--project NAME,...] [--remove]"
   local sol="" project="" extra=()
   while (($#)); do
     case $1 in
@@ -1649,7 +1646,7 @@ ide_setup() {
         shift
         ;;
       --remove) extra+=(-Remove) ;;
-      -*) die "$ide setup: unknown option $1" ;;
+      -*) die "vscode setup: unknown option $1" ;;
       *)
         [[ -z $sol ]] || die "$usage"
         sol=$1
@@ -1669,60 +1666,23 @@ ide_setup() {
     vm_ssh_args
   } |
     python3 -I -c 'import json,sys; print(json.dumps(sys.stdin.read().splitlines()))')
-  pwsh -NoProfile -File "$ROOT/lib/ide/ide-setup.ps1" -Ide "$ide" -Solution "$sol" -Vm "$VM" -SshExe python3 -SshArgsJson "$json" \
+  pwsh -NoProfile -File "$ROOT/lib/ide/ide-setup.ps1" -Solution "$sol" -Vm "$VM" -SshExe python3 -SshArgsJson "$json" \
     -Targets "$ROOT/windows-host/vs/Winvm.targets" "${extra[@]}" || exit 1
   if ! grep -qx vs-deploy "$RECIPE_FILE" 2>/dev/null; then
     note "the VM needs the recipe vs-deploy: winvm${VM_OPT} apply vs-deploy, if it isn't set up yet"
   fi
   [[ ${extra[*]} == *-Remove* ]] && return 0
-  if [[ $ide == vscode ]] && is_running; then # vsdbg matching the C# extension (again before each debug build)
+  if is_running; then # vsdbg matching the C# extension (again before each debug build)
     local c
     c=$(vsdbg_sync_cmd)
     [[ -z $c ]] || guest_ps "$c" || note "warning: could not update vsdbg in '$VM' (it is updated again before each debug build)"
   fi
-  if [[ $ide == rider ]] && is_running; then rider_shell; fi
 }
 
 cmd_vscode() {
   [[ ${1:-} == setup ]] || die "usage: winvm [-n NAME] vscode setup SOLUTION.sln|SOLUTION.slnx|FOLDER [--project NAME,...] [--remove]"
   shift
-  ide_setup vscode "$@"
-}
-
-# Rider's remote debugging sends cmd syntax over SSH; VMs set up before the
-# vs-deploy recipe made cmd.exe the login shell still log in to PowerShell.
-rider_shell() {
-  guest_ps "if ((Get-ItemProperty HKLM:\\SOFTWARE\\OpenSSH).DefaultShell -notmatch 'cmd\\.exe\$') { Set-ItemProperty HKLM:\\SOFTWARE\\OpenSSH -Name DefaultShell -Value \"\$env:SystemRoot\\System32\\cmd.exe\"; 'SSH login shell of the VM set to cmd.exe (Rider needs it)' }" ||
-    note "warning: could not check the VM's SSH login shell (Rider needs cmd.exe)"
-}
-
-cmd_rider() {
-  if [[ ${1:-} == setup ]]; then
-    shift
-    ide_setup rider "$@"
-    return
-  fi
-  need_vm
-  is_running && rider_shell
-  cat <<EOF
-Rider: debug a .NET process in VM '$VM' over SSH (Run > Attach to Remote Process...)
-
-1. Start the app in the VM. Rider on Linux builds Windows apps with
-   -r win-x64 -p:EnableWindowsTargeting=true (WPF/WinForms too), e.g.:
-     dotnet build -r win-x64 -p:EnableWindowsTargeting=true
-     winvm${VM_OPT} deploy bin/Debug/net10.0/win-x64 --as APP --run       on the desktop (GUI or console)
-     winvm${VM_OPT} deploy bin/Debug/net10.0/win-x64 --as APP --service   as Windows service winvm-APP
-   (Rider: Settings > Tools > External Tools, then a run configuration's
-   "Before launch", to have it run after each build.)
-2. Run > Attach to Remote Process... > SSH > Add Connection... (once):
-     Host 127.0.0.1   Port $P_SSH   Username $WIN_USER
-     Authentication type: Key pair   Private key file: $SSH_KEY
-3. In the host list pick "$WIN_USER@127.0.0.1:$P_SSH" (Rider's .NET debugger), not
-   "127.0.0.1@$P_SSH" (that one only lists processes of Linux/macOS hosts).
-   The first time: "Install tools to remote computer" (Rider copies its debugger
-   to %LOCALAPPDATA%\JetBrains\RiderRemoteDebugger in the VM).
-4. Pick APP (services are listed too) > Attach with .NET Debugger.
-EOF
+  vscode_setup "$@"
 }
 
 cmd_ssh_config() {
@@ -2584,7 +2544,6 @@ Test and debug apps
   debug          remote debugging: Visual Studio, WinDbg, kernel, gdb
   deploy         copy a build to C:\deploy\APP (--run: start it there, --service: as a service)
   vscode         VS Code: launch/attach configurations for debugging in the VM over SSH
-  rider          Rider: attach settings for this VM; rider setup: run configurations
   uitest         remote UI test automation (WinAppDriver / WebDriver)
 
 Capture
@@ -2858,20 +2817,6 @@ stay); --remove takes them out again. vsdbg in the VM is kept matching the
 installed C# extension (now and before each debug build). Needs pwsh (nix
 develop), python3, the C# extension and the recipe vs-deploy in the VM. The same
 works on a Windows host: windows-host/winvm.ps1 vscode setup.
-EOF
-      ;;
-    rider)
-      cat <<EOF
-winvm [-n NAME] rider
-winvm [-n NAME] rider setup SOLUTION.sln|SOLUTION.slnx|FOLDER [--project NAME,...] [--remove]
-
-rider: prints what Rider's "Run > Attach to Remote Process..." needs for this
-VM (SSH host, port, user, key) and makes cmd.exe the VM's SSH login shell (Rider
-needs it; the recipe vs-deploy does that too).
-rider setup: run configurations in the solution's .run folder, per app: build,
-copy into the VM and start it on its desktop or as service winvm-APP, optionally
-waiting for the debugger; then attach with "Attach to Remote Process". Only its
-own files (.run/winvm-VM-*.run.xml); --remove deletes them.
 EOF
       ;;
     ssh-config)
@@ -3174,10 +3119,10 @@ select_vm "$vm_name"
 # Only commands that may write create a missing WINVM_HOME (recipes new does
 # it itself); reads and typos leave it missing.
 case $cmd in
-  fetch | build | start | stop | reset | commit | seal | new | apply | ssh | scp | rdp | wait | destroy | debug | uitest | run | crashes | screenshot | netcap | proxy | trace | usb | info | ps | kill | service | apps | events | ports | windows | key | reboot | deploy | vscode | rider | snapshot | snap) init_home ;;
+  fetch | build | start | stop | reset | commit | seal | new | apply | ssh | scp | rdp | wait | destroy | debug | uitest | run | crashes | screenshot | netcap | proxy | trace | usb | info | ps | kill | service | apps | events | ports | windows | key | reboot | deploy | vscode | snapshot | snap) init_home ;;
 esac
 case $cmd in
-  fetch | build | start | stop | reset | commit | seal | new | apply | recipes | ssh | scp | rdp | wait | status | list | images | destroy | debug | uitest | run | crashes | screenshot | netcap | proxy | trace | usb | info | ps | kill | service | apps | events | ports | windows | key | reboot | deploy | vscode | rider) "cmd_$cmd" "$@" ;;
+  fetch | build | start | stop | reset | commit | seal | new | apply | recipes | ssh | scp | rdp | wait | status | list | images | destroy | debug | uitest | run | crashes | screenshot | netcap | proxy | trace | usb | info | ps | kill | service | apps | events | ports | windows | key | reboot | deploy | vscode) "cmd_$cmd" "$@" ;;
   ssh-config) cmd_ssh_config "$@" ;;
   snapshot | snap) cmd_snapshot "$@" ;;
   help) help_cmd "${1:-}" ;;

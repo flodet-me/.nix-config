@@ -23,7 +23,6 @@ $Prefix = 'winvm-'                  # VirtualBox names: winvm-NAME (VMs), winvm-
 $BuildSlot = 99                     # port offset while an image is being built
 $HostOnlyAuto = $null               # HostOnly-Adapter: cached adapter name
 . (Join-Path $Repo 'lib\ide\vscode.ps1')   # vscode setup (shared with the Linux host)
-. (Join-Path $Repo 'lib\ide\rider.ps1')    # rider setup (shared with the Linux host)
 
 # Errors are thrown (so cleanup in catch/finally runs) and printed once in main.
 function Die([string]$msg) { throw "WINVM: $msg" }
@@ -668,7 +667,7 @@ function Cmd-Ssh([string]$name, [object[]]$argv) {
     $vm = Need-Vm $name; $p = Vm-Ports $vm
     $opts = Ssh-Opts $vm
     # A command is sent encoded, so its quotes arrive as typed. PowerShell
-    # explicitly: the guest's login shell may be cmd.exe (vs-deploy recipe, for Rider).
+    # explicitly: the guest's login shell may be cmd.exe.
     if (-not $argv.Count) {
         & $SshExe @opts -t -p $p.Ssh "$($Config.User)@127.0.0.1" 'powershell -NoLogo'
         exit $LASTEXITCODE
@@ -1343,7 +1342,7 @@ function Cmd-VsSetup([string]$name, [object[]]$argv) {
     Note "watch it: .\winvm.ps1 ${nameOpt}rdp    undo: .\winvm.ps1 ${nameOpt}vs setup `"$path`" -Remove"
 }
 
-# --- VS Code and Rider: remote debugging over SSH ----------------------------------
+# --- VS Code: remote debugging over SSH -------------------------------------------
 
 # The ssh arguments that reach this VM (as the VM user, with winvm's key).
 function Vm-SshArgs([string]$vm) {
@@ -1404,48 +1403,6 @@ Host winvm-$name
     IdentitiesOnly yes
     UserKnownHostsFile $((Join-Path $State "known_hosts-$vm") -replace '\\', '/')
     StrictHostKeyChecking accept-new
-"@
-}
-
-# Rider's remote debugging sends cmd syntax over SSH; VMs set up before the
-# vs-deploy recipe made cmd.exe the login shell still log in to PowerShell.
-function Set-RiderShell([string]$vm) {
-    $p = Vm-Ports $vm
-    $rc = Guest-Ps $vm $p.Ssh "if ((Get-ItemProperty HKLM:\SOFTWARE\OpenSSH).DefaultShell -notmatch 'cmd\.exe`$') { Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value `"`$env:SystemRoot\System32\cmd.exe`"; 'SSH login shell of the VM set to cmd.exe (Rider needs it)' }"
-    if ($rc -ne 0) { Write-Warning "could not check the VM's SSH login shell (Rider needs cmd.exe)" }
-}
-
-function Cmd-Rider([string]$name, [object[]]$argv) {
-    if ($argv.Count -and [string]$argv[0] -eq 'setup') {
-        $o = Parse-Args @($argv | Select-Object -Skip 1) @('remove') @('project')
-        if ($o.Pos.Count -ne 1) { Die 'usage: winvm.ps1 [-Name NAME] rider setup SOLUTION.sln|SOLUTION.slnx|FOLDER [-Project NAME,...] [-Remove]' }
-        $vm = Need-Vm $name
-        $only = @(if ($o['project']) { $o['project'] -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ } })
-        $buildArgs = @("-p:CustomAfterMicrosoftCommonTargets=$(Join-Path $Root 'vs\Winvm.targets')", '-p:WinvmDeploy=true', '-p:WinvmProfile=')
-        $extra = @{ Run = '-p:WinvmDeployArgs=-Run'; Service = '-p:WinvmDeployArgs=-Service'; RunWait = '-p:WinvmDeployArgs=-Run -Wait'; ServiceWait = '-p:WinvmDeployArgs=-Service -Wait' }
-        Invoke-RiderSetup $o.Pos[0] $name ([bool]$o['remove']) $only $buildArgs $extra
-        if (-not $o['remove'] -and (Is-Running $vm)) { Set-RiderShell $vm }
-        return
-    }
-    $vm = Need-Vm $name; $p = Vm-Ports $vm
-    $nameOpt = if ($name -ne 'default') { "-Name $name " } else { '' }
-    if (Is-Running $vm) { Set-RiderShell $vm }
-    @"
-Rider: debug a .NET process in VM '$name' over SSH (Run > Attach to Remote Process...)
-
-1. Start the app in the VM (a build output folder, e.g. bin\Debug\net10.0-windows):
-     .\winvm.ps1 ${nameOpt}deploy FOLDER -As APP -Run        on the VM's desktop (GUI or console app)
-     .\winvm.ps1 ${nameOpt}deploy FOLDER -As APP -Service    as Windows service winvm-APP
-   (Rider: Settings > Tools > External Tools, and add it to a run configuration's
-   "Before launch", to have it run after each build.)
-2. Run > Attach to Remote Process... > SSH > Add Connection... (once):
-     Host 127.0.0.1   Port $($p.Ssh)   Username $($Config.User)
-     Authentication type: Key pair   Private key file: $SshKey
-3. In the host list pick "$($Config.User)@127.0.0.1:$($p.Ssh)" (Rider's .NET debugger), not
-   "127.0.0.1@$($p.Ssh)" (that one only lists processes of Linux/macOS hosts).
-   The first time: "Install tools to remote computer" (Rider copies its debugger
-   to %LOCALAPPDATA%\JetBrains\RiderRemoteDebugger in the VM).
-4. Pick APP (services are listed too) > Attach with .NET Debugger.
 "@
 }
 
@@ -1628,12 +1585,10 @@ Visual Studio (set a VM up first: apply vs-deploy -Seal, or new NAME -Recipe vs-
                          build output -> C:\deploy\APP; -Run: start it on the desktop,
                          -Service: as Windows service winvm-APP, -Wait: until a debugger
                          attaches, -Install: MSIX
-VS Code and Rider (over SSH; the same from a Linux host with ../winvm)
+VS Code (over SSH; the same from a Linux host with ../winvm)
   vscode setup SOLUTION  .vscode/launch.json + tasks.json: build, copy, launch, start and
                          attach, or attach (-Remove: undo); vsdbg kept matching the C# extension
-  rider                  what Rider's "Attach to Remote Process" needs for this VM
-  rider setup SOLUTION   Rider run configurations (.run): build, copy, start (-Remove: undo)
-  ssh-config             a Host entry for ~/.ssh/config (ssh, VS Code, Rider)
+  ssh-config             a Host entry for ~/.ssh/config (ssh, VS Code)
 
 Without -Name everything acts on the VM "default". Configuration: config.ps1,
 your changes in config.local.ps1. More: README.md
@@ -1677,7 +1632,6 @@ switch ($script:Command) {
     'deploy'   { Cmd-Deploy $vmName $rest }
     'vs'       { Cmd-Vs $vmName $rest }
     'vscode'   { Cmd-VsCode $vmName $rest }
-    'rider'    { Cmd-Rider $vmName $rest }
     'ssh-config' { Cmd-SshConfig $vmName }
     { $_ -in 'info', 'ps', 'kill', 'service', 'apps', 'events', 'ports' } { Cmd-Manage $vmName $script:Command $rest }
     default    { Show-Help ''; Die "unknown command '$script:Command'" }

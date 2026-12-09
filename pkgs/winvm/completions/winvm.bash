@@ -53,7 +53,7 @@ _winvm() {
   local commands="fetch build start stop status list images reset snapshot commit destroy
         new recipes apply seal ssh scp rdp wait ssh-config info ps kill service apps events
         ports windows key reboot run crashes debug uitest screenshot netcap proxy trace usb
-        completion deploy vscode rider home help"
+        completion deploy vscode home help"
 
   # The command is the first word after the global -n NAME / --vm=NAME.
   for ((i = 1; i < COMP_CWORD; i++)); do

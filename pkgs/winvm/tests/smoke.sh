@@ -179,9 +179,6 @@ EOF
     check "vscode setup" w vscode setup "$(dirname "$app")/Smoke.sln"
     check "launch.json has the configurations" grep -q '"winvm smoke-test: SmokeApp on the VM desktop"' "$(dirname "$app")/.vscode/launch.json"
     check "vscode setup --remove deletes what it created" bash -c "'$WINVM' -n $VM vscode setup '$(dirname "$app")/Smoke.sln' --remove >/dev/null 2>&1 && [[ ! -e '$(dirname "$app")/.vscode' ]]"
-    check "rider setup" w rider setup "$(dirname "$app")/Smoke.sln"
-    expect "rider setup: 4 run configurations" "$(find "$(dirname "$app")/.run" -name '*.run.xml' | wc -l)" 4
-    check "rider setup --remove deletes them" bash -c "'$WINVM' -n $VM rider setup '$(dirname "$app")/Smoke.sln' --remove >/dev/null 2>&1 && [[ ! -e '$(dirname "$app")/.run' ]]"
   else
     fail "test app built (dotnet build -r win-x64)"
     tail -n 15 "$LOG.out" | sed 's/^/         | /'

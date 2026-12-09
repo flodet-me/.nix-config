@@ -18,10 +18,9 @@ file sharing (WebDAV), DLNA server and file content indexing are off
 ## Not covered (decide yourself)
 
 - **Proprietary apps** without an off switch in config: Discord, Spotify,
-  Steam, Android Studio, Ledger Live; JetBrains Rider when it is back
-  (removed while nixpkgs marks it insecure: `home/flodet/_shared/desktop.nix`).
-  Check their in-app privacy settings once (Rider: Settings → Data Sharing). Their trackers are
-  partly blocked by moon's lists when you are at home.
+  Steam, Android Studio, Ledger Live. Check their in-app privacy settings
+  once. Their trackers are partly blocked by moon's lists when you are at
+  home.
 - **VS Code itself** is Microsoft's build; VSCodium (`pkgs.vscodium`) is the
   same editor without the Microsoft parts, but some extensions only work in
   VS Code.

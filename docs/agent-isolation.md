@@ -124,9 +124,9 @@ outside it.
      `git-upload-pack` honours no code-running repository config
      (`uploadpack.packObjectsHook` only from protected config,
      `git help config`), and runs in a sandbox with only `.git` bound anyway.
-   - GUI IDEs (Rider, VS Code) on a jailed repository: only inside the jail
-     with the Wayland socket bound (Rider natively on Wayland; never the X11
-     socket, which lets any client read all input). Otherwise use nvim.
+   - A GUI IDE (VS Code) on a jailed repository: only inside the jail with
+     the Wayland socket bound (never the X11 socket, which lets any client
+     read all input). Otherwise use nvim.
 3. **Network in its own namespace** with `pasta` (as rootless Podman does):
    outbound internet works, but the host's localhost services and abstract
    Unix sockets (Xwayland, some D-Bus) are not shared, which `--share-net`

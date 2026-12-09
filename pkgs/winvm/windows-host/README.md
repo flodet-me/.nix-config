@@ -92,8 +92,6 @@ deploy FOLDER [-As APP] [-Run | -Service] [-Wait] [-Args "..."] [-Install]
                        build output -> C:\deploy\APP; -Run: start it on the desktop,
                        -Service: as Windows service winvm-APP; -Install: MSIX
 vscode setup SOLUTION [-Remove]       VS Code: build, copy and debug in the VM over SSH
-rider setup SOLUTION [-Remove]        Rider: run configurations (build, copy, start)
-rider                  what Rider's "Attach to Remote Process" needs
 ssh-config             Host entry for ~/.ssh/config
 ```
 
@@ -287,16 +285,14 @@ port, `status` shows it), _Show processes from all users_, pick
 `MyService.exe`. `-Run` instead starts any program on the VM's desktop, to
 attach to it the same way; `-Args "..."` gives it a command line.
 
-## VS Code and Rider
+## VS Code
 
-Both debug over SSH; the same works from a Linux host with `../winvm`. The VM
+It debugs over SSH; the same works from a Linux host with `../winvm`. The VM
 needs the recipe `vs-deploy`. **Full guide with all app types, packaged apps
 and troubleshooting: [../docs/ide-debugging.md](../docs/ide-debugging.md).**
 
 ```powershell
 .\winvm.ps1 -Name dev vscode setup C:\src\MyApp\MyApp.sln     # VS Code (-Remove: undo)
-.\winvm.ps1 -Name dev rider setup C:\src\MyApp\MyApp.sln      # Rider run configurations (-Remove: undo)
-.\winvm.ps1 -Name dev rider                                    # SSH settings for Rider's attach dialog
 .\winvm.ps1 -Name dev deploy bin\Debug\net10.0 -As MyApp -Run -Wait   # by hand: start, wait for a debugger
 ```
 
@@ -307,14 +303,6 @@ service** and **attach MyApp**; packaged (MSIX) projects get only _attach_.
 vsdbg in the VM is kept matching the extension (a mismatch breaks
 breakpoints). The same text-only editing as `vs setup`: only entries named
 _winvm dev: ..._ are added or removed.
-
-**Rider**: run _winvm dev: MyApp on the VM desktop, waiting for the debugger_
-(from `rider setup`), then _Run > Attach to Remote Process_: connection
-`dev@127.0.0.1:PORT` (not `127.0.0.1@PORT`, the generic one that only lists
-Linux and macOS processes), the app, _Attach with .NET Debugger_. The first
-time: add the SSH connection (host, port, user, key as `rider` prints them)
-and _Install tools to remote computer_. Rider needs cmd.exe as the VM's SSH
-login shell; the recipe and `rider` set it.
 
 `.\winvm.ps1 -Name dev ssh-config >> $HOME\.ssh\config` gives a host entry
 `winvm-dev` for plain `ssh` and other tools.
@@ -398,16 +386,13 @@ Notes:
   detached, service kept running); VS Code 1.119 with C# 2.160 (started through
   its command palette): launch of a console app in the VM under vsdbg over SSH,
   and attach to the running Windows service; `vscode setup` round trip on files
-  with comments, foreign entries, BOM, CRLF (byte-identical after -Remove);
-  SSH and SFTP with the key as Rider uses them.
+  with comments, foreign entries, BOM, CRLF (byte-identical after -Remove).
 - 2026-11-05 (same setup): recipe `vs-deploy` again (SSH login shell cmd.exe,
   `ssh` with quotes, warnings, errors as text, exit code 3), `vscode setup`
-  (updated vsdbg in the VM to the C# extension's 18.12), `rider setup`, the VS
+  (updated vsdbg in the VM to the C# extension's 18.12), the VS
   Code task "start on the VM desktop and wait" (built, copied, started
   waiting), `deploy -Service -Wait`, VS Code F5 with a breakpoint hit (console
   app), a packaged WinUI 3 app built as MSIX with symbols:
   `deploy -Install -Run` (replacing Visual Studio's loose-file registration and a same-version
   install), VS Code attached, breakpoint hit; `vs setup` + F5-like build with
-  and without the winvm profile, `-Remove` byte-identical. Rider 2026.2 was
-  tested from a Linux host (same SSH path as from here). Not tested: Rider on a
-  Windows host, UWP on .NET 9+ (`UseUwp`), `.wapproj`.
+  and without the winvm profile, `-Remove` byte-identical. Not tested: UWP on .NET 9+ (`UseUwp`), `.wapproj`.

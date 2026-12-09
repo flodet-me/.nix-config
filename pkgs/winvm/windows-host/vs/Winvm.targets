@@ -3,8 +3,8 @@
   so a debugger can start it there:
     Visual Studio (Windows host, VirtualBox): launch profile with
       remoteDebugEnabled; `winvm.ps1 vs setup` imports this from PROJECT.csproj.user
-    VS Code / Rider (Windows or Linux host): the `vscode setup` tasks and
-      `rider setup` run configurations pass it to dotnet build as
+    VS Code (Windows or Linux host): the `vscode setup` tasks pass it to
+      dotnet build as
       -p:CustomAfterMicrosoftCommonTargets=...; no project change needed
   By hand: import it in the .csproj or a Directory.Build.targets and opt in:
 

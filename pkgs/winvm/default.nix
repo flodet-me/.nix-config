@@ -33,7 +33,7 @@
 let
   # The old dev shell's tools (minus wireshark-cli: winvm never runs it, the
   # captures are for you to open), plus what it took from the host.
-  # powershell (~290 MB) runs `winvm vscode setup` / `rider setup`.
+  # powershell (~290 MB) runs `winvm vscode setup`.
   runtimeInputs = [
     btrfs-progs # WINVM_HOME as a subvolume of its own (ADR 0006)
     coreutils
