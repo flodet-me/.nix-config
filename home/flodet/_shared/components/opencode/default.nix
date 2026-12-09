@@ -9,7 +9,7 @@
 # docs/opencode.md, ADR 0009, 0013 and 0014; its rules and agents: ADR 0011). Nix owns its global config: read-only links in
 # ~/.config/opencode (the directory itself stays opencode's; agents/ and
 # skills/ go next to them the same way), from config.nix, which also builds
-# the portable copy (packages.opencode-portable). The checks.opencode flake
+# the portable copy (../portable.nix, committed as portable/opencode). The checks.opencode flake
 # check runs exactly this package and config, and the portable copy, against
 # a fake server.
 let

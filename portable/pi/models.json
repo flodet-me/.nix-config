@@ -1,0 +1,50 @@
+{
+  "providers": {
+    "qwen": {
+      "api": "openai-completions",
+      "apiKey": "none",
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "compat": {
+        "chatTemplateKwargs": {
+          "enable_thinking": {
+            "$var": "thinking.enabled"
+          },
+          "preserve_thinking": false,
+          "reasoning_effort": {
+            "$var": "thinking.effort"
+          }
+        },
+        "maxTokensField": "max_tokens",
+        "thinkingFormat": "chat-template"
+      },
+      "models": [
+        {
+          "contextWindow": 65536,
+          "id": "qwen4-35b-a3b",
+          "input": [
+            "text"
+          ],
+          "maxTokens": 32768,
+          "name": "Qwen4 35B-A3B",
+          "reasoning": true,
+          "samplingParams": {
+            "min_p": 0,
+            "temperature": 1.0,
+            "top_k": 20,
+            "top_p": 0.95
+          },
+          "thinkingLevelMap": {
+            "high": "high",
+            "low": "low",
+            "max": null,
+            "medium": null,
+            "minimal": null,
+            "off": "off",
+            "xhigh": "xhigh"
+          }
+        }
+      ],
+      "name": "Qwen"
+    }
+  }
+}

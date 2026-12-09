@@ -1,0 +1,977 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agents": {
+    "title": {
+      "model": "qwen/qwen4-35b-a3b"
+    }
+  },
+  "model": "qwen/qwen4-35b-a3b",
+  "permissions": [
+    {
+      "action": "external_directory",
+      "effect": "ask",
+      "resource": "*"
+    },
+    {
+      "action": "webfetch",
+      "effect": "ask",
+      "resource": "*"
+    },
+    {
+      "action": "read",
+      "effect": "ask",
+      "resource": "*.env"
+    },
+    {
+      "action": "read",
+      "effect": "ask",
+      "resource": "*.env.*"
+    },
+    {
+      "action": "read",
+      "effect": "allow",
+      "resource": "*.env.example"
+    }
+  ],
+  "policies": [
+    {
+      "action": "provider.use",
+      "effect": "deny",
+      "resource": "*"
+    },
+    {
+      "action": "provider.use",
+      "effect": "allow",
+      "resource": "qwen"
+    },
+    {
+      "action": "integration.connect",
+      "effect": "deny",
+      "resource": "*"
+    },
+    {
+      "action": "websearch.use",
+      "effect": "deny",
+      "resource": "*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:blkdiscard *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:btrfs subvolume delete *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat /proc/*/environ"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat /run/secrets-for-users/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat /run/secrets/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat ~/.aws/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat ~/.claude/.credentials.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat ~/.codex/auth.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat ~/.config/gh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat ~/.git-credentials"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat ~/.gnupg/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat ~/.netrc"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cat ~/.ssh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:chmod -R * /"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:chown -R * /"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:cryptsetup *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:dd * of=/dev/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:disko *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:doas *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:env"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:fdisk *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gh *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gh auth *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gh auth token *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gh auth token"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gh repo delete *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gh secret *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:git credential *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:git push * --force"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:git push * -f"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:git push *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:git push --force *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:git push --force-with-lease *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:git push -f *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:git push"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gpg --card-edit *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gpg --delete-secret-and-public-keys *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gpg --delete-secret-keys *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gpg --edit-card *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gpg --export-secret-keys *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:gpg --export-secret-subkeys *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:halt *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:halt"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:kill -1"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:kill -9 -1"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:kill -KILL -1"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:killall5 *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:loginctl terminate-* *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:mkfs *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:mkfs.* *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:mkswap *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:mullvad account *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:nh *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:nix store delete *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:nix-collect-garbage *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:nix-store --delete *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:nixos-rebuild *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:parted *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:pkexec *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:pkill -u *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:poweroff *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:poweroff"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:printenv *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:printenv"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:reboot *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:reboot"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:rm -rf $HOME"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:rm -rf $HOME/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:rm -rf / *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:rm -rf /"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:rm -rf /*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:rm -rf ~"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:rm -rf ~/"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:rm -rf ~/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:run0 *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:sgdisk *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:shred *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:shutdown *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:shutdown"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:sops *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:sops --decrypt *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:sops -d *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:sops decrypt *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:sops exec-env *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:sops exec-file *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:su *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:su"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:sudo *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:systemctl halt *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:systemctl hibernate *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:systemctl kexec *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:systemctl poweroff *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:systemctl reboot *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:systemctl suspend *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:wipefs *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:ykman *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:/etc/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:.claude/agents/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:*../.claude/agents/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:.claude/rules/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:*../.claude/rules/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:.claude/settings.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:*../.claude/settings.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:.claude/skills/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:*../.claude/skills/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:.gnupg/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:*../.gnupg/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:.ssh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:*../.ssh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:/etc/data-disk-vm.key"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:/etc/ssh/ssh_host_*_key"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:etc/ssh/ssh_host_*_key"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../etc/ssh/ssh_host_*_key"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:/persist/etc/data-disk.key"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:persist/etc/data-disk.key"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../persist/etc/data-disk.key"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:/persist/etc/ssh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:persist/etc/ssh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../persist/etc/ssh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:/persist/var/lib/sops-nix/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:persist/var/lib/sops-nix/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../persist/var/lib/sops-nix/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:/proc/*/environ"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:proc/*/environ"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../proc/*/environ"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:/run/secrets-for-users/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:run/secrets-for-users/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../run/secrets-for-users/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:/run/secrets/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:run/secrets/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../run/secrets/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:/var/lib/sops-nix/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:var/lib/sops-nix/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../var/lib/sops-nix/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.aws/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.aws/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.azure/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.azure/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.claude/.credentials.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.claude/.credentials.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.credentials.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.credentials.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.codex/auth.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.codex/auth.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.config/gcloud/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.config/gcloud/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.config/gh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.config/gh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.config/sops/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.config/sops/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.docker/config.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.docker/config.json"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.git-credentials"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.git-credentials"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.gnupg/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.gnupg/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.kube/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.kube/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.netrc"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.netrc"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:.ssh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "read:*../.ssh/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:sops-sync *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:sops-register-host *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:nix flake update *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:make-installer-stick *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:provision-server *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:opencode service set *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:opencode service unset *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "shell:opencode upgrade *"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:.config/opencode/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:*../.config/opencode/*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:opencode/opencode.json*"
+    },
+    {
+      "action": "tool.use",
+      "effect": "deny",
+      "resource": "edit:opencode/service.json"
+    }
+  ],
+  "providers": {
+    "qwen": {
+      "models": {
+        "qwen4-35b-a3b": {
+          "body": {
+            "chat_template_kwargs": {
+              "enable_thinking": true,
+              "preserve_thinking": false,
+              "reasoning_effort": "low"
+            },
+            "min_p": 0,
+            "temperature": 1.0,
+            "top_k": 20,
+            "top_p": 0.95
+          },
+          "capabilities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true
+            },
+            "tools": true
+          },
+          "compatibility": {
+            "maxTokensField": "max_tokens",
+            "reasoningField": "reasoning_content"
+          },
+          "limit": {
+            "context": 65536,
+            "output": 32768
+          },
+          "name": "Qwen4 35B-A3B"
+        }
+      },
+      "name": "Qwen",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8080/v1",
+        "headerTimeout": 1800000
+      }
+    }
+  },
+  "share": "disabled",
+  "update": "disable",
+  "websearch": false
+}

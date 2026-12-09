@@ -37,8 +37,9 @@ in
         act # run the GitHub Actions workflow locally (needs Docker)
         nixos-anywhere # first install of cloud servers (docs/cloud.md)
       ]
-      # Workflow scripts from ./scripts (sops-register-host, make-installer-stick, fmt, ...)
-      ++ builtins.attrValues scripts
+      # Workflow scripts from ./scripts (sops-register-host, make-installer-stick, fmt, ...);
+      # not portable (`nix run .#portable`): it would build opencode and pi into every shell
+      ++ builtins.attrValues (removeAttrs scripts [ "portable" ])
       # what `nix fmt` calls, for Neovim's format on save (docs/neovim.md)
       ++ scripts.fmt.formatters;
   };

@@ -1,6 +1,6 @@
 # The opencode flake check (flake.nix, checks.opencode): the installed opencode
 # with a global config, offline: the home-manager one and the portable copy
-# (packages.opencode-portable). A fake OpenAI-compatible server
+# (packages.portable-tree/opencode, what portable/opencode equals). A fake OpenAI-compatible server
 # (fake-openai.py) stands in for the Qwen server and is everyone's
 # HTTP(S) proxy, so a request for any other host is recorded too.
 # Usage: test.sh <opencode> <unwrapped opencode> <config tree> <fake-openai.py> <schema> <mode>

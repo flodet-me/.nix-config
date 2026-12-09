@@ -1,5 +1,5 @@
 # opencode's global config files, for home-manager (default.nix) and the
-# portable copy (portable.nix, packages.opencode-portable): one set of values
+# portable copy (../portable.nix, committed as portable/opencode): one set of values
 # (docs/opencode.md; ADR 0009, 0011, 0013).
 # Inputs: `lib`; `portable`: true for the copy for any system (the server's
 # default address written in, deny rules under `~/`, the rules without this

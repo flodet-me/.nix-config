@@ -63,7 +63,7 @@ if $gate; then
     nix build --no-link ".#nixosConfigurations.$host.config.system.build.toplevel"
   done
 else
-  for c in formatting scripts sops-encrypted; do
+  for c in formatting scripts sops-encrypted portable; do
     step "build checks.$sys.$c"
     nix build --no-link ".#checks.$sys.$c"
   done

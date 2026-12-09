@@ -31,6 +31,12 @@ rec {
     coreutils
   ]) { };
 
+  # Writes opencode's and pi's config for any system (packages.portable-tree)
+  # into portable/ (portable/README.md, checks.portable)
+  portable = script "portable" [ pkgs.coreutils ] {
+    "@tree@" = "${pkgs.callPackage ../home/flodet/_shared/components/portable.nix { }}";
+  };
+
   sops-register-host = script "sops-register-host" [
     pkgs.git
     sops-sync

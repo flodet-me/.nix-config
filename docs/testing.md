@@ -10,7 +10,7 @@ The Check and the Gate are flake apps (`scripts/check/check.sh`, the one list of
 
 ```sh
 nix fmt                                                 # treefmt over every text file (treefmt.toml); the check `formatting` runs `treefmt --ci` on a copy (`--ci` writes too, then fails on any change)
-nix run .#check                                         # formatting, scripts, sops-encrypted, install-host (shellchecks the installer script), `nix flake check --no-build`
+nix run .#check                                         # formatting, scripts, sops-encrypted, portable, install-host (shellchecks the installer script), `nix flake check --no-build`
 nix run .#check -- --jail                               # ... plus the jail VM test (needs KVM)
 nix run .#gate                                          # `nix flake check` (all checks, the VM tests jail and ux-drive-desktop too), install-host, every host in nixosConfigurations
 nix eval .#nixosConfigurations.<host>.config.<option>                              # inspect a system option

@@ -46,7 +46,10 @@ every setting once; home-manager links its files, and
 `packages.opencode-portable` writes them as plain files (and a zip) for
 `~/.config/opencode` on any system (opencode 2.3 uses that directory on
 Windows too). The `opencode.provider` switch is gone with the second
-provider.
+provider. Amended 2026-12-10: the portable files are committed in
+`portable/opencode` (with pi's in `portable/pi`), written by
+`nix run .#portable` and compared by `checks.portable`, so another machine
+needs no Nix to get them; the zip is gone.
 
 ### First try with the real model (G-24 hardening)
 

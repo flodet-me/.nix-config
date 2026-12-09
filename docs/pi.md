@@ -22,7 +22,7 @@ written for opencode's tools).
 
 ## Config
 
-Nix owns two read-only links in `~/.pi/agent` (sessions, `auth.json` and
+Nix owns two read-only links in `~/.pi/agent`, from `config.nix` (sessions, `auth.json` and
 the rest of the directory stay pi's):
 
 | File            | What                                                                                                                       |
@@ -40,8 +40,7 @@ opencode's `QWEN_BASE_URL` another address is a change to `url` in
 `qwen-server.nix`.
 
 The wrapper sets `PI_OFFLINE=1` (no model catalog refresh or other network
-traffic at startup), `PI_TELEMETRY=0` (no install telemetry or attribution
-headers) and the agents' git identity from Claude Code's `settings.json`
+traffic at startup; pi 1.7 has no telemetry left to switch off) and the agents' git identity from Claude Code's `settings.json`
 (`GIT_*`: it commits as the agent, unsigned).
 
 ## What it sends
@@ -70,6 +69,17 @@ model decides on, with the user's rights (pi's own `docs/security.md`).
 Claude Code's and opencode's deny lists (`git push`, `sudo`,
 `nixos-rebuild`, `~/.ssh`, ...) have no counterpart here. Run it in a
 repository jail ([jail.md](jail.md)) for anything but a trusted task.
+
+## pi on any system
+
+`portable/pi/` holds the same `models.json` and `settings.json` as plain
+files (indented by jq; written by `nix run .#portable` from
+`components/pi/config.nix`, compared by `checks.portable`), to copy into
+`~/.pi/agent/` (Windows: `%USERPROFILE%\.pi\agent\`) on a machine without
+Nix. [portable/README.md](../portable/README.md) says how to install pi in
+the version they are checked with (`portable/VERSIONS`). What the copy
+lacks is the wrapper: set `PI_OFFLINE=1` in the environment; without the `GIT_*` identity pi commits as the user's own git
+config says.
 
 ## In a jail
 

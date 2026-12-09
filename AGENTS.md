@@ -12,8 +12,9 @@ nix-shell              # on a blank NixOS install (bootstraps the same tooling)
 
 # Build & validate (never run `nixos-rebuild switch` on the current host when testing)
 nix fmt             # treefmt (treefmt.toml): every text file; a second run changes nothing
-nix run .#check     # Check (minutes): formatting, scripts, sops-encrypted, install-host, `nix flake check --no-build`; `-- --jail` adds the jail VM test
+nix run .#check     # Check (minutes): formatting, scripts, sops-encrypted, portable, install-host, `nix flake check --no-build`; `-- --jail` adds the jail VM test
 nix run .#gate      # Gate: `nix flake check` (every check, jail VM test included), install-host, every host's toplevel
+nix run .#portable  # rewrite portable/ (opencode's and pi's config as plain files for any machine, portable/README.md) after changing their sources; checks.portable fails while it differs
 
 # Apply / deploy (human-run)
 update                                                       # current machine: build, review (switch-review), then `nh os switch --ask` of that build; run outside the repo
@@ -47,6 +48,7 @@ ux-drive --help                            # a TUI or CLI in tmux, a desktop app
   - `home/flodet/`: `<host>/default.nix` imports `_shared/global.nix` (CLI tools) and `_shared/desktop.nix` (GUI apps, GNOME, stylix, Claude Code, YubiKey) and adds host-specific packages.
 - **Adding functionality**: Create a self-contained module under the relevant `_shared/components/` directory and import it from `workstation.nix`, a single host, or `server/`. Nothing is global unless imported by `global.nix`.
 - **Git**: your config is home-manager's (`home/flodet/_shared/components/git`); workstations also have a system one (`hosts/_shared/components/git.nix`: `/etc/gitconfig` with the Git LFS filter, for root, services and jails; a unit that works on an LFS repository needs git-lfs on its `path`: the filter and LFS's hooks call it by name); servers have no system git config. LFS here, in Nix flakes (`inputs.self.lfs`, `?lfs=1`) and for treefmt excludes: [docs/git.md](docs/git.md).
+- **`portable/`**: opencode's and pi's global config as plain files to copy onto a machine without Nix; generated from `home/flodet/_shared/components/{opencode,pi}/config.nix` (`components/portable.nix`), never edited by hand.
 - **Overlays (`overlays/default.nix`)**: Exposes `pkgs.inputs.<flake>`, `additions` (`pkgs/`), and `modifications`.
 
 ## Impermanence & Storage

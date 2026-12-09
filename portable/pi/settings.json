@@ -1,0 +1,8 @@
+{
+  "defaultModel": "qwen4-35b-a3b",
+  "defaultProvider": "qwen",
+  "defaultThinkingLevel": "low",
+  "enabledModels": [
+    "qwen/*"
+  ]
+}

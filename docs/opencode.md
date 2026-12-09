@@ -4,8 +4,8 @@
 nixpkgs) is a second coding agent next to Claude Code: it works on its own,
 on one model, Qwen4-35B-A3B from an OpenAI-compatible server that this
 repository does not run ([The Qwen server](#the-qwen-server)).
-Its config also comes as a portable copy for Linux, macOS and Windows
-(`packages.opencode-portable`). Why this agent and this setup:
+Its config also comes as a portable copy for Linux, macOS and Windows,
+plain files in [portable/](../portable/README.md). Why this agent and this setup:
 [ADR 0009](adr/0009-opencode-second-harness.md); the portable copy:
 [ADR 0013](adr/0013-opencode-local-llama-server.md); Qwen4, client only:
 [ADR 0014](adr/0014-opencode-qwen4.md).
@@ -298,38 +298,21 @@ check keeps it smaller than the largest agent.
 
 ### opencode on any system: the portable setup
 
-opencode itself, pinned to 2.3.0 (the version the config is checked
-with; on these workstations it is already installed, with the home-manager
-config). From opencode's own install script and README (not tried
-elsewhere):
-
-| System         | Install                                                                   |
-| -------------- | ------------------------------------------------------------------------- |
-| Linux, macOS   | `curl -fsSL https://opencode.ai/v2/install \| bash -s -- --version 2.3.0` |
-| Windows        | `npm i -g @opencode/cli@2.3.0` (or the script above in Git Bash)          |
-| any, with Node | `npm i -g @opencode/cli@2.3.0`                                            |
-
-Turn its updates off (`"update": "disable"` is in the portable
-`opencode.json`). Its config, rules, agents and skills come from the
-flake:
-
-```sh
-nix build .#opencode-portable   # result/opencode/ and result/opencode.zip
-```
-
-Copy the contents of `opencode/` (or unpack the zip) into opencode's global
-config directory, which opencode 2.3 takes as `$XDG_CONFIG_HOME/opencode`,
-else `.config/opencode` in the home directory, on every system (its bundled
-code, no per-system branch):
-
-| System  | Directory                         |
-| ------- | --------------------------------- |
-| Linux   | `~/.config/opencode/`             |
-| macOS   | `~/.config/opencode/`             |
-| Windows | `%USERPROFILE%\.config\opencode\` |
+Its config, rules, agents and skills are committed as plain files in
+`portable/opencode/`, next to pi's (`portable/pi/`), so a machine without
+Nix only needs a copy of that folder: [portable/README.md](../portable/README.md)
+says how to install opencode in the version they are checked with
+(`portable/VERSIONS`), where the files go (`~/.config/opencode/`, on Windows
+`%USERPROFILE%\.config\opencode\`: opencode takes
+`$XDG_CONFIG_HOME/opencode`, else `.config/opencode` in the home directory,
+on every system) and what to set in the environment. `nix run .#portable`
+writes the folder from `config.nix` (`packages.portable-tree`);
+`checks.portable` fails while the committed copy differs, so a change to
+`config.nix`, Claude Code's rules or a nixpkgs update that changes them
+needs `nix run .#portable` and the new files in the same commit.
 
 Not on a home-manager machine: there those files are Nix's. The portable copy
-is built from the same values as the home-manager config (`config.nix`), with
+(its `opencode.json` indented by jq) is built from the same values as the home-manager config (`config.nix`), with
 these differences, all checked by `checks.opencode` (it runs opencode against
 the copy, offline, and fails on a Nix store or home path in it):
 
@@ -546,7 +529,7 @@ host does not reach a server the jail runs on the same port.
 installed `opencode`, twice: with its home-manager config as linked, the
 address coming from `QWEN_BASE_URL` set to a fake OpenAI-compatible server on
 a free port (`fake-openai.py`, also the HTTP(S) proxy for every other host),
-and with the portable copy (`packages.opencode-portable`), the fake on its
+and with the portable copy (`packages.portable-tree`, what `portable/` must equal), the fake on its
 written-in address `127.0.0.1:8080`. It asserts the address (`{env:QWEN_BASE_URL}`
 with the wrapper's default `127.0.0.1:8080/v1`, or that address written in)
 and model `qwen/qwen4-35b-a3b` in the config (also for session titles), the one

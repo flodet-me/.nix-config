@@ -112,18 +112,19 @@
             import ./pkgs { inherit pkgs; }
             // import ./scripts { inherit pkgs; }
             // {
-              # opencode's config for any system (docs/opencode.md, "opencode on any system")
-              opencode-portable = pkgs.callPackage ./home/flodet/_shared/components/opencode/portable.nix { };
+              # what `nix run .#portable` writes into portable/
+              portable-tree = pkgs.callPackage ./home/flodet/_shared/components/portable.nix { };
             }
           ))
           {
             x86_64-linux.installer-iso = installer.config.system.build.isoImage;
             x86_64-linux.install-host = installer.config.system.build.installHost;
           };
-      # `nix run .#check` / `.#gate` from the repository root (docs/testing.md)
+      # `nix run .#check` / `.#gate` / `.#portable` from the repository root
+      # (docs/testing.md, portable/README.md)
       apps = forEachSystem (
         pkgs:
-        lib.genAttrs [ "check" "gate" ] (name: {
+        lib.genAttrs [ "check" "gate" "portable" ] (name: {
           type = "app";
           program = lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.${name};
           inherit (self.packages.${pkgs.stdenv.hostPlatform.system}.${name}) meta;
@@ -376,9 +377,18 @@
             }
             ''
               ${run "home" home}
-              ${run "portable" "${self.packages.${pkgs.stdenv.hostPlatform.system}.opencode-portable}/opencode"}
+              ${run "portable" "${self.packages.${pkgs.stdenv.hostPlatform.system}.portable-tree}/opencode"}
               touch $out
             '';
+        # portable/ (the configs to copy by hand) is what packages.portable-tree
+        # builds now: fix with `nix run .#portable` (portable/README.md).
+        portable = pkgs.runCommand "portable-check" { nativeBuildInputs = [ pkgs.diffutils ]; } ''
+          diff -r --exclude=README.md ${./portable} ${
+            self.packages.${pkgs.stdenv.hostPlatform.system}.portable-tree
+          } ||
+            { echo "portable/ differs from its sources: run nix run .#portable and commit portable/"; exit 1; }
+          touch $out
+        '';
         # pi as installed on the desktop, offline against opencode's fake
         # server on the Qwen server's address: the model, the request body,
         # every thinking level, a tool call, no other host (docs/pi.md).
