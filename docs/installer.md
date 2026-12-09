@@ -42,7 +42,11 @@ changes; for secrets it doesn't matter (see "After the install").
    - asks `Register the new key ...? [y/N]`: Enter means no, and the secrets
      are then missing until you run `sops-sync` later. With `y`: registers it
      (`sops-register-host`: `keys/hosts/<host>.age` + `sops-sync`, YubiKey
-     PIN) and checks the new key can decrypt the host's secrets,
+     PIN) and checks the new key can decrypt the host's secrets. The stick
+     carries the private secrets repository as it was when the stick was
+     built (the flake input `secrets`); the install works on a copy in
+     `/tmp/nix-secrets` and points the config copy's `flake.lock` at it,
+     so the new system has its secrets from the first boot,
    - optionally pauses so you can restore data into `/mnt` (e.g.
      `rsync -aHAX /path/to/backup/home/ /mnt/home/`),
    - builds and installs the system, offline.
@@ -77,14 +81,16 @@ is automatic:
 - `~/.nix-config` becomes a checkout of **GitHub's current main**, plus only
   what the install added (`keys/hosts/<host>.age`, the disk if `--disk` was
   used). A stick older than the repo therefore never overwrites newer files.
-  Then `.sops.yaml` is regenerated and, with the YubiKey plugged in, the
-  secrets are re-encrypted (PIN prompt) and committed. A notification tells
-  you when it's done:
+  Then, with the YubiKey plugged in, the private secrets repository is cloned
+  to `~/.nix-secrets` (SSH), its `.sops.yaml` regenerated, the secrets
+  re-encrypted (PIN prompt) and both repositories committed. A notification
+  tells you when it's done; then publish it (docs/secrets.md):
   ```sh
-  cd ~/.nix-config && git push
+  cd ~/.nix-secrets && git push
+  cd ~/.nix-config && nix flake update secrets && git commit -m "secrets: update" flake.lock && git push
   ```
   Without the YubiKey at that moment the notification says what to run
-  (`sops-sync`, commit, push).
+  (clone, `sops-sync`, commit, push).
 
 What is left for you: logging in to accounts (browser, ...).
 
@@ -95,8 +101,8 @@ network the system service `nix-config-checkout`
 local changes: its sops key and the SSH host key the install made
 (`hosts/<host>/ssh_host_ed25519_key.pub`, which the workstations pin). The
 install ends with the commands that fetch both to your workstation and the
-host key's fingerprint to compare; then `sops-sync`, commit, push and deploy,
-see docs/cloud.md. A restored `~/.nix-config` with a `.git` is kept; the keys
+host key's fingerprint to compare; then `sops-sync`, commit and push both
+repositories, `nix flake update secrets` and deploy, see docs/cloud.md. A restored `~/.nix-config` with a `.git` is kept; the keys
 are put into it.
 
 Both services run `scripts/nix-config-checkout` (`nix-config-checkout
@@ -108,11 +114,13 @@ rename. A run that fails or is stopped before the swap leaves the copy as it
 was and the service retries every minute. After the swap `~/.nix-config` is
 a checkout already: if the hook fails or is stopped, the run says so and the
 registration is left to do by hand (`sops-sync`, commit). Only the
-workstation passes a hook (sops-sync, commit); servers never commit. Its
+workstation passes a hook (clone `~/.nix-secrets`, sops-sync, commit both);
+servers never commit. Its
 tests run when it is built (`checks.x86_64-linux.scripts`).
 
 If you restored a backup that contained a checkout, the installer puts the
-files there instead: run `sops-sync`, commit, push.
+files there instead: run `sops-sync`, commit and push both repositories,
+`nix flake update secrets` (docs/secrets.md).
 
 ## Making a host installable
 

@@ -6,8 +6,10 @@
 # usage: sudo install-host <host> [--disk /dev/XXX]
 
 repo_src="@repo@"
+secrets_src="@secrets@" # the flake's input `secrets` (private repository)
 installable="@hosts@"
 work=/tmp/nix-config
+secrets_work=/tmp/nix-secrets
 
 die() {
   echo "error: $*" >&2
@@ -77,10 +79,20 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-step "Preparing a writable copy of the config in $work"
+# Points the copy's input `secrets` at the writable copy of the secrets: the
+# stick is offline, and disko reads the flake without --override-input. Run
+# again after the secrets changed (the lock holds their hash). The lock never
+# reaches the repo: only the files in $keep are carried over.
+lock_secrets() {
+  nix flake lock "$work" --override-input secrets "path:$secrets_work"
+}
+
+step "Preparing a writable copy of the config in $work and of the secrets in $secrets_work"
 # Always fresh: a copy left by an earlier run may carry its --disk edit
-rm -rf "$work"
+rm -rf "$work" "$secrets_work"
 cp -r --no-preserve=mode "$repo_src" "$work"
+cp -r --no-preserve=mode "$secrets_src" "$secrets_work"
+lock_secrets
 hostcfg="$work/hosts/$host/default.nix"
 
 if [[ -n $disk ]]; then
@@ -166,8 +178,6 @@ if [[ $role == server ]]; then
   hostfp=$(ssh-keygen -lf "$work/hosts/$host/ssh_host_ed25519_key.pub" | cut -d' ' -f2)
 fi
 
-mapfile -t secret_files < <(cd "$work" && find hosts home -name '*secrets.yaml' | sort)
-
 step "Registering the key (YubiKey)"
 registered=no
 if ask "Register the new key and re-encrypt the secrets now? Needs the YubiKey plugged in."; then
@@ -176,13 +186,15 @@ if ask "Register the new key and re-encrypt the secrets now? Needs the YubiKey p
   gpg --quiet --import "$work/keys/flodet.asc"
   if ! gpg --card-status >/dev/null 2>&1; then
     echo "WARNING: no YubiKey found (gpg --card-status failed), continuing without secrets"
-  elif sops-register-host --repo "$work" --verify-key "$keyfile" "$host" "$pubkey"; then
+  elif sops-register-host --repo "$work" --secrets "$secrets_work" --verify-key "$keyfile" "$host" "$pubkey"; then
     registered=yes
   else
     echo "WARNING: registering failed (see above), continuing without secrets"
     # undo the half-done registration
-    (cd "$work" && for f in .sops.yaml "${secret_files[@]}"; do cp --no-preserve=mode "$repo_src/$f" "$f"; done)
+    rm -rf "$secrets_work"
+    cp -r --no-preserve=mode "$secrets_src" "$secrets_work"
   fi
+  lock_secrets
 fi
 
 if ask "Pause to restore data into /mnt (e.g. rsync a backup into /mnt/home; a host with a data disk keeps its projects under /mnt/data) from another terminal?"; then
@@ -206,26 +218,30 @@ checkout="$home/.nix-config"
 # A server: its new keys are fetched from the workstation, whose pinned host
 # key is the old one until then (hence the one-time ssh options).
 once="-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o GlobalKnownHostsFile=/dev/null"
-server_how="From your workstation, in ~/.nix-config: scp $once $host:.nix-config/keys/hosts/$host.age keys/hosts/ && scp $once $host:.nix-config/hosts/$host/ssh_host_ed25519_key.pub hosts/$host/ && ssh-keygen -lf hosts/$host/ssh_host_ed25519_key.pub (must be ${hostfp:-the fingerprint above}) && sops-sync && git add -A && git commit -m \"$host: register keys\" && git push, then deploy (docs/cloud.md)."
+# What registering a key in the two repositories takes (docs/secrets.md)
+publish="sops-sync; commit and push ~/.nix-secrets; in ~/.nix-config nix flake update secrets, commit and push"
+server_how="From your workstation, in ~/.nix-config: scp $once $host:.nix-config/keys/hosts/$host.age keys/hosts/ && scp $once $host:.nix-config/hosts/$host/ssh_host_ed25519_key.pub hosts/$host/ && ssh-keygen -lf hosts/$host/ssh_host_ed25519_key.pub (must be ${hostfp:-the fingerprint above}); then $publish; then deploy (docs/cloud.md)."
 # shellcheck disable=SC2088 # the ~ in the messages is meant literally
 if [[ -d $checkout/.git ]]; then
   # restored backup with a checkout: put the files there
   (cd "$work" && cp --parents "${keep[@]}" "$checkout/")
-  how="In your restored ~/.nix-config (YubiKey plugged in): sops-sync && git add -A && git commit -m \"$host: register sops key\" && git push"
+  how="In your restored ~/.nix-config (YubiKey plugged in, ~/.nix-secrets cloned): $publish"
   [[ $role != server ]] || how="The restored ~/.nix-config has this host's new keys as local changes. $server_how"
 elif [[ ! -e $checkout ]]; then
   # becomes a git checkout on the first login (user service nix-config-checkout)
   cp -r "$work" "$checkout"
+  # the lock as published, not the one pointing at $secrets_work
+  cp --no-preserve=mode "$repo_src/flake.lock" "$checkout/flake.lock"
   printf '%s\n' "${keep[@]}" >"$checkout/.install-keep"
-  how="Automatic on the first login with network and the YubiKey plugged in: ~/.nix-config becomes a checkout of GitHub's main plus this host's key, re-encrypted (PIN prompt) and committed. Then just: cd ~/.nix-config && git push"
+  how="Automatic on the first login with network and the YubiKey plugged in: ~/.nix-config becomes a checkout of GitHub's main plus this host's key, ~/.nix-secrets a clone of the secrets repository, re-encrypted (PIN prompt); both are committed. Then: push ~/.nix-secrets; in ~/.nix-config nix flake update secrets, commit and push"
   # a server: a read-only checkout on the first boot with network (system
   # service nix-config-checkout, server/nix-config-checkout.nix)
   [[ $role != server ]] || how="On the first boot with network ~/.nix-config becomes a checkout of GitHub's main, with this host's keys as local changes. $server_how"
 else
   mkdir -p "$home/install-$host"
   (cd "$work" && cp --parents "${keep[@]}" "$home/install-$host/")
-  how="~/.nix-config exists but isn't a git checkout: copy ~/install-$host/* into your checkout, run sops-sync, commit and push"
-  [[ $role != server ]] || how="~/.nix-config on $host exists but isn't a git checkout: this host's new keys are in ~/install-$host/ there; copy them into your workstation's checkout, run sops-sync, commit and push, then deploy (docs/cloud.md)."
+  how="~/.nix-config exists but isn't a git checkout: copy ~/install-$host/* into your checkout, then $publish"
+  [[ $role != server ]] || how="~/.nix-config on $host exists but isn't a git checkout: this host's new keys are in ~/install-$host/ there; copy them into your workstation's checkout, then $publish; then deploy (docs/cloud.md)."
 fi
 # The user's uid/gid: the first normal user (1000) in group users (100)
 chown -R 1000:100 "$home" || echo "warning: could not chown $home to the user" >&2
@@ -242,6 +258,6 @@ EOF
 if [[ $registered == no ]]; then
   cat <<EOF
 Note: the secrets were NOT re-encrypted for $host yet, so they are missing until
-that step has run and you rebuilt: sudo nixos-rebuild switch --flake ~/.nix-config#$host
+that step has run ($publish) and you rebuilt: nixos-rebuild switch --sudo --flake ~/.nix-config#$host
 EOF
 fi

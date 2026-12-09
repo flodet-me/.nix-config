@@ -45,7 +45,8 @@ host key, which you would replace by reinstalling.
   fingerprint with the one the install printed (docs/installer.md).
 - Agent forwarding is disabled on the server side.
 
-**Secrets:** each server has its own `hosts/<host>/secrets.yaml`, readable only
+**Secrets:** each server has its own `hosts/<host>/secrets.yaml` in the
+private secrets repository (`~/.nix-secrets`, docs/secrets.md), readable only
 by that server (and the YubiKey). Servers can't read workstation secrets.
 
 **Updates are pushed, not pulled:** no `autoUpgrade`; you deploy from a
@@ -67,11 +68,13 @@ workstation, after building locally (and CI building it too).
    provision-server <name> root@<ipv4>
    ```
    It creates the server's sops key and SSH host key locally, registers the
-   key (own secrets rule), pins the host key, then installs with
-   nixos-anywhere (wipes the disk) and copies the keys over. Private keys
-   never touch the repo.
-4. Commit `keys/hosts/<name>.age`, `.sops.yaml` and `hosts/<name>/`, rebuild your workstation
-   (`sudo nixos-rebuild switch --flake .#desktop`), then `ssh <name>`.
+   key (own secrets rule, in `~/.nix-secrets`), pins the host key, then
+   installs with nixos-anywhere (wipes the disk) and copies the keys over.
+   It installs from `~/.nix-secrets` as it is (flake.lock points there
+   meanwhile and is restored afterwards). Private keys never touch the repo.
+4. In `~/.nix-secrets` commit `.sops.yaml` and push; here `nix flake update
+secrets`, commit `flake.lock`, `keys/hosts/<name>.age` and `hosts/<name>/`,
+   rebuild your workstation (`update`), then `ssh <name>`.
 
 ## Day to day
 
@@ -81,8 +84,8 @@ workstation, after building locally (and CI building it too).
 nixos-rebuild switch --flake .#<name> --target-host <name> --sudo --use-substitutes
 # try without making it the boot default
 nixos-rebuild test --flake .#<name> --target-host <name> --sudo --use-substitutes
-# server secrets
-sops hosts/<name>/secrets.yaml
+# server secrets (then commit, push, nix flake update secrets: docs/secrets.md)
+(cd ~/.nix-secrets && sops hosts/<name>/secrets.yaml)
 # what a new service writes outside of persisted paths
 ssh <name> fs-diff
 ```
@@ -130,7 +133,7 @@ Further rules:
 - Prefer NixOS service modules over containers (systemd sandboxing, typed
   config). For containers use podman via `virtualisation.oci-containers`,
   volumes under `/var/lib/<name>`.
-- Secrets: `sops.secrets.<name>.sopsFile = ./secrets.yaml;`, pass the path
+- Secrets: `sops.secrets.<name>.sopsFile = fromSecrets "hosts/<host>/secrets.yaml";`, pass the path
   (`config.sops.secrets.<name>.path`) to the service, never the value.
 - Ports that aren't web: open them explicitly
   (`networking.firewall.allowedTCPPorts`), only if they must be public.
@@ -155,7 +158,8 @@ Setup:
 1. A target: Hetzner Storage Box (SFTP, port 23, cheap, same provider: fine
    for a start) or an S3-compatible bucket at a _different_ provider (better,
    the 3-2-1 rule: survive losing the whole account).
-2. `sops hosts/<name>/secrets.yaml`:
+2. `sops hosts/<name>/secrets.yaml` in `~/.nix-secrets` (then commit, push,
+   `nix flake update secrets`):
    ```yaml
    restic-repository: sftp://uXXXXXX@uXXXXXX.your-storagebox.de:23//backups/<name>
    restic-password: <long random string, ALSO in your password manager>

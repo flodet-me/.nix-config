@@ -1,7 +1,7 @@
 # Encrypted, deduplicated backups of everything that survives a reboot
 # (/persist and /home), with restic. Off until the repository secrets exist:
 #
-#   hosts/<host>/secrets.yaml   (sops, readable only by that host)
+#   hosts/<host>/secrets.yaml   (secrets repository; sops, readable only by that host)
 #     restic-repository: sftp:u123456@u123456.your-storagebox.de:/backups/<host>
 #     restic-password:   <long random string, ALSO keep it in your password manager>
 #     restic-env:        optional KEY=value lines (e.g. AWS_ACCESS_KEY_ID=... for S3/B2)

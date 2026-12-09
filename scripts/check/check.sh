@@ -8,18 +8,25 @@
 #                         nix flake check --no-build; --jail adds the jail VM test
 #        check --gate     full (`gate`): nix flake check (builds every check, the
 #                         jail VM test too), install-host, every host's toplevel
+#        --stub-secrets   (with either) build against ./secrets-stub instead of
+#                         the private input `secrets`; on by itself in a jail
+#                         ($JAIL), which has no SSH key to fetch it
+# Both first require flake.lock to lock `secrets` to its git repository.
 # nix itself comes from the system (same version as the store).
 
 usage() {
-  echo "usage: check [--jail] | check --gate" >&2
+  echo "usage: check [--jail] [--stub-secrets] | check --gate [--stub-secrets]" >&2
   exit 1
 }
 gate=false
 jail=false
+stub=false
+[[ -z ${JAIL:-} ]] || stub=true
 for arg in "$@"; do
   case "$arg" in
     --gate) gate=true ;;
     --jail) jail=true ;;
+    --stub-secrets) stub=true ;;
     *) usage ;;
   esac
 done
@@ -47,33 +54,48 @@ trap 'exit 143' TERM
 step "detect system"
 sys=$(nix eval --impure --raw --expr builtins.currentSystem)
 
+step "flake.lock locks secrets to its repository"
+# a lock left by --override-input (a local path) must never be committed
+locked=$(nix eval --impure --raw --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.secrets.locked.type')
+if [[ $locked != git ]]; then
+  echo "flake.lock locks the input secrets as '$locked', not git: nix flake update secrets (docs/secrets.md)" >&2
+  exit 1
+fi
+
+# Every evaluation of the hosts gets these
+ovr=()
+if $stub; then
+  echo "using ./secrets-stub for the input secrets" >&2
+  ovr=(--override-input secrets "path:$PWD/secrets-stub")
+fi
+
 if $gate; then
   step "nix flake check"
-  nix flake check
+  nix flake check "${ovr[@]}"
   step "build install-host"
-  nix build --no-link .#install-host
+  nix build --no-link "${ovr[@]}" .#install-host
   step "list hosts"
-  hosts=$(nix eval --raw .#nixosConfigurations --apply 'cs: toString (builtins.attrNames cs)')
+  hosts=$(nix eval --raw "${ovr[@]}" .#nixosConfigurations --apply 'cs: toString (builtins.attrNames cs)')
   if [[ -z $hosts ]]; then
     echo "no hosts in nixosConfigurations" >&2
     exit 1
   fi
   for host in $hosts; do
     step "build host $host"
-    nix build --no-link ".#nixosConfigurations.$host.config.system.build.toplevel"
+    nix build --no-link "${ovr[@]}" ".#nixosConfigurations.$host.config.system.build.toplevel"
   done
 else
   for c in formatting scripts sops-encrypted; do
     step "build checks.$sys.$c"
-    nix build --no-link ".#checks.$sys.$c"
+    nix build --no-link "${ovr[@]}" ".#checks.$sys.$c"
   done
   step "build install-host"
-  nix build --no-link .#install-host
+  nix build --no-link "${ovr[@]}" .#install-host
   step "nix flake check --no-build"
-  nix flake check --no-build
+  nix flake check --no-build "${ovr[@]}"
   if $jail; then
     step "build checks.$sys.jail"
-    nix build --no-link ".#checks.$sys.jail"
+    nix build --no-link "${ovr[@]}" ".#checks.$sys.jail"
   fi
 fi
 echo "$name passed" >&2

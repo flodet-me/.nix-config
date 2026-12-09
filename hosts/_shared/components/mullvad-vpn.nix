@@ -1,11 +1,11 @@
-{ config, ... }:
+{ config, fromSecrets, ... }:
 {
   services.mullvad-vpn = {
     enable = true;
     gui.enable = true;
   };
 
-  sops.secrets.mullvad-account-key.sopsFile = ../users/flodet/user-secrets.yaml;
+  sops.secrets.mullvad-account-key.sopsFile = fromSecrets "hosts/_shared/users/flodet/user-secrets.yaml";
 
   # Keeps the daemon logged in with the account number from sops. The login
   # itself is stored in /etc/mullvad-vpn (persisted), so usually this only acts

@@ -315,9 +315,26 @@
         "impermanence": "impermanence",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs",
+        "secrets": "secrets",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
         "systems": "systems_2"
+      }
+    },
+    "secrets": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796846660,
+        "narHash": "sha256-Cdy5o5kZBcj1/xJDLG1xuUkyBmYUZmY3619RWhBYNiM=",
+        "ref": "refs/heads/main",
+        "rev": "39d244316c84b60117247b24b33d93bcc3eb6b48",
+        "revCount": 1,
+        "type": "git",
+        "url": "ssh://git@github.com/flodet-me/nix-secrets"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/flodet-me/nix-secrets"
       }
     },
     "sops-nix": {

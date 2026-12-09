@@ -2,12 +2,14 @@
 # without git history. On the first login with network this replaces it with
 # a checkout of GitHub's current main (HTTPS, public repo, no login needed)
 # with scripts/nix-config-checkout (shared with the servers), which carries
-# over only what the install added. Then .sops.yaml is regenerated and, with the
-# YubiKey plugged in, the secrets are re-encrypted (PIN prompt) and the result
-# is committed locally: you only `git push`. Pushing uses SSH with the YubiKey.
+# over only what the install added. Then, with the YubiKey plugged in, the
+# private secrets repository is cloned to ~/.nix-secrets (SSH), its .sops.yaml
+# regenerated, the secrets re-encrypted (PIN prompt) and both repositories
+# committed locally: you push them and lock the new secrets (docs/secrets.md).
 { pkgs, ... }:
 let
   repo = "flodet-me/.nix-config";
+  secretsRepo = "git@github.com:flodet-me/nix-secrets.git"; # flake input `secrets`
   inherit ((import ../../../../scripts { inherit pkgs; })) sops-sync nix-config-checkout;
   # Runs in the new checkout, only right after nix-config-checkout made it
   register = pkgs.writeShellScript "nix-config-register" ''
@@ -18,14 +20,23 @@ let
       notify "~/.nix-config is ready" "Checkout of GitHub's main, nothing to commit."
       exit 0
     fi
+    publish="push ~/.nix-secrets; in ~/.nix-config: nix flake update secrets, commit, push (docs/secrets.md)"
+    todo="Plug in the YubiKey, then: git clone ${secretsRepo} ~/.nix-secrets (if missing); cd ~/.nix-config && sops-sync; commit both repositories; $publish"
+    if [ ! -d "$HOME/.nix-secrets" ] && ! { gpg --card-status >/dev/null 2>&1 && git clone --quiet ${secretsRepo} "$HOME/.nix-secrets"; }; then
+      notify "~/.nix-config needs the YubiKey (or cloning the secrets failed)" "$todo"
+      exit 0
+    fi
     if ! sops-sync --no-reencrypt; then
       notify "~/.nix-config: sops-sync failed" "See: journalctl --user -u nix-config-checkout"
       exit 0
     fi
-    if gpg --card-status >/dev/null 2>&1 && sops-sync && git add -A && git commit --quiet -m "$host: register sops host key"; then
-      notify "~/.nix-config is ready" "Registration of $host committed. Push it: cd ~/.nix-config && git push"
+    msg="$host: register sops host key"
+    if gpg --card-status >/dev/null 2>&1 && sops-sync &&
+      git -C "$HOME/.nix-secrets" add -A && git -C "$HOME/.nix-secrets" commit --quiet -m "$msg" &&
+      git add -A && git commit --quiet -m "$msg"; then
+      notify "~/.nix-config is ready" "Registration of $host committed in both repositories. Then: $publish"
     else
-      notify "~/.nix-config needs the YubiKey (or the commit failed)" "Plug it in, then: cd ~/.nix-config && sops-sync && git add -A && git commit -m '$host: register sops host key' && git push"
+      notify "~/.nix-config needs the YubiKey (or a commit failed)" "$todo"
     fi
   '';
 in

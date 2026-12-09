@@ -48,6 +48,7 @@ let
       builtins.replaceStrings
         [
           "@repo@"
+          "@secrets@"
           "@hosts@"
           "@luks@"
           "@sopsKey@"
@@ -58,6 +59,7 @@ let
         ]
         [
           "${inputs.self}"
+          "${inputs.secrets}"
           (toString hosts)
           names.luks
           names.sopsAgeKey
