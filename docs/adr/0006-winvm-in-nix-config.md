@@ -3,6 +3,12 @@
 Date: 2026-11-27. Status: accepted, implemented on `desktop` and `laptop`
 ([pkgs/winvm/README.md](../../pkgs/winvm/README.md)).
 
+Amended 2026-12-09: desktop's VMs were wiped for a clean slate and the old
+checkout `~/Projects/windows-vm` deleted (its history is in nix-config); the
+`winvm/home` file on desktop is gone, so desktop uses the default home like
+the laptop. The desktop bullet and the last consequence below are history.
+Decided by: user.
+
 ## Context
 
 winvm (Windows test VMs on QEMU/KVM) was its own repository,

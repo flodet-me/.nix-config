@@ -367,7 +367,7 @@ VMs". winvm's code is in the store and `/dev/kvm` is in every jail already;
 the jail decides only where its data is.
 
 - **Every jail:** `WINVM_HOME=~/.cache/winvm` (`--setenv`, so it wins over
-  a `~/.config/winvm/home` with the host's path, as home-manager writes it). On the host that is
+  a `~/.config/winvm/home` with a host path). On the host that is
   `~/.cache/jails/<name>/winvm`: outside the hourly `/home` snapshots, gone
   with `jail reset --all`, kept by `--home`. With the line, bwrap makes it
   (the mount points): a plain directory. Without, winvm's `init_home` makes

@@ -1120,8 +1120,7 @@ cmd_destroy() {
 RECIPE_VM_KEYS="VM_RAM VM_CPUS VM_INTERNET USB_DEVICES AUDIO DISPLAY_MODE"
 
 # Shipped recipes are in ROOT/recipes, your own in WINVM_HOME/recipes; a
-# shipped one wins on a name clash (desktop's WINVM_HOME is the old checkout,
-# with old copies of the shipped recipes).
+# shipped one wins on a name clash.
 recipe_named() { # name -> its directory, if there is one
   local d
   for d in "$ROOT/recipes/$1" "$WINVM_HOME/recipes/$1"; do [[ -d $d ]] && {

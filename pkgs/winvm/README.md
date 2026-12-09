@@ -103,15 +103,10 @@ lives in `WINVM_HOME` (`winvm home` prints it):
   writes creates it, on btrfs as a subvolume of its own: the hourly `/home`
   snapshots (btrbk) do not contain nested subvolumes, so VM images stay out of
   them. It also gets `chattr +C` (no copy-on-write, the usual setting for VM
-  disk images; it only takes on an empty directory). The laptop uses this
-  default. Let winvm create it (`winvm recipes new NAME` or the first
+  disk images; it only takes on an empty directory). Both workstations use
+  this default. Let winvm create it (`winvm recipes new NAME` or the first
   `build`) before you put `config.local.env` there: a directory made with
   `mkdir` is a plain one inside the snapshots (winvm says so).
-- desktop: `~/Projects/windows-vm`, from `~/.config/winvm/home` (home-manager,
-  `home/flodet/desktop/default.nix`), the old checkout with its data: on the
-  data disk, not snapshotted, erased by a reinstall. The copies of
-  `config.env`, `images/*.env`, `provision/` and `recipes/` still lying there
-  are ignored; only the local settings are read from it.
 - Only commands that may write create `WINVM_HOME`; reads (`help`, `home`,
   `images`, `list`, `status`, `recipes`, `ssh-config`, `completion`) and
   unknown commands do not.

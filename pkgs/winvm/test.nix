@@ -57,7 +57,7 @@ runCommand "winvm-test"
     check "the default WINVM_HOME is ~/.local/share/winvm" \
       has "^$HOME/.local/share/winvm\$" env -u WINVM_HOME winvm home
 
-    # Without WINVM_HOME: the first line of ~/.config/winvm/home (home-manager on desktop).
+    # Without WINVM_HOME: the first line of ~/.config/winvm/home.
     mkdir -p "$HOME/.config/winvm"
     echo "$TMPDIR/from-config" >"$HOME/.config/winvm/home"
     check "the home from ~/.config/winvm/home" \
