@@ -43,13 +43,21 @@ changes; for secrets it doesn't matter (see "After the install").
      are then missing until you run `sops-sync` later. With `y`: registers it
      (`sops-register-host`: `keys/hosts/<host>.age` + `sops-sync`, YubiKey
      PIN) and checks the new key can decrypt the host's secrets. The stick
-     carries the private secrets repository as it was when the stick was
-     built (the flake input `secrets`); the install works on a copy in
-     `/tmp/nix-secrets` and points the config copy's `flake.lock` at it,
-     so the new system has its secrets from the first boot,
+     carries the secrets as they were when the stick was built (the flake
+     input `secrets`, a tree without history). The install makes them a
+     local git repository at `/home/flodet/.nix-secrets` (the path the flake
+     reads), commits them and the registration and locks the config copy to
+     that commit. A workstation gets that repository as `~/.nix-secrets` and
+     that lock in `~/.nix-config`, so it has its secrets from the first boot
+     and rebuilds offline, without ever pulling anything (a server gets
+     neither: it never evaluates),
    - optionally pauses so you can restore data into `/mnt` (e.g.
      `rsync -aHAX /path/to/backup/home/ /mnt/home/`),
-   - builds and installs the system, offline.
+   - builds and installs the system, offline. Only what the copy changes
+     is rebuilt, from build inputs the stick carries (`installer/default.nix`,
+     `storeContents`); so the copy keeps the files' executable bits and names
+     the stick's revision in `.install-revision` (git-ignored), which
+     `flake.nix` takes as `configurationRevision` instead of the copy's own.
 4. The script unmounts `/mnt`, turns the swap file off and closes the disk, so
    the live system can restart cleanly. Reboot, remove the stick.
 
@@ -78,19 +86,31 @@ is automatic:
 - GitHub's SSH host key is pinned (no "trust this host?" question).
 - Mullvad logs in by itself once the network is up (`mullvad-login`, retries
   until it works, re-checks every 15 min).
-- `~/.nix-config` becomes a checkout of **GitHub's current main**, plus only
-  what the install added (`keys/hosts/<host>.age`, the disk if `--disk` was
-  used). A stick older than the repo therefore never overwrites newer files.
-  Then, with the YubiKey plugged in, the private secrets repository is cloned
-  to `~/.nix-secrets` (SSH), its `.sops.yaml` regenerated, the secrets
-  re-encrypted (PIN prompt) and both repositories committed. A notification
-  tells you when it's done; then publish it (docs/secrets.md):
+- Without network nothing of this happens and nothing is missing: the
+  machine runs and rebuilds (`update`) from its own `~/.nix-config` and
+  `~/.nix-secrets`. An isolated machine can stay like that.
+- With network, `~/.nix-config` becomes a checkout of **GitHub's current
+  main**, plus only what the install added (`keys/hosts/<host>.age`, the
+  disk if `--disk` was used). A stick older than the repo therefore never
+  overwrites newer files. Then `nix-config-register` locks the input
+  `secrets` to `~/.nix-secrets` again and commits `~/.nix-config`; with the
+  YubiKey plugged in it also fetches GitHub's secrets, keeps the install's
+  commit on the branch `install/<host>`, moves `main` onto GitHub's history,
+  re-encrypts for this host (`sops-sync`, PIN prompt) and commits both. A
+  notification tells you when it's done; then push:
   ```sh
-  cd ~/.nix-secrets && git push
-  cd ~/.nix-config && nix flake update secrets && git commit -m "secrets: update" flake.lock && git push
+  git -C ~/.nix-secrets push && git -C ~/.nix-config push
   ```
-  Without the YubiKey at that moment the notification says what to run
-  (clone, `sops-sync`, commit, push).
+  Without the YubiKey at that moment, plug it in later and run
+  `nix-config-register` in `~/.nix-config` (it is safe to run again). Do
+  not push `~/.nix-config` before that run: until then its lock names the
+  install's commit, which exists only on this machine. It commits only
+  `flake.lock` and the install's files in `~/.nix-config`, and stops
+  without changing anything when `~/.nix-secrets` has uncommitted changes
+  or its `main` has unpushed commits while GitHub's moved on (merge by
+  hand, then run it again). If `sops-sync` fails (PIN cancelled),
+  `~/.nix-secrets` goes back to the commit it was on and `~/.nix-config`
+  stays locked to it.
 
 What is left for you: logging in to accounts (browser, ...).
 
@@ -113,14 +133,15 @@ something else is at that path), and swaps the clone in with one atomic
 rename. A run that fails or is stopped before the swap leaves the copy as it
 was and the service retries every minute. After the swap `~/.nix-config` is
 a checkout already: if the hook fails or is stopped, the run says so and the
-registration is left to do by hand (`sops-sync`, commit). Only the
-workstation passes a hook (clone `~/.nix-secrets`, sops-sync, commit both);
-servers never commit. Its
+registration is left to do by hand (`nix-config-register`). Only the
+workstation passes a hook (`nix-config-register`,
+`scripts/nix-config-checkout/register.sh`); servers never commit. Its
 tests run when it is built (`checks.x86_64-linux.scripts`).
 
 If you restored a backup that contained a checkout, the installer puts the
-files there instead: run `sops-sync`, commit and push both repositories,
-`nix flake update secrets` (docs/secrets.md).
+files there instead (and the installed secrets into a restored
+`~/.nix-secrets` as the branch `install/<host>`): run `nix-config-register`
+there, then push both repositories (docs/secrets.md).
 
 ## Making a host installable
 

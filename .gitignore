@@ -5,3 +5,5 @@ result
 # UEFI variable stores that `vmWithDisko` VMs write into the current directory
 *-efi-vars.fd
 graphify-out/
+# install-host writes it into its copy (flake.nix: configurationRevision)
+/.install-revision

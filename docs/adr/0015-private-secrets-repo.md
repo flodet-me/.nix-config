@@ -15,8 +15,12 @@ the secrets out of the public repository.
 ## Options
 
 1. Keep them here (ADR 0003).
-2. A private GitHub repository as a flake input (`git+ssh`, `flake = false`),
-   with a stub of fake values here for CI and jails.
+2. A private GitHub repository as a flake input, with a stub of fake values
+   here for CI and jails:
+   a. fetched from GitHub (`git+ssh`): every evaluation of a new rev needs
+   SSH access (YubiKey) and the network;
+   b. read from its local checkout (`git+file:///home/flodet/.nix-secrets`),
+   GitHub only as that checkout's git remote.
 3. A git submodule pointing at the private repository. Tried: Nix fetches a
    submodule from its URL at the committed rev, ignoring the checkout, so it
    needs the same SSH access as option 2 and loses editing in place.
@@ -25,9 +29,11 @@ the secrets out of the public repository.
 
 ## Decision
 
-Option 2, private repository `flodet-me/nix-secrets` (decided by: user),
+Option 2b, private repository `flodet-me/.nix-secrets` (decided by: user),
 checked out at `~/.nix-secrets`, same layout as before so the `.sops.yaml`
-rules are unchanged. History here is kept, not rewritten; every secret that
+rules are unchanged. First implemented as 2a; changed to 2b the same day
+because an install must work completely offline and some machines may never
+reach GitHub (decided by: user; the mechanism: agent). History here is kept, not rewritten; every secret that
 was in it and is still valid gets rotated instead (decided by: user).
 
 The mechanics (decided by: agent):
@@ -41,21 +47,28 @@ The mechanics (decided by: agent):
   values, no real recipient (it passes sops-nix's build-time check). CI
   rewrites its lock to the stub; the Check overrides the input with it in a
   jail (no SSH key there) or with `--stub-secrets`.
-- `install-host` copies the input from the stick, re-encrypts the copy and
-  locks its config copy to it (disko reads the flake without
-  `--override-input`); `provision-server` locks to `~/.nix-secrets` for the
-  install and restores `flake.lock` afterwards.
+- `install-host` makes the stick's copy of the input (a tree without
+  history) a local repository at the same path, `~/.nix-secrets`, commits it
+  and the host's registration there, and locks the config to that commit;
+  the new machine gets both, so it rebuilds offline forever. When it has
+  network and the YubiKey, `nix-config-register` (first login, or by hand)
+  keeps the install's commit on the branch `install/<host>`, moves `main`
+  onto GitHub's history, re-encrypts and commits both repositories; pushing
+  stays with the user. `provision-server` locks to `~/.nix-secrets`' working
+  tree for the install and restores `flake.lock` afterwards.
 - The weekly `update-flake-lock` names every input but `secrets`.
 
 ## Consequences
 
-- A secrets change takes two commits: commit and push the secrets
-  repository, then `nix flake update secrets` here. Until then builds use
-  the old secrets. The Check and CI fail on a `flake.lock` that locks the
-  input to a local path.
-- Evaluating a host needs SSH access to GitHub (YubiKey) the first time a
-  rev is fetched; root (`sudo nixos-rebuild`) has none, so build as the user
-  (`update`, `nixos-rebuild --sudo`).
+- A secrets change takes two commits: commit the secrets repository, then
+  `nix flake update secrets` here (it locks the local `HEAD`, pushed or
+  not); push both. The Check and CI fail on a `flake.lock` that locks the
+  input to a `path:`.
+- Evaluating never needs the network or the YubiKey, but the locked commit
+  must be in the local `~/.nix-secrets`: after pulling `~/.nix-config` on
+  another workstation, pull `~/.nix-secrets` too.
+- The flake's input names `/home/flodet`, so the secrets checkout must be
+  there on every workstation (`host.user` is the same on all).
 - Jails and CI never see real ciphertext; what they build differs from the
   hosts only in the secrets files.
 - The stub must track the key names the hosts declare, or CI fails.

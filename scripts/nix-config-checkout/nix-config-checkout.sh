@@ -7,7 +7,7 @@
 #
 # usage: nix-config-checkout <target> <url> <push-url> [hook...]
 # Callers: the user service (home/flodet/_shared/components/nix-config-checkout.nix,
-# hook: sops-sync + commit) and the server service
+# hook: nix-config-register, register.sh) and the server service
 # (hosts/_shared/components/server/nix-config-checkout.nix, no hook).
 # A target that already has .git is never touched. A failure (or kill)
 # before the swap leaves the copy as it was and the next run starts over;

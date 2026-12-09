@@ -43,6 +43,7 @@ let
       gnugrep
       findutils
       openssh # ssh-keygen: a server's SSH host key
+      git # the local secrets repository
     ];
     text =
       builtins.replaceStrings
@@ -56,6 +57,7 @@ let
           "@dataLuks@"
           "@dataKey@"
           "@dataKeyTmp@"
+          "@revision@"
         ]
         [
           "${inputs.self}"
@@ -67,6 +69,7 @@ let
           names.dataLuks
           names.dataKey
           names.dataKeyTmp
+          (hostCfg (lib.head hosts)).system.configurationRevision
         ]
         (builtins.readFile ./install-host.sh);
   };

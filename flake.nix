@@ -36,11 +36,13 @@
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Private repository with the sops-encrypted secrets (docs/secrets.md,
-    # ADR 0015). CI and jails override it with ./secrets-stub, and the weekly
-    # update (.github/workflows/security.yml) names every other input instead.
+    # The sops-encrypted secrets: the local checkout of the private repository
+    # flodet-me/.nix-secrets (docs/secrets.md, ADR 0015), so evaluating never
+    # needs the network; GitHub is only its git remote. CI and jails override
+    # it with ./secrets-stub, and the weekly update
+    # (.github/workflows/security.yml) names every other input instead.
     secrets = {
-      url = "git+ssh://git@github.com/flodet-me/nix-secrets";
+      url = "git+file:///home/flodet/.nix-secrets";
       flake = false;
     };
   };
@@ -84,7 +86,14 @@
                 # and /run/current-system/flake-source, compared by switch-review.
                 # switch-review builds `path:<store path>`, which carries a clean
                 # tree's rev but no dirtyRev: a dirty tree records its narHash.
-                system.configurationRevision = self.rev or self.dirtyRev or self.narHash or null;
+                # install-host's copy names the installer stick's revision: its own
+                # (a narHash, the lock differs) would rebuild everything that
+                # embeds it, offline impossible (installer/install-host.sh).
+                system.configurationRevision =
+                  if builtins.pathExists ./.install-revision then
+                    lib.fileContents ./.install-revision
+                  else
+                    self.rev or self.dirtyRev or self.narHash or null;
                 # Workstations only: a server needs no copy of the repository
                 # (switch-review is local).
                 system.systemBuilderCommands = lib.mkIf (config.host.role == "workstation") ''

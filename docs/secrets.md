@@ -9,19 +9,21 @@ repository: [ADR 0015](adr/0015-private-secrets-repo.md).
 ## Where they live
 
 - The encrypted `*secrets.yaml` files and the generated `.sops.yaml` are in
-  the **private repository** `github.com/flodet-me/nix-secrets`, checked out
+  the **private repository** `github.com/flodet-me/.nix-secrets`, checked out
   at `~/.nix-secrets`. Same layout as before: `hosts/_shared/**` and `home/**`
   for the workstations, `hosts/<server>/secrets.yaml` per server.
 - This repository has only public parts: `keys/` (recipients), the scripts,
   the docs, and `secrets-stub/` (fake values, see below). `checks.sops-encrypted`
   fails if a `*secrets.yaml` turns up anywhere else in it.
-- The flake reads the private repository as its input `secrets`
-  (`git+ssh`, locked in `flake.lock` like any input). Modules take a file of
+- The flake reads that **local checkout** as its input `secrets`
+  (`git+file:///home/flodet/.nix-secrets`, locked to a commit in
+  `flake.lock` like any input): evaluating needs no network and no YubiKey,
+  only the locked commit in `~/.nix-secrets`. GitHub is just its git remote,
+  for sync and backup. Modules take a file of
   it with `fromSecrets "<path>"` (a module argument, `flake.nix`), which
   copies only that file into the store, so a closure never carries the other
   hosts' secrets.
-- Fetching the input needs SSH access to GitHub (YubiKey): only the
-  workstations have it. **CI and jails** build against `secrets-stub/`
+- Only the workstations have `~/.nix-secrets`. **CI and jails** build against `secrets-stub/`
   instead (`--override-input secrets path:./secrets-stub`; the Check does it
   by itself in a jail, `--stub-secrets` elsewhere). The stub holds the same
   key names with fake values; a new key that a host declares goes into the
@@ -33,13 +35,16 @@ repository: [ADR 0015](adr/0015-private-secrets-repo.md).
 ### After changing a secret or a recipient
 
 ```sh
-cd ~/.nix-secrets && git add -A && git commit -m "..." && git push
-cd ~/.nix-config && nix flake update secrets && git commit -m "secrets: update" flake.lock && git push
+cd ~/.nix-secrets && git add -A && git commit -m "..."
+cd ~/.nix-config && nix flake update secrets && git commit -m "secrets: update" flake.lock
+git -C ~/.nix-secrets push && git push      # when online; secrets first
 ```
 
-Until `flake.lock` points at the new commit, builds use the old secrets. To
-try a change before pushing, override the input for one build:
-`--override-input secrets path:$HOME/.nix-secrets`.
+`nix flake update secrets` locks the local `HEAD`, pushed or not; until it
+runs, builds use the old secrets (uncommitted changes are never used). On
+another workstation, after `git pull` here also `git -C ~/.nix-secrets pull`,
+or the build stops with "Cannot find Git revision". To try an uncommitted
+change for one build: `--override-input secrets path:$HOME/.nix-secrets`.
 
 ## How it works
 
@@ -108,12 +113,16 @@ variables.
 
 Normally automatic:
 
-- **Installed from the stick** (`docs/installer.md`): `install-host` creates
-  the key and re-encrypts on the stick, so the system has its secrets from the
-  first boot. The repo only receives `keys/hosts/<host>.age`: on the first
-  login `~/.nix-config` becomes a checkout of GitHub's main with that file,
-  `~/.nix-secrets` is cloned, `sops-sync` runs (YubiKey) and both are
-  committed; you push them and update the lock (above).
+- **Installed from the stick** (`docs/installer.md`), fully offline:
+  `install-host` creates the key and re-encrypts the stick's secrets, which
+  become the new machine's `~/.nix-secrets` (a local repository with one
+  commit) with `~/.nix-config` locked to it, so the system has its secrets
+  from the first boot and rebuilds without network, forever if it must.
+  When it is online with the YubiKey, `nix-config-register` (automatic at
+  the first such login, or by hand in `~/.nix-config`) puts this host's
+  registration onto GitHub's history (the install's commit stays on the
+  branch `install/<host>`), re-encrypts, relocks and commits both
+  repositories; you push them.
 - **Servers**: `provision-server` (`docs/cloud.md`).
 
 By hand (dev shell, YubiKey plugged in):
