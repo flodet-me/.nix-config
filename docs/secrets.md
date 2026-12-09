@@ -3,7 +3,48 @@
 Secrets are encrypted with [sops](https://github.com/getsops/sops) and decrypted
 on each host by [sops-nix](https://github.com/Mic92/sops-nix).
 
-Why: [ADR 0003](adr/0003-secrets-sops.md).
+Why: [ADR 0003](adr/0003-secrets-sops.md); why in a separate private
+repository: [ADR 0015](adr/0015-private-secrets-repo.md).
+
+## Where they live
+
+- The encrypted `*secrets.yaml` files and the generated `.sops.yaml` are in
+  the **private repository** `github.com/flodet-me/.nix-secrets`, checked out
+  at `~/.nix-secrets`. Same layout as before: `hosts/_shared/**` and `home/**`
+  for the workstations, `hosts/<server>/secrets.yaml` per server.
+- This repository has only public parts: `keys/` (recipients), the scripts,
+  the docs, and `secrets-stub/` (fake values, see below). `checks.sops-encrypted`
+  fails if a `*secrets.yaml` turns up anywhere else in it.
+- The flake reads that **local checkout** as its input `secrets`
+  (`git+file:///home/flodet/.nix-secrets`, locked to a commit in
+  `flake.lock` like any input): evaluating needs no network and no YubiKey,
+  only the locked commit in `~/.nix-secrets`. GitHub is just its git remote,
+  for sync and backup. Modules take a file of
+  it with `fromSecrets "<path>"` (a module argument, `flake.nix`), which
+  copies only that file into the store, so a closure never carries the other
+  hosts' secrets.
+- Only the workstations have `~/.nix-secrets`. **CI and jails** build against `secrets-stub/`
+  instead (`--override-input secrets path:./secrets-stub`; the Check does it
+  by itself in a jail, `--stub-secrets` elsewhere). The stub holds the same
+  key names with fake values; a new key that a host declares goes into the
+  stub too, or CI fails at sops-nix's build-time check.
+- `flake.lock` must always lock `secrets` to the git repository: the Check
+  and CI fail on a local `path:` lock (left by `nix flake lock
+--override-input`).
+
+### After changing a secret or a recipient
+
+```sh
+cd ~/.nix-secrets && git add -A && git commit -m "..."
+cd ~/.nix-config && nix flake update secrets && git commit -m "secrets: update" flake.lock
+git -C ~/.nix-secrets push && git push      # when online; secrets first
+```
+
+`nix flake update secrets` locks the local `HEAD`, pushed or not; until it
+runs, builds use the old secrets (uncommitted changes are never used). On
+another workstation, after `git pull` here also `git -C ~/.nix-secrets pull`,
+or the build stops with "Cannot find Git revision". To try an uncommitted
+change for one build: `--override-input secrets path:$HOME/.nix-secrets`.
 
 ## How it works
 
@@ -18,16 +59,18 @@ Why: [ADR 0003](adr/0003-secrets-sops.md).
   - Which files a host may read follows its `host.role` (set in its config):
     `workstation` reads `hosts/_shared/**` and `home/**`, `server` reads only
     `hosts/<host>/secrets.yaml`.
-- **`sops-sync`** generates `.sops.yaml` from those (never edit it by hand) and
-  re-encrypts every secrets file to exactly those recipients (YubiKey). Running
-  it again changes nothing, so recipients never accumulate.
+- **`sops-sync`** (run in `~/.nix-config`) generates `~/.nix-secrets/.sops.yaml`
+  from those (never edit it by hand) and re-encrypts every secrets file there
+  to exactly those recipients (YubiKey); `--secrets DIR` names another
+  checkout. Running it again changes nothing, so recipients never accumulate.
 - The private host key lives on the host at `/persist/var/lib/sops-nix/key.txt`
   (`/var/lib/sops-nix/key.txt` without impermanence), root-only, never in the
   repo. sops-nix decrypts into `/run/secrets/<name>` (RAM only); config only
   references the path, so nothing ends up in `/nix/store`.
-- `nix flake check` / CI fail if a secrets file contains plaintext.
+- `nix flake check` / CI fail if a secrets file (of the input or the stub)
+  contains plaintext.
 
-Files:
+Files (in `~/.nix-secrets`):
 
 | File                                           | Contents                                                                                                                                                                           |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,14 +87,18 @@ workstation.
 ## Everyday use
 
 ```sh
+cd ~/.nix-secrets
 sops hosts/_shared/users/flodet/user-secrets.yaml   # edit (YubiKey touch/PIN)
 ```
+
+then commit, push and `nix flake update secrets` (above).
 
 Declare a secret in a NixOS module and use its path:
 
 ```nix
+# module arguments: { fromSecrets, ... }
 sops.secrets.my-token = {
-  sopsFile = ../users/flodet/user-secrets.yaml;
+  sopsFile = fromSecrets "hosts/_shared/users/flodet/user-secrets.yaml";
   owner = "flodet"; # omit for root-only
 };
 
@@ -66,11 +113,16 @@ variables.
 
 Normally automatic:
 
-- **Installed from the stick** (`docs/installer.md`): `install-host` creates
-  the key and re-encrypts on the stick, so the system has its secrets from the
-  first boot. The repo only receives `keys/hosts/<host>.age`: on the first
-  login `~/.nix-config` becomes a checkout of GitHub's main with that file,
-  `sops-sync` runs (YubiKey) and the result is committed; you `git push`.
+- **Installed from the stick** (`docs/installer.md`), fully offline:
+  `install-host` creates the key and re-encrypts the stick's secrets, which
+  become the new machine's `~/.nix-secrets` (a local repository with one
+  commit) with `~/.nix-config` locked to it, so the system has its secrets
+  from the first boot and rebuilds without network, forever if it must.
+  When it is online with the YubiKey, `nix-config-register` (automatic at
+  the first such login, or by hand in `~/.nix-config`) puts this host's
+  registration onto GitHub's history (the install's commit stays on the
+  branch `install/<host>`), re-encrypts, relocks and commits both
+  repositories; you push them.
 - **Servers**: `provision-server` (`docs/cloud.md`).
 
 By hand (dev shell, YubiKey plugged in):
@@ -80,7 +132,8 @@ sops-register-host <host> <age-pubkey>   # writes keys/hosts/<host>.age, runs so
 sops-sync                                # after editing keys/admins or deleting a key file
 ```
 
-then commit `keys/`, `.sops.yaml` and the secrets files, push, rebuild the host.
+then commit `keys/` here and `.sops.yaml` and the secrets files in
+`~/.nix-secrets`, push both and update the lock (above), rebuild the host.
 On a running host the key is `sudo age-keygen -y /persist/var/lib/sops-nix/key.txt`.
 
 Removing a host: delete `keys/hosts/<host>.age`, `sops-sync`, and change any
@@ -101,5 +154,6 @@ Invalid ID`. The prompt goes to the terminal/display gpg-agent last saw.
 - **Backup recipient.** Losing the YubiKey means no one can edit secrets or add
   hosts. Create an offline key (`age-keygen`), keep the private part on paper or
   in a password manager, add `age <public key>` to `keys/admins`, `sops-sync`.
-- **Private secrets repo** only if the secret _names_ should be hidden; values
-  are already safe in a public repo.
+- **Rotation after the move.** The public history of this repository keeps
+  the old ciphertext of `user-secrets.yaml` (ADR 0015): change every secret
+  that was in it and is still valid.

@@ -54,6 +54,14 @@ jobs:
         with:
           extra-conf: ${{ env.NIX_EXTRA_CONF }}
 
+      # The input `secrets` is a private repository: CI builds against the
+      # stub with the same key names (docs/secrets.md).
+      - name: Use the secrets stub
+        run: |
+          # first: the committed lock must point at the repository, never at a local path
+          test "$(nix eval --impure --raw --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.secrets.locked.type')" = git
+          nix flake lock --override-input secrets "path:$PWD/secrets-stub"
+
       # Every flake check (formatting, scripts, sops-encrypted, ...) but the
       # VM tests: a new check is built without editing this file.
       - name: Build the flake checks
@@ -80,7 +88,7 @@ jobs:
           {
             echo "### checks failed"
             echo "Reproduce one: \`nix build .#checks.x86_64-linux.<name>\` (the failing one is named in the log)."
-            echo "formatting: \`nix fmt\`. scripts: the shellcheck output is in the log. sops-encrypted: encrypt it with \`sops\` (docs/secrets.md). jail: docs/jail.md. ux-drive-desktop: pkgs/ux-drive/desktop-test/test.sh runs on a workstation too."
+            echo "formatting: \`nix fmt\`. scripts: the shellcheck output is in the log. sops-encrypted: encrypt it with \`sops\`, in the secrets repository (docs/secrets.md). jail: docs/jail.md. ux-drive-desktop: pkgs/ux-drive/desktop-test/test.sh runs on a workstation too."
           } >> "$GITHUB_STEP_SUMMARY"
 
   installer:
@@ -96,6 +104,11 @@ jobs:
         if: ${{ !env.ACT }} # act: the runner image has Nix (.github/act)
         with:
           extra-conf: ${{ env.NIX_EXTRA_CONF }}
+
+      # The input `secrets` is a private repository: CI builds against the
+      # stub with the same key names (docs/secrets.md).
+      - name: Use the secrets stub
+        run: nix flake lock --override-input secrets "path:$PWD/secrets-stub"
 
       # Building install-host runs shellcheck on it (writeShellApplication);
       # evaluating the ISO catches a broken store-contents list without
@@ -138,6 +151,11 @@ jobs:
         if: ${{ !env.ACT }} # act: the runner image has Nix (.github/act)
         with:
           extra-conf: ${{ env.NIX_EXTRA_CONF }}
+
+      # The input `secrets` is a private repository: CI builds against the
+      # stub with the same key names (docs/secrets.md).
+      - name: Use the secrets stub
+        run: nix flake lock --override-input secrets "path:$PWD/secrets-stub"
 
       - name: Build ${{ matrix.host }}
         run: |

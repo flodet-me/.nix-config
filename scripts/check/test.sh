@@ -16,10 +16,12 @@ if [[ -n ${NIX_FAIL:-} && "$*" =~ $NIX_FAIL ]]; then exit 1; fi
 case "$*" in
   *builtins.currentSystem*) printf x86_64-linux ;;
   *nixosConfigurations*attrNames*) printf '%s' "$NIX_HOSTS" ;;
+  *flake.lock*) printf '%s' "$NIX_LOCK_TYPE" ;;
 esac
 STUB
 chmod +x "$work/bin/nix"
-export PATH="$work/bin:$PATH" NIX_CALLS="$work/calls" NIX_HOSTS="h1 h2"
+export PATH="$work/bin:$PATH" NIX_CALLS="$work/calls" NIX_HOSTS="h1 h2" NIX_LOCK_TYPE=git
+unset JAIL
 
 fail() {
   echo "FAIL: $*" >&2
@@ -56,6 +58,26 @@ done
 called "build --no-link \.#install-host" || fail "check: install-host not built"
 called "flake check --no-build" || fail "check: flake not evaluated"
 ! called ".*jail.*" || fail "check: jail test ran without --jail"
+
+# Outside a jail: the real input secrets, no override anywhere
+! called ".*override-input.*" || fail "check: secrets overridden outside a jail"
+
+# In a jail (or --stub-secrets): every evaluation uses ./secrets-stub
+stub="--override-input secrets path:$work/repo/secrets-stub"
+JAIL=x run "$work/repo"
+((rc == 0)) || fail "check in a jail exited $rc: $(cat "$work/out")"
+called "flake check --no-build $stub" || fail "check in a jail: evaluated without the stub"
+called "build --no-link $stub \.#install-host" || fail "check in a jail: install-host without the stub"
+run "$work/repo" --gate --stub-secrets
+((rc == 0)) || fail "gate --stub-secrets exited $rc: $(cat "$work/out")"
+called "build --no-link $stub \.#nixosConfigurations\.h1\.config\.system\.build\.toplevel" ||
+  fail "gate --stub-secrets: host built without the stub"
+
+# A lock that points secrets at a local path: refused, named, nothing built
+NIX_LOCK_TYPE=path run "$work/repo"
+((rc != 0)) || fail "path-locked secrets: exited 0"
+said "FAILED \(exit 1\) during: flake.lock locks secrets" || fail "path-locked secrets not named: $(cat "$work/out")"
+! called "build.*" || fail "path-locked secrets: built anyway"
 
 # --jail adds the jail VM test
 run "$work/repo" --jail

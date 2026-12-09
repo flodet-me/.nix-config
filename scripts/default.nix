@@ -90,6 +90,28 @@ rec {
     };
   };
 
+  # Registers a newly installed host in the secrets, offline first
+  # (register.sh); the user service runs it after nix-config-checkout.
+  # Its test runs while building it.
+  nix-config-register = pkgs.writeShellApplication {
+    name = "nix-config-register";
+    runtimeInputs = [
+      pkgs.git
+      pkgs.coreutils
+    ];
+    text = builtins.readFile ./nix-config-checkout/register.sh;
+    derivationArgs = {
+      nativeBuildInputs = [
+        pkgs.git
+        pkgs.shellcheck
+      ];
+      postCheck = ''
+        shellcheck ${./nix-config-checkout/register-test.sh}
+        bash ${./nix-config-checkout/register-test.sh} "$target"
+      '';
+    };
+  };
+
   # The Check and the Gate (CLAUDE.md `## Factory`, docs/testing.md):
   # `nix run .#check` / `.#gate` from the repository root. Tested while built.
   check = pkgs.writeShellApplication {

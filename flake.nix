@@ -36,6 +36,15 @@
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # The sops-encrypted secrets: the local checkout of the private repository
+    # flodet-me/.nix-secrets (docs/secrets.md, ADR 0015), so evaluating never
+    # needs the network; GitHub is only its git remote. CI and jails override
+    # it with ./secrets-stub, and the weekly update
+    # (.github/workflows/security.yml) names every other input instead.
+    secrets = {
+      url = "git+file:///home/flodet/.nix-secrets";
+      flake = false;
+    };
   };
   outputs =
     {
@@ -50,6 +59,15 @@
       inherit (nixpkgs) lib;
       # The one user of all machines (home/<username>/<host>, host.user)
       username = "flodet";
+      # A file of the secrets input (path relative to its root), copied alone
+      # into the store: "${inputs.secrets}/..." would make a closure carry the
+      # whole input, every other host's secrets included.
+      fromSecrets =
+        rel:
+        builtins.path {
+          path = "${inputs.secrets}/${rel}";
+          name = baseNameOf rel;
+        };
 
       mkHost =
         {
@@ -57,7 +75,7 @@
           user ? false,
         }:
         lib.nixosSystem {
-          specialArgs = { inherit inputs outputs; };
+          specialArgs = { inherit inputs outputs fromSecrets; };
           modules = [
             ./hosts/${host}
             (
@@ -68,9 +86,16 @@
                 # and /run/current-system/flake-source, compared by switch-review.
                 # switch-review builds `path:<store path>`, which carries a clean
                 # tree's rev but no dirtyRev: a dirty tree records its narHash.
-                system.configurationRevision = self.rev or self.dirtyRev or self.narHash or null;
-                # Workstations only: a server closure must not carry the repository
-                # (other hosts' encrypted secrets); switch-review is local anyway.
+                # install-host's copy names the installer stick's revision: its own
+                # (a narHash, the lock differs) would rebuild everything that
+                # embeds it, offline impossible (installer/install-host.sh).
+                system.configurationRevision =
+                  if builtins.pathExists ./.install-revision then
+                    lib.fileContents ./.install-revision
+                  else
+                    self.rev or self.dirtyRev or self.narHash or null;
+                # Workstations only: a server needs no copy of the repository
+                # (switch-review is local).
                 system.systemBuilderCommands = lib.mkIf (config.host.role == "workstation") ''
                   ln -s ${self} $out/flake-source
                 '';
@@ -277,11 +302,15 @@
               }
             ]
           );
-        # Fail if a secrets file was committed (partly) unencrypted.
+        # Fail if a secrets file (of the secrets input or the stub) is (partly)
+        # unencrypted, or if one is in this public repository outside the stub.
         sops-encrypted = pkgs.runCommand "sops-encrypted" { } ''
-          cd ${self}
           status=0
-          for f in $(find hosts home -name '*secrets.yaml'); do
+          stray=$(cd ${self} && find . -name '*secrets.yaml' -not -path './secrets-stub/*')
+          if [ -n "$stray" ]; then
+            echo "secrets files belong in the secrets repository (docs/secrets.md):"; echo "$stray"; status=1
+          fi
+          for f in $(find ${inputs.secrets} ${self}/secrets-stub -name '*secrets.yaml'); do
             if ! grep -q '^    mac: ENC\[' "$f"; then
               echo "$f: not a sops file"; status=1
             elif grep -vE '^(sops:|[[:space:]]|#|$)' "$f" | grep -v ': ENC\['; then

@@ -49,6 +49,9 @@ jobs:
           # A fine-grained token (contents + pull requests: write) in the
           # FLAKE_UPDATE_TOKEN secret makes CI build the update PR.
           token: ${{ secrets.FLAKE_UPDATE_TOKEN || github.token }}
+          # Every input but `secrets` (private, updated by hand: docs/secrets.md).
+          # A new input in flake.nix goes here too.
+          inputs: hardware systems nixpkgs sops-nix home-manager stylix firefox-addons disko impermanence nix-index-database
 
   hosts:
     name: list hosts
@@ -93,6 +96,11 @@ jobs:
         if: ${{ !env.ACT }} # act: the runner image has Nix (.github/act)
         with:
           extra-conf: ${{ env.NIX_EXTRA_CONF }}
+
+      # The input `secrets` is a private repository: CI builds against the
+      # stub with the same key names (docs/secrets.md).
+      - name: Use the secrets stub
+        run: nix flake lock --override-input secrets "path:$PWD/secrets-stub"
 
       - name: Scan ${{ matrix.host }}
         run: |

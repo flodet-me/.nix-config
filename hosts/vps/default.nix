@@ -3,6 +3,7 @@
 # hosts/_shared/components/server-access.nix. Workflow: docs/cloud.md
 {
   modulesPath,
+  fromSecrets,
   ...
 }:
 {
@@ -60,15 +61,16 @@
   #   sites."status.example.org".port = 3001;
   # };
 
-  # Secrets: `sops hosts/vps/secrets.yaml` (after provision-server registered
-  # the host), then declare each one with its file, e.g.
-  # sops.secrets.app-token.sopsFile = ./secrets.yaml;
+  # Secrets: `sops hosts/vps/secrets.yaml` in the secrets repository (after
+  # provision-server registered the host, docs/secrets.md), then declare each
+  # one with its file, e.g.
+  # sops.secrets.app-token.sopsFile = fromSecrets "hosts/vps/secrets.yaml";
 
-  # Backups: add the restic-* keys to hosts/vps/secrets.yaml first
+  # Backups: add the restic-* keys to hosts/vps/secrets.yaml (secrets repository) first
   # (see server/backup.nix and docs/cloud.md)
   backup = {
     enable = false;
-    secretsFile = ./secrets.yaml;
+    secretsFile = fromSecrets "hosts/vps/secrets.yaml";
     # sftpKey = true;          # Storage Box: restic-ssh-key in the secrets
     # notifyOnFailure = true;  # ntfy-url in the secrets
     # sshKnownHosts = "[uXXXXXX.your-storagebox.de]:23 ssh-ed25519 AAAA...";

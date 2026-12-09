@@ -34,7 +34,7 @@ for each host. Afterwards `nix build "<old drv>^out"` and the new toplevel, then
 ```sh
 shellcheck -S warning scripts/<name>/<name>.sh
 actionlint .github/workflows/*.yml
-act -W .github/workflows/nix.yml -j checks    # run a CI job in Docker (one-time image build: docker build -t ubuntu-act-nix:local .github/act)
+act -W .github/workflows/nix.yml -j checks --container-options --init   # run a CI job in Docker (one-time image build: docker build -t ubuntu-act-nix:local .github/act); --init: a PID 1 that reaps, or the opencode and ux-drive tests wait on zombies (the image's Nix builds without a sandbox; act refuses the flag in .actrc)
 act -W .github/workflows/nix.yml -j build --matrix host:vps
 act -W .github/workflows/security.yml -j cves --matrix host:vps   # fails when CVEs are found: that is its job
 ```

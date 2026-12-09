@@ -6,7 +6,9 @@
 # usage: provision-server <host> <root@ip> [extra nixos-anywhere args, e.g. --ssh-port 2222]
 #   <root@ip>  any Linux reachable as root over SSH (e.g. Hetzner rescue
 #              system or a stock Ubuntu image); its disk gets WIPED.
-# See docs/cloud.md.
+# The secrets are re-encrypted in ~/.nix-secrets
+# and installed from there: flake.lock points at it during the install and is
+# restored afterwards, also on failure. See docs/cloud.md.
 
 [[ $# -ge 2 ]] || {
   echo "usage: provision-server <host> <root@ip> [nixos-anywhere args...]" >&2
@@ -17,6 +19,11 @@ target="$2"
 shift 2
 repo=$(git rev-parse --show-toplevel)
 cd "$repo"
+secrets="$HOME/.nix-secrets"
+[[ -d $secrets ]] || {
+  echo "$secrets: no checkout of the secrets repository (docs/secrets.md)" >&2
+  exit 1
+}
 [[ -f hosts/$host/default.nix ]] || {
   echo "hosts/$host/default.nix does not exist" >&2
   exit 1
@@ -41,16 +48,19 @@ step() {
 }
 
 tmp=$(mktemp -d)
+cp flake.lock "$tmp/flake.lock.orig"
 cleanup() {
   local rc=$?
+  # before the shredding below, which would take the copy with it
+  cp "$tmp/flake.lock.orig" flake.lock || echo "could not restore flake.lock: git checkout flake.lock" >&2
   find "$tmp" -type f -exec shred -u {} + 2>/dev/null || true
   rm -rf "$tmp"
   if ((rc != 0)); then
     echo >&2
     echo "provision-server FAILED (exit $rc) during: $phase" >&2
     echo "The generated private keys are gone with the temp dir. The repo may already hold" >&2
-    echo "their public halves (keys/hosts/$host.age, .sops.yaml, hosts/$host/ssh_host_ed25519_key.pub)." >&2
-    echo "Run provision-server again (new keys replace them), or undo: git checkout .sops.yaml keys hosts/$host" >&2
+    echo "their public halves (keys/hosts/$host.age, hosts/$host/ssh_host_ed25519_key.pub; $secrets: .sops.yaml)." >&2
+    echo "Run provision-server again (new keys replace them), or undo: git checkout keys hosts/$host; git -C $secrets checkout ." >&2
   fi
 }
 trap cleanup EXIT
@@ -65,11 +75,15 @@ sops_key="$extra$sops_key_path"
 ssh-keygen -q -t ed25519 -N "" -C "root@$host" -f "$extra/persist/etc/ssh/ssh_host_ed25519_key"
 
 step "Registering the sops key (keys/hosts/$host.age, role from its config)"
-sops-register-host --verify-key "$sops_key" "$host" "$(age-keygen -y "$sops_key")"
+sops-register-host --secrets "$secrets" --verify-key "$sops_key" "$host" "$(age-keygen -y "$sops_key")"
 
 step "Pinning the SSH host key"
 cp "$extra/persist/etc/ssh/ssh_host_ed25519_key.pub" "hosts/$host/ssh_host_ed25519_key.pub"
 git add --intent-to-add "hosts/$host/ssh_host_ed25519_key.pub"
+
+step "Pointing flake.lock at $secrets for the install"
+# the re-encrypted secrets are not published yet; nixos-anywhere has no --override-input
+nix flake lock --override-input secrets "path:$secrets"
 
 step "Installing $host with nixos-anywhere (wipes the disk)"
 nixos-anywhere \
@@ -84,7 +98,9 @@ cat <<EOF
 
 Done. Next steps:
   * set the address of $host in hosts/_shared/components/server-access.nix
-  * commit keys/hosts/$host.age, .sops.yaml, hosts/$host/ (incl. ssh_host_ed25519_key.pub), push
+  * in $secrets: commit .sops.yaml and the secrets files, push
+  * here: nix flake update secrets; commit flake.lock, keys/hosts/$host.age,
+    hosts/$host/ (incl. ssh_host_ed25519_key.pub), push
   * rebuild your workstation, then: ssh $host
   * updates later: nixos-rebuild switch --flake .#$host --target-host $host --sudo --use-substitutes
 EOF

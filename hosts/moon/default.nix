@@ -4,6 +4,7 @@
 # `sudo install-host moon` (docs/installer.md).
 {
   inputs,
+  fromSecrets,
   ...
 }:
 {
@@ -66,10 +67,11 @@
     allowedTCPPorts = [ 1153 ];
   };
 
-  # Backups: add the restic-* keys to hosts/moon/secrets.yaml first (docs/cloud.md)
+  # Backups: add the restic-* keys to hosts/moon/secrets.yaml in the secrets
+  # repository first (docs/cloud.md)
   backup = {
     enable = false;
-    secretsFile = ./secrets.yaml;
+    secretsFile = fromSecrets "hosts/moon/secrets.yaml";
   };
 
   # This value determines the NixOS release from which the default

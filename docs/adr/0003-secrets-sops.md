@@ -2,6 +2,8 @@
 
 Date: 2026-11-27. Status: accepted, implemented ([secrets.md](../secrets.md)).
 Recorded after the fact on 2026-11-27.
+Amended 2026-12-09 by [ADR 0015](0015-private-secrets-repo.md): the encrypted
+files moved to a separate private repository.
 
 ## Context
 
