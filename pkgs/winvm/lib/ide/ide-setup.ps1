@@ -1,7 +1,4 @@
-# Entry point for the Linux host: `winvm vscode setup` runs this with pwsh.
-# The JSON and project helpers live in windows-host/winvm.ps1 (the Windows host
-# loads lib/ide/vscode.ps1 itself): only their function definitions are loaded
-# here.
+# Entry point: `winvm vscode setup` runs this with pwsh (the work: ./vscode.ps1).
 param(
     [Parameter(Mandatory)][string]$Solution, [string]$Vm = 'default', [switch]$Remove, [string]$Project = '',
     [string]$SshExe = 'ssh', [string]$SshArgsJson = '[]', [Parameter(Mandatory)][string]$Targets   # JSON: pwsh -File can't take a list
@@ -9,13 +6,6 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 . (Join-Path $PSScriptRoot 'vscode.ps1')
-$src = [IO.Path]::Combine($PSScriptRoot, '..', '..', 'windows-host', 'winvm.ps1')
-$ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $src), [ref]$null, [ref]$null)
-$want = 'Solution-Projects', 'Project-Prop', 'Project-Kind', 'Write-Like', 'Read-Bytes', 'Text-Newline', 'Json-SkipWs',
-        'Json-SkipString', 'Json-SkipValue', 'Json-Members', 'Json-Quote', 'Json-InsertMember', 'Json-RemoveMember'
-foreach ($f in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
-    if ($want -contains $f.Name) { . ([scriptblock]::Create($f.Extent.Text)) }
-}
 function Info([string]$m) { Write-Host "==> $m" }
 function Note([string]$m) { Write-Host "    $m" }
 function Die([string]$m) { throw $m }

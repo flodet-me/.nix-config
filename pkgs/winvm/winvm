@@ -1526,7 +1526,7 @@ cmd_scp() { # paths prefixed with vm: refer to the guest
 
 # Copies a build output folder to C:\deploy\APP; lib/guest/deploy.ps1 does the
 # guest side (stops what runs from there; --run: starts it on the desktop,
-# --service: as the Windows service winvm-APP). Same as winvm.ps1 deploy.
+# --service: as the Windows service winvm-APP).
 # The Windows debugger build (URL and SHA-256) the newest installed VS Code C#
 # extension expects; nothing if there is none. WINVM_VSCODE_EXTENSIONS: another
 # extensions folder (default ~/.vscode/extensions).
@@ -1667,7 +1667,7 @@ vscode_setup() {
   } |
     python3 -I -c 'import json,sys; print(json.dumps(sys.stdin.read().splitlines()))')
   pwsh -NoProfile -File "$ROOT/lib/ide/ide-setup.ps1" -Solution "$sol" -Vm "$VM" -SshExe python3 -SshArgsJson "$json" \
-    -Targets "$ROOT/windows-host/vs/Winvm.targets" "${extra[@]}" || exit 1
+    -Targets "$ROOT/lib/ide/Winvm.targets" "${extra[@]}" || exit 1
   if ! grep -qx vs-deploy "$RECIPE_FILE" 2>/dev/null; then
     note "the VM needs the recipe vs-deploy: winvm${VM_OPT} apply vs-deploy, if it isn't set up yet"
   fi
@@ -2816,8 +2816,7 @@ Each configuration builds (-r win-x64), copies into the VM and debugs it there
 Only its own entries are added (other configurations, comments and formatting
 stay); --remove takes them out again. vsdbg in the VM is kept matching the
 installed C# extension (now and before each debug build). Needs pwsh (nix
-develop), python3, the C# extension and the recipe vs-deploy in the VM. The same
-works on a Windows host: windows-host/winvm.ps1 vscode setup.
+develop), python3, the C# extension and the recipe vs-deploy in the VM.
 EOF
       ;;
     ssh-config)

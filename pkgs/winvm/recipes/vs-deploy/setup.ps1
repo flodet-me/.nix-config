@@ -1,5 +1,4 @@
 # Makes the VM a Visual Studio 2026 deploy target (see recipe.env).
-# Works on images from ../winvm (Linux) and ../windows-host (VirtualBox).
 $ErrorActionPreference = 'Stop'
 # No progress bars: the firewall cmdlets fail drawing them when the output is
 # redirected ("Access is denied ... reading the console output buffer").
@@ -65,8 +64,7 @@ if (-not (Test-Path C:\vsdbg\vsdbg.exe)) { throw "vsdbg missing after its instal
 Remove-Item $vsdbgScript -Force
 Write-Host "vsdbg installed: C:\vsdbg ($((Get-Item C:\vsdbg\vsdbg.exe).VersionInfo.ProductVersion))"
 
-# The desktop signs in automatically (VirtualBox's unattended install may not
-# set it up for good), so msvsmon is running whenever the VM is.
+# The desktop signs in automatically, so msvsmon is running whenever the VM is.
 $winlogon = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
 if ((Get-ItemProperty $winlogon).AutoAdminLogon -ne '1') {
     Set-ItemProperty $winlogon -Name AutoAdminLogon -Value '1'
@@ -107,7 +105,7 @@ Get-ChildItem (Split-Path (Split-Path $msvsmon)) -Recurse -Filter msvsmon.exe | 
         -Program $_.FullName -Action Allow | Out-Null
 }
 
-# Where `winvm.ps1 deploy` (and the MSBuild targets) put .NET builds.
+# Where `winvm deploy` (and the MSBuild targets) put .NET builds.
 New-Item -ItemType Directory -Force C:\deploy | Out-Null
 
 # Running now if the desktop is signed in; otherwise at the next sign-in.

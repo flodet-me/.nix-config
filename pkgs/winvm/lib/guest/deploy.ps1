@@ -1,7 +1,6 @@
-# Installs a build in the VM: run by `winvm deploy` (Linux) and `winvm.ps1 deploy`
-# (Windows host) over SSH, elevated, as the VM user. C:\deploy\APP gets the
-# content of TAR, replacing what was there; programs running from there and the
-# service winvm-APP are stopped first. Then, optionally:
+# Installs a build in the VM: run by `winvm deploy` over SSH, elevated, as the
+# VM user. C:\deploy\APP gets the content of TAR, replacing what was there;
+# programs running from there and the service winvm-APP are stopped first. Then, optionally:
 #   -Run      start EXE on the desktop of the signed-in user (like a double-click)
 #   -Service  register EXE as the Windows service winvm-APP (manual start) and start it
 #   -Install  the folder has an .msix/.appx package: install it with its certificate

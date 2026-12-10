@@ -51,13 +51,12 @@ file winvm makes stays in one directory, `WINVM_HOME`.
 
 ## Requirements
 
-|                       |                                                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Host                  | x86-64 Linux with KVM (`/dev/kvm` writable by your user)                                                                                                                       |
-| Software              | The `winvm` package of nix-config (`pkgs/winvm`): on PATH on the workstations, with QEMU, swtpm, OVMF, FreeRDP, ... ([Installed use](#installed-use-and-where-the-data-lives)) |
-| Disk                  | ~25 GB free per Windows version (base image ~20 GB) plus a few GB per VM                                                                                                       |
-| RAM                   | 8 GB for the VM by default (`VM_RAM`) on top of what the host needs                                                                                                            |
-| Windows host instead? | see [windows-host/](windows-host/README.md) (VirtualBox)                                                                                                                       |
+|          |                                                                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Host     | x86-64 Linux with KVM (`/dev/kvm` writable by your user)                                                                                                                       |
+| Software | The `winvm` package of nix-config (`pkgs/winvm`): on PATH on the workstations, with QEMU, swtpm, OVMF, FreeRDP, ... ([Installed use](#installed-use-and-where-the-data-lives)) |
+| Disk     | ~25 GB free per Windows version (base image ~20 GB) plus a few GB per VM                                                                                                       |
+| RAM      | 8 GB for the VM by default (`VM_RAM`) on top of what the host needs                                                                                                            |
 
 ## Quick start
 
@@ -131,7 +130,7 @@ and switch to get it on PATH. Shipped settings (`config.env`, `images/*.env`,
 `provision/`, the recipes) change the same way; your own go in `WINVM_HOME`.
 
 `winvm vscode setup` writes store paths into the IDE files
-(`lib/ide/dap-pathmap.py`, `windows-host/vs/Winvm.targets`). After an update,
+(`lib/ide/dap-pathmap.py`, `lib/ide/Winvm.targets`). After an update,
 once garbage collection removes the old package, run the setup again.
 
 ---
@@ -465,7 +464,7 @@ Visual Studio and WinDbg are Windows programs. Run them in a second VM
 Build on Linux, run and debug in the VM: WPF, WinForms, console apps and
 services from VS Code, packaged WinUI 3 / MAUI apps by installing a
 package and attaching. The VM needs the recipe `vs-deploy` once (`winvm apply
-vs-deploy --seal`). **Full guide, incl. Visual Studio on a Windows host and
+vs-deploy --seal`). **Full guide and
 troubleshooting: [docs/ide-debugging.md](docs/ide-debugging.md).**
 
 ```sh
@@ -619,7 +618,6 @@ recipes/                       custom VM recipes
 completions/winvm.bash         tab completion
 tests/smoke.sh                 smoke test of winvm itself
 default.nix, test.nix          the Nix package and its no-VM test
-windows-host/                  VirtualBox version for Windows hosts
 
 # WINVM_HOME (winvm home)
 config.local.env               your settings

@@ -1,8 +1,7 @@
 # `winvm`: reproducible Windows test VMs on QEMU/KVM (./README.md, ADR 0006).
 # The repository tree goes unchanged to $out/share/winvm, read-only in the
 # store; winvm writes only to WINVM_HOME. `winvm` is wrapped in place, so the
-# paths relative to it keep working (lib/ide's ../../windows-host, Winvm.targets'
-# ../../winvm). Test: ./test.nix (part of checks.<system>.scripts).
+# paths relative to it keep working (lib/ide/Winvm.targets' ../../winvm). Test: ./test.nix (part of checks.<system>.scripts).
 {
   lib,
   stdenvNoCC,

@@ -3,13 +3,145 @@
 # .vscode/tasks.json: for each app project a launch configuration (build, copy
 # into the VM, start under the debugger), an attach configuration (to a process
 # already running there: an app on the desktop, a service) and the tasks behind
-# them. Used by both hosts:
-#   Windows (VirtualBox): winvm.ps1 vscode setup SOLUTION   (this file is dot-sourced)
-#   Linux (QEMU):         winvm vscode setup SOLUTION       (lib/ide/ide-setup.ps1, pwsh)
+# them. Run by `winvm vscode setup SOLUTION` (lib/ide/ide-setup.ps1, pwsh).
 # Only entries named "winvm VM: ..." are added or taken out (-Remove); the rest of
 # both files stays as it is, byte for byte (comments, other entries, formatting).
 
-# --- JSON arrays, edited as text (objects: Json-Members & co in winvm.ps1) ---------
+# --- solutions and projects -------------------------------------------------
+
+# The projects of a .sln / .slnx, or the one project given (full paths).
+function Solution-Projects([string]$path) {
+    $dir = Split-Path -Parent $path
+    if ($path -like '*.slnx') {
+        foreach ($n in ([xml](Get-Content -Raw -LiteralPath $path)).SelectNodes('//Project')) { [IO.Path]::GetFullPath((Join-Path $dir $n.GetAttribute('Path'))) }
+    } elseif ($path -like '*.sln') {
+        foreach ($m in (Select-String -LiteralPath $path -Pattern '^Project\("[^"]+"\) = "[^"]+", "([^"]+\.(csproj|vbproj|fsproj|wapproj))"')) {
+            [IO.Path]::GetFullPath((Join-Path $dir ($m.Matches[0].Groups[1].Value -replace '\\', [IO.Path]::DirectorySeparatorChar)))
+        }
+    } else { $path }
+}
+# A property's (first) value in a project file, also with a Condition attribute
+# (MAUI sets Windows-only ones that way).
+function Project-Prop([string]$text, [string]$prop) {
+    if ($text -match "<$prop(\s[^>]*)?>\s*([^<]*?)\s*</$prop>") { $Matches[2] } else { '' }
+}
+# What a project is:
+#   dotnet  a Windows GUI exe Visual Studio doesn't copy (WPF, WinForms,
+#           unpackaged WinUI 3 or MAUI): copied in after each build
+#   msix    packaged app with launch profiles (WinUI 3, MAUI, UWP on .NET 9+)
+#   uwp     classic UWP or a packaging project (device list "Remote Machine")
+#   console an Exe without a window (console tool, worker or Windows service):
+#           like dotnet; it runs in a console window in the VM
+#   web     ASP.NET Core / Blazor: only with -Project NAME (needs ports, a browser)
+#   ''      nothing to do (library, tests, no Windows target)
+function Project-Kind([string]$proj) {
+    if ($proj -like '*.wapproj') { return 'uwp' }
+    $x = Get-Content -Raw -LiteralPath $proj
+    if ((Project-Prop $x 'TargetPlatformIdentifier') -eq 'UAP' -or $x -match 'A5A43C5B-DE2A-4C0C-9213-0A381AF9435A') { return 'uwp' }
+    if ((Project-Prop $x 'IsTestProject') -eq 'true') { return '' }
+    if ((Project-Prop $x 'UseUwp') -eq 'true') { return 'msix' }
+    # MAUI: packaged unless WindowsPackageType is None (its manifest sits in
+    # Platforms\Windows\); only the Windows target framework is deployed.
+    if ((Project-Prop $x 'UseMaui') -eq 'true') {
+        if ($x -notmatch 'net\d+\.\d+-windows') { return '' }
+        if ((Project-Prop $x 'WindowsPackageType') -eq 'None') { return 'dotnet' } else { return 'msix' }
+    }
+    if ($x -match 'Sdk="Microsoft\.NET\.Sdk\.(Web|Razor|BlazorWebAssembly)') { return 'web' }
+    $out = Project-Prop $x 'OutputType'
+    if ($out -notin 'WinExe', 'Exe') { return '' }
+    $manifest = (Project-Prop $x 'EnableMsixTooling') -eq 'true' -or (Test-Path (Join-Path (Split-Path $proj) 'Package.appxmanifest'))
+    if ($manifest -and (Project-Prop $x 'WindowsPackageType') -ne 'None') { return 'msix' }
+    if ($out -eq 'WinExe') { 'dotnet' } else { 'console' }
+}
+# Writes $text the way the file was written before ($orig: its bytes; $null for
+# a new file): same BOM or none, same line endings, same final newline.
+function Write-Like([string]$path, [string]$text, [byte[]]$orig, [bool]$newBom) {
+    if ($orig) {
+        $bom = $orig.Length -ge 3 -and $orig[0] -eq 0xEF -and $orig[1] -eq 0xBB -and $orig[2] -eq 0xBF
+        $s = [Text.Encoding]::UTF8.GetString($orig)
+        $nl = if ($s -match "`r`n") { "`r`n" } else { "`n" }
+        $tail = if ($s -match '[\r\n]*$') { $Matches[0] } else { '' }   # exactly what the file ended with
+    } else { $bom = $newBom; $nl = "`r`n"; $tail = "`r`n" }
+    $t = ($text -replace "`r?`n", $nl).TrimEnd("`r", "`n") + $tail
+    [IO.File]::WriteAllText($path, $t, (New-Object Text.UTF8Encoding $bom))
+}
+function Read-Bytes([string]$path) { if (Test-Path -LiteralPath $path) { [IO.File]::ReadAllBytes($path) } else { $null } }
+function Text-Newline([string]$t) { if ($t -match "`r`n") { "`r`n" } else { "`n" } }
+
+# --- JSON objects, edited as text -------------------------------------------
+# A small JSON reader that only finds where things are (it also skips // and
+# /* */ comments, which Visual Studio accepts); nothing is re-serialized.
+function Json-SkipWs([string]$t, [int]$i) {
+    while ($i -lt $t.Length) {
+        $c = $t[$i]
+        if ([char]::IsWhiteSpace($c) -or $c -eq [char]0xFEFF) { $i++; continue }
+        if ($c -eq '/' -and $i + 1 -lt $t.Length -and $t[$i + 1] -eq '/') { while ($i -lt $t.Length -and $t[$i] -ne "`n") { $i++ }; continue }
+        if ($c -eq '/' -and $i + 1 -lt $t.Length -and $t[$i + 1] -eq '*') { $e = $t.IndexOf('*/', $i + 2); if ($e -lt 0) { throw 'unterminated comment' }; $i = $e + 2; continue }
+        break
+    }
+    $i
+}
+function Json-SkipString([string]$t, [int]$i) {   # $t[$i] is '"'; returns the index after the closing '"'
+    $i++
+    while ($i -lt $t.Length) { if ($t[$i] -eq '\') { $i += 2; continue }; if ($t[$i] -eq '"') { return $i + 1 }; $i++ }
+    throw 'unterminated string'
+}
+function Json-SkipValue([string]$t, [int]$i) {     # returns the index after the value at $i
+    $c = $t[$i]
+    if ($c -eq '"') { return Json-SkipString $t $i }
+    if ($c -eq '{' -or $c -eq '[') {
+        $depth = 0
+        while ($i -lt $t.Length) {
+            $c = $t[$i]
+            if ($c -eq '"') { $i = Json-SkipString $t $i; continue }
+            if ($c -eq '/' -and $i + 1 -lt $t.Length -and ($t[$i + 1] -eq '/' -or $t[$i + 1] -eq '*')) { $i = Json-SkipWs $t $i; continue }
+            if ($c -eq '{' -or $c -eq '[') { $depth++ } elseif ($c -eq '}' -or $c -eq ']') { $depth--; if ($depth -eq 0) { return $i + 1 } }
+            $i++
+        }
+        throw 'unbalanced brackets'
+    }
+    while ($i -lt $t.Length -and $t[$i] -notmatch '[\s,}\]/]') { $i++ }
+    $i
+}
+# The members of the object whose '{' is at $open: @{ Key; KeyStart; ValueStart; ValueEnd }.
+function Json-Members([string]$t, [int]$open) {
+    if ($t[$open] -ne '{') { throw "expected an object at $open" }
+    $m = @(); $i = $open + 1
+    while ($true) {
+        $i = Json-SkipWs $t $i
+        if ($i -ge $t.Length) { throw 'unterminated object' }
+        if ($t[$i] -eq '}') { return , $m }
+        if ($t[$i] -eq ',') { $i++; continue }
+        if ($t[$i] -ne '"') { throw "expected a property name at $i" }
+        $ke = Json-SkipString $t $i
+        $key = [regex]::Unescape($t.Substring($i + 1, $ke - $i - 2))
+        $j = Json-SkipWs $t $ke
+        if ($t[$j] -ne ':') { throw "expected ':' at $j" }
+        $vs = Json-SkipWs $t ($j + 1)
+        $ve = Json-SkipValue $t $vs
+        $m += @{ Key = $key; KeyStart = $i; ValueStart = $vs; ValueEnd = $ve }
+        $i = $ve
+    }
+}
+function Json-Quote([string]$s) { '"' + ($s -replace '\\', '\\' -replace '"', '\"') + '"' }
+# Inserts "key": value as the last member of the object at $open (Json-RemoveMember is its exact inverse).
+function Json-InsertMember([string]$t, [int]$open, [string]$key, [string]$value, [string]$in, [string]$nl) {
+    $m = Json-Members $t $open
+    if ($m.Count) { $t.Insert($m[-1].ValueEnd, ",$nl$in$(Json-Quote $key): $value") }
+    else { $t.Insert($open + 1, "$nl$in$(Json-Quote $key): $value") }
+}
+function Json-RemoveMember([string]$t, [int]$open, [string]$key) {
+    $m = Json-Members $t $open
+    for ($k = 0; $k -lt $m.Count; $k++) {
+        if ($m[$k].Key -ne $key) { continue }
+        if ($m.Count -eq 1) { return $t.Remove($open + 1, $m[$k].ValueEnd - $open - 1) }
+        if ($k -lt $m.Count - 1) { return $t.Remove($m[$k].KeyStart, $m[$k + 1].KeyStart - $m[$k].KeyStart) }
+        return $t.Remove($m[$k - 1].ValueEnd, $m[$k].ValueEnd - $m[$k - 1].ValueEnd)
+    }
+    $t
+}
+
+# --- JSON arrays, edited as text ----------------------------------------------
 
 # The elements of the array whose '[' is at $open: @{ Start; End }.
 function Json-Elements([string]$t, [int]$open) {

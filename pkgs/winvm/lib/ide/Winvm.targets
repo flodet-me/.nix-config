@@ -1,0 +1,51 @@
+<!--
+  winvm: copies a .NET project's build output into a winvm VM after the build,
+  so a debugger can start it there. The `vscode setup` tasks pass it to
+  dotnet build as -p:CustomAfterMicrosoftCommonTargets=...; no project change
+  needed. By hand: import it in the .csproj or a Directory.Build.targets and
+  opt in:
+
+    <PropertyGroup>
+      <WinvmDeploy>true</WinvmDeploy>
+      <WinvmVm>default</WinvmVm>            optional: which VM
+      <WinvmApp>$(MSBuildProjectName)</WinvmApp>   optional: C:\deploy\APP in the VM
+    </PropertyGroup>
+    <Import Project="/path/to/winvm/lib/ide/Winvm.targets" />
+
+  It runs ../../winvm deploy. WinvmDeployArgs: more for deploy (the run,
+  service, wait options). WinvmVsdbg=true (VS Code): vsdbg in the VM matching
+  the C# extension, and Windows-style source paths in the PDB.
+  Not for UWP / packaged apps.
+  Guide: docs/ide-debugging.md
+-->
+<Project>
+  <PropertyGroup>
+    <WinvmLinuxScript Condition="'$(WinvmLinuxScript)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../winvm'))</WinvmLinuxScript>
+    <WinvmVm Condition="'$(WinvmVm)' == ''">default</WinvmVm>
+    <WinvmApp Condition="'$(WinvmApp)' == ''">$(MSBuildProjectName)</WinvmApp>
+    <!-- WinvmVsdbg (VS Code tasks): C:\vsdbg in the VM matching the C# extension first.
+         (Its own property: WinvmDeployArgs comes from the command line, which wins.) -->
+    <_WinvmVsdbgArg Condition="'$(WinvmVsdbg)' == 'true'">--vsdbg</_WinvmVsdbgArg>
+  </PropertyGroup>
+
+  <!-- Built on Linux, debugged by vsdbg on Windows: vsdbg rejects breakpoints
+       with /home/... source paths. The PDB gets them as C:\winvm-linux\home/...
+       instead, and lib/ide/dap-pathmap.py (VS Code's pipe to vsdbg) translates
+       the paths both ways. The binaries are unchanged. -->
+  <PropertyGroup Condition="'$(WinvmVsdbg)' == 'true'">
+    <PathMap Condition="'$(PathMap)' == ''">/=C:\winvm-linux\</PathMap>
+    <PathMap Condition="'$(PathMap)' != '' and !$(PathMap.Contains('C:\winvm-linux\'))">$(PathMap),/=C:\winvm-linux\</PathMap>
+  </PropertyGroup>
+
+  <!-- Not in design-time builds or for libraries. With several target
+       frameworks (MAUI: android, ios, windows): only the Windows ones, and not
+       the outer build that just dispatches to them. WinvmProfile: only while
+       that launch profile is the active one (ActiveDebugProfile). -->
+  <Target Name="WinvmDeploy" AfterTargets="Build"
+          Condition="'$(WinvmDeploy)' == 'true' and '$(DesignTimeBuild)' != 'true' and '$(OutputType)' != 'Library'
+                     and ('$(TargetPlatformIdentifier)' == '' or '$(TargetPlatformIdentifier)' == 'windows')
+                     and ('$(TargetFrameworks)' == '' or '$(TargetFramework)' != '')
+                     and ('$(WinvmProfile)' == '' or '$(ActiveDebugProfile)' == '$(WinvmProfile)')">
+    <Exec Command="&quot;$(WinvmLinuxScript)&quot; -n $(WinvmVm) deploy &quot;$(TargetDir)&quot; --as $(WinvmApp) $(WinvmDeployArgs) $(_WinvmVsdbgArg)" />
+  </Target>
+</Project>

@@ -1,29 +1,24 @@
-# Debugging your apps in a winvm VM: Visual Studio, VS Code
+# Debugging your apps in a winvm VM: VS Code
 
-Build on your machine, run in a clean Windows VM, debug with your usual IDE.
-This page covers both hosts:
-
-- **Linux host** (QEMU): `../winvm`
-- **Windows host** (VirtualBox): `..\windows-host\winvm.ps1` — same commands,
-  PowerShell-style options (`-Run` instead of `--run`, `-Name dev` instead of `-n dev`)
+Build on Linux, run in a clean Windows VM, debug with VS Code.
 
 Contents: [What works where](#what-works-where) ·
 [One-time setup](#one-time-setup) · [deploy](#deploy-copy-and-start-an-app) ·
-[Visual Studio](#visual-studio-windows-host) · [VS Code](#vs-code) ·
+[VS Code](#vs-code) ·
 [Packaged apps](#packaged-apps-msix-winui-3-maui) ·
 [How it works](#how-it-works) · [Troubleshooting](#troubleshooting)
 
 ## What works where
 
-| App type                                 | Visual Studio 2026 (Windows host) | VS Code (Windows or Linux host)       |
-| ---------------------------------------- | --------------------------------- | ------------------------------------- |
-| WPF, WinForms, unpackaged WinUI 3 / MAUI | F5                                | F5 (`...on the VM desktop`)           |
-| Console app                              | F5                                | F5                                    |
-| Windows service (worker)                 | attach                            | F5 (`...as Windows service`)          |
-| Packaged WinUI 3 / MAUI (MSIX)           | F5                                | attach after `deploy --install --run` |
-| Classic UWP                              | F5                                | –                                     |
+| App type                                 | VS Code                               |
+| ---------------------------------------- | ------------------------------------- |
+| WPF, WinForms, unpackaged WinUI 3 / MAUI | F5 (`...on the VM desktop`)           |
+| Console app                              | F5                                    |
+| Windows service (worker)                 | F5 (`...as Windows service`)          |
+| Packaged WinUI 3 / MAUI (MSIX)           | attach after `deploy --install --run` |
+| Classic UWP                              | –                                     |
 
-Building on a **Linux host**: WPF, WinForms, console apps and services build
+Building: WPF, WinForms, console apps and services build
 with `dotnet build -r win-x64 -p:EnableWindowsTargeting=true` (the generated
 configurations do that). WinUI 3, MAUI and UWP need Windows to build; their
 packages can still be installed from Linux with `deploy --install`.
@@ -32,7 +27,7 @@ packages can still be installed from Linux with `deploy --install`.
 first line of `Main` (breakpoints in startup code work). "Attach" means the app
 runs in the VM and you attach to it; with `--wait` it waits for you first.
 
-Not supported: old-style (non-SDK) .NET Framework projects; Hot Reload and
+Not supported: classic UWP, old-style (non-SDK) .NET Framework projects; Hot Reload and
 Edit and Continue into the VM.
 
 ## One-time setup
@@ -40,26 +35,24 @@ Edit and Continue into the VM.
 1. A VM with the recipe **vs-deploy**:
 
    ```sh
-   winvm new dev --recipe vs-deploy             # Linux; or on an existing VM: winvm apply vs-deploy --seal
-   .\winvm.ps1 new dev -Recipe vs-deploy        # Windows host
+   winvm new dev --recipe vs-deploy             # or on an existing VM: winvm apply vs-deploy --seal
    ```
 
    It installs the VS remote debugger (msvsmon), vsdbg (VS Code's debugger),
    the .NET 10 desktop runtime, the Windows App SDK runtimes, turns on
    Developer Mode.
 
-2. Per solution, once, for the IDE you use (all of them can be used side by side):
+2. Per solution, once:
 
    ```sh
-   winvm -n dev vscode setup MySolution.sln     # VS Code: .vscode/launch.json + tasks.json
-   .\winvm.ps1 -Name dev vs setup MySolution.sln   # Visual Studio (Windows host only)
+   winvm -n dev vscode setup MySolution.sln     # .vscode/launch.json + tasks.json
    ```
 
-   Each adds only its own entries (named `winvm VM: ...`), leaves everything
-   else in the files byte for byte as it was, and `--remove` / `-Remove` takes
-   exactly that out again. `--project A,B` limits it to some projects.
+   It adds only its own entries (named `winvm VM: ...`), leaves everything
+   else in the files byte for byte as it was, and `--remove` takes exactly
+   that out again. `--project A,B` limits it to some projects.
 
-Linux host requirements: `pwsh` and `python3` (both come with the winvm package), a .NET SDK
+Requirements: `pwsh` and `python3` (both come with the winvm package), a .NET SDK
 for building. On NixOS, run VS Code as `vscode-fhs` (the C# extension needs the
 usual Linux libraries).
 
@@ -82,14 +75,6 @@ A redeploy stops the running copy (and the service) first. `--wait` uses a
 your app, nothing left behind. Services can't wait longer than 25 s: Windows
 gives a service 30 s to start.
 
-## Visual Studio (Windows host)
-
-Covered in detail in [windows-host/README.md](../windows-host/README.md#visual-studio-deploy-and-debug):
-`vs setup` adds a launch profile _winvm dev_; pick it next to the start button
-and press F5. Services: deploy with `-Service` (or `-Service -Wait`), then
-_Debug > Attach to Process_, connection type _Remote (Windows - No
-Authentication)_, address `127.0.0.1:40260+slot` (`winvm.ps1 vs` prints it).
-
 ## VS Code
 
 Needs the C# extension (`ms-dotnettools.csharp`). After `vscode setup`, _Run
@@ -108,7 +93,7 @@ vsdbg in the VM is kept matching your C# extension: `vscode setup` and every
 F5 build check it and download the extension's own Windows build if needed
 (one-time, about 15 s). A mismatch makes breakpoints fail.
 
-On a **Linux host** the debugger pipe runs through `lib/ide/dap-pathmap.py`,
+The debugger pipe runs through `lib/ide/dap-pathmap.py`,
 and builds for VS Code put Windows-style source paths into the PDB
 (`C:\winvm-linux\home/...`, `PathMap` in `Winvm.targets`): vsdbg on Windows
 rejects breakpoints with Linux paths. Nothing to do for you; it is why the
@@ -116,10 +101,9 @@ generated `pipeProgram` is `python3`.
 
 ## Packaged apps (MSIX, WinUI 3, MAUI)
 
-Visual Studio deploys and debugs them itself (F5). For VS Code, install
-a package and attach:
+Install a package and attach:
 
-1. Build a sideloading package **with symbols** (vsdbg runs inside the
+1. Build a sideloading package on Windows **with symbols** (vsdbg runs inside the
    VM, so the PDBs must be in the package):
 
    ```powershell
@@ -141,8 +125,6 @@ a package and attach:
 3. VS Code: **winvm VM: attach MyApp** (`vscode setup` adds only that for
    packaged projects).
 
-Classic UWP apps can only be debugged with Visual Studio.
-
 ## How it works
 
 ```
@@ -151,37 +133,33 @@ Classic UWP apps can only be debugged with Visual Studio.
  build ──> Winvm.targets (after Build) ──> deploy ──tar over SSH──> C:\deploy\APP
                                                   └─ lib/guest/deploy.ps1: stop old copy,
                                                      unpack, start (desktop task / service)
- Visual Studio ── msvsmon, TCP 127.0.0.1:40260+ ─────────────────> msvsmon (port 4026)
  VS Code ──────── ssh "C:\vsdbg\vsdbg.exe" (DAP over stdin/out) ──> vsdbg
 ```
 
 Files:
 
-| file                            | role                                                                            |
-| ------------------------------- | ------------------------------------------------------------------------------- |
-| `windows-host/vs/Winvm.targets` | MSBuild: after a build with `WinvmDeploy=true`, run `deploy`; used by both IDEs |
-| `lib/guest/deploy.ps1`          | in the VM: unpack, stop/start, service, `--wait` hook, package install          |
-| `lib/guest/vsdbg.ps1`           | in the VM: vsdbg matching the C# extension                                      |
-| `lib/ide/vscode.ps1`            | write the VS Code configurations (shared by both hosts)                         |
-| `lib/ide/ide-setup.ps1`         | Linux entry point for it (pwsh)                                                 |
-| `lib/ide/dap-pathmap.py`        | Linux host: source paths between VS Code and vsdbg                              |
+| file                     | role                                                                   |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `lib/ide/Winvm.targets`  | MSBuild: after a build with `WinvmDeploy=true`, run `deploy`           |
+| `lib/guest/deploy.ps1`   | in the VM: unpack, stop/start, service, `--wait` hook, package install |
+| `lib/guest/vsdbg.ps1`    | in the VM: vsdbg matching the C# extension                             |
+| `lib/ide/vscode.ps1`     | write the VS Code configurations                                       |
+| `lib/ide/ide-setup.ps1`  | entry point for it (pwsh)                                              |
+| `lib/ide/dap-pathmap.py` | source paths between VS Code and vsdbg                                 |
 
 ## Troubleshooting
 
-| Symptom                                                                                | Cause and fix                                                                                                                                                                                                                                                                                       |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VS Code: breakpoints stay hollow / "Incorrect breakpoint request format"               | vsdbg doesn't match the C# extension (extension updated): run any VS Code F5 build, or `vscode setup` again; it updates `C:\vsdbg`. `winvm ssh "Get-Content C:\vsdbg\winvm-source.txt"` shows where it came from.                                                                                   |
-| VS Code from Linux: breakpoints hollow, vsdbg current                                  | The configuration predates the path relay: run `winvm vscode setup` again (its `pipeProgram` must be `python3 ... dap-pathmap.py`); the app must be built by the generated task (PathMap). Protocol log: add `"pipeEnv": {"WINVM_DAP_LOG": "/tmp/dap.log"}` to the configuration's `pipeTransport`. |
-| VS Code: a GUI app starts but no window shows                                          | Use **...on the VM desktop**; **winvm VM: APP** runs it in the SSH session (session 0, no desktop).                                                                                                                                                                                                 |
-| VS Code: "...preLaunchTask ... terminated with exit code 1"                            | Open the task's terminal: the build or `deploy` failed. `winvm -n VM status` (is the VM up?), `winvm deploy ...` by hand shows the error.                                                                                                                                                           |
-| App exits immediately after deploy; deploy printed "needs Microsoft.NETCore.App N.x"   | The VM lacks that .NET runtime (the recipe installs .NET 10): `winvm ssh "choco install -y dotnet-N.0-desktopruntime"`, add it to a recipe's `packages.txt`, or build self-contained.                                                                                                               |
-| Service with `--wait`: starts without stopping at breakpoints                          | Attach within 25 s; after that it starts normally (Windows' 30 s service start limit).                                                                                                                                                                                                              |
-| `deploy --install`: 0x80073CFB / "same identity ... contents are different"            | Fixed automatically (old registration removed); if it still fails, `winvm ssh "Get-AppxPackage NAME \| Remove-AppxPackage"`.                                                                                                                                                                        |
-| Packaged app: attach works, breakpoints hollow                                         | The package has no PDBs: build it with `AppxPackageIncludePrivateSymbols=true`.                                                                                                                                                                                                                     |
-| Visual Studio (Windows host): warning MSB4011 "Winvm.targets cannot be imported again" | Harmless: the project is set up for both Visual Studio (`.csproj.user`) and VS Code (command line).                                                                                                                                                                                                 |
+| Symptom                                                                              | Cause and fix                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VS Code: breakpoints stay hollow / "Incorrect breakpoint request format"             | vsdbg doesn't match the C# extension (extension updated): run any VS Code F5 build, or `vscode setup` again; it updates `C:\vsdbg`. `winvm ssh "Get-Content C:\vsdbg\winvm-source.txt"` shows where it came from.                                                                                   |
+| VS Code from Linux: breakpoints hollow, vsdbg current                                | The configuration predates the path relay: run `winvm vscode setup` again (its `pipeProgram` must be `python3 ... dap-pathmap.py`); the app must be built by the generated task (PathMap). Protocol log: add `"pipeEnv": {"WINVM_DAP_LOG": "/tmp/dap.log"}` to the configuration's `pipeTransport`. |
+| VS Code: a GUI app starts but no window shows                                        | Use **...on the VM desktop**; **winvm VM: APP** runs it in the SSH session (session 0, no desktop).                                                                                                                                                                                                 |
+| VS Code: "...preLaunchTask ... terminated with exit code 1"                          | Open the task's terminal: the build or `deploy` failed. `winvm -n VM status` (is the VM up?), `winvm deploy ...` by hand shows the error.                                                                                                                                                           |
+| App exits immediately after deploy; deploy printed "needs Microsoft.NETCore.App N.x" | The VM lacks that .NET runtime (the recipe installs .NET 10): `winvm ssh "choco install -y dotnet-N.0-desktopruntime"`, add it to a recipe's `packages.txt`, or build self-contained.                                                                                                               |
+| Service with `--wait`: starts without stopping at breakpoints                        | Attach within 25 s; after that it starts normally (Windows' 30 s service start limit).                                                                                                                                                                                                              |
+| `deploy --install`: 0x80073CFB / "same identity ... contents are different"          | Fixed automatically (old registration removed); if it still fails, `winvm ssh "Get-AppxPackage NAME \| Remove-AppxPackage"`.                                                                                                                                                                        |
+| Packaged app: attach works, breakpoints hollow                                       | The package has no PDBs: build it with `AppxPackageIncludePrivateSymbols=true`.                                                                                                                                                                                                                     |
 
-Everything here was tested on 2026-11-05: Linux host (NixOS, QEMU VM, VS Code
-1.140 + C# 2.160.4) and Windows host (VirtualBox, VS 2026,
-VS Code + C# 2.160.4), each with console apps, a worker service, and a packaged WinUI 3
-app (install + attach). Not tested: classic UWP on .NET
-9+ (`UseUwp`) and `.wapproj` packaging projects with Visual Studio.
+Everything here was tested on 2026-11-05 (NixOS, QEMU VM, VS Code 1.140 +
+C# 2.160.4) with console apps, a worker service, and a packaged WinUI 3 app
+(install + attach).
