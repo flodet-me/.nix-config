@@ -30,8 +30,14 @@
       open = false;
     };
 
+    # A switch that updates the driver cannot load the new kernel module: the
+    # new user-space tools fail against the old one ("Driver/library version
+    # mismatch"), and the switch with them. They start at the next boot.
+    systemd.services.nvidia-persistenced.restartIfChanged = false;
+
     systemd.services.nvidia-power-limit = lib.mkIf (config.hardware.nvidia.powerLimit != null) {
       description = "Set the NVIDIA GPU power limit";
+      restartIfChanged = false; # see nvidia-persistenced above
       after = [ "nvidia-persistenced.service" ];
       wants = [ "nvidia-persistenced.service" ];
       wantedBy = [ "multi-user.target" ];
