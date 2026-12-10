@@ -139,7 +139,7 @@ part picked from `personal.md` is 2,629 bytes, half of it. It is Codex's own
 rules (`codex/rules.md`: project files first, local work and the OpenAI
 authorization, secrets, the read-only reviewer under `claude-codex-review`,
 which lifts the rules below), then bullets picked from `personal.md`
-(Language; Stack's dev-shell bullet without the editor sentence; Deciding's
+(Language; Stack's dev-shell bullet without the editor sentence and its license bullet; Deciding's
 ADR for hard-to-reverse choices and "ask me only about"; Knowledge's "the
 project holds itself" and "every project describes itself"; Code with the module rule
 shortened to its first sentence; Done and Data whole), then `machine.md` and

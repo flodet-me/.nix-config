@@ -23,7 +23,10 @@ let
     }
     {
       section = "Stack";
-      keys = [ "never globally" ];
+      keys = [
+        "never globally"
+        "Licenses:"
+      ];
     }
     {
       # the lead, Codex consultation and the factory are Claude Code's
