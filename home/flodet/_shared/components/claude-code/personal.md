@@ -23,9 +23,10 @@ merging into the local main branch.
   incompatible license, assets without rights) or limits its use (copyleft
   such as GPL or AGPL, non-commercial, source-available such as BSL or SSPL,
   attribution duties, user or revenue caps, paid or revocable terms, a ban
-  on commercial or automated use), mark it with a comment where it is
-  declared and tell me in your report: its name, license and limit, and
-  whether you could verify them.
+  on commercial or automated use), choose an alternative without that
+  problem where one is reasonable. If you keep it, mark it with a comment
+  where it is declared and tell me in your report: its name, license and
+  limit, whether you could verify them, and why no alternative fits.
 
 ## Local first
 

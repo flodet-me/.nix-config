@@ -103,7 +103,7 @@ The dev shell also has `claude-code`, but not the plugins.
 - **Personal instructions** (`personal.md` in the module, linked to
   `~/.claude/rules/personal.md`, read in every session): who I am, answer
   language, stack (every project: flake dev shell with its language servers,
-  `.nvim.lua` for editor settings, [neovim.md](neovim.md); license and copyright limits of tools and libraries marked and reported), local first, what Claude decides and what it asks,
+  `.nvim.lua` for editor settings, [neovim.md](neovim.md); tools and libraries with license or copyright limits avoided where reasonable, else marked and reported), local first, what Claude decides and what it asks,
   knowledge (project, personal vault), done. Edit the file in the repo and switch; keep it short,
   it costs tokens in every session. It, the other rules, agents, skills and `settings.json` name no
   programming language or language tool: a project names its own (`checks.scripts`,
