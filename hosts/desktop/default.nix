@@ -38,7 +38,7 @@
 
   programs.xwayland.enable = true; # Xwayland on PATH for X11 apps (Steam, Wine, ...)
 
-  hardware.nvidia.powerLimit = 150; # watts, quieter and cooler for little speed
+  hardware.nvidia.powerLimit = 200; # watts (stock 240): most of the speed, less noise
 
   hardware.bluetooth.enable = true;
   hardware.bluetooth.powerOnBoot = true; # powers up the default Bluetooth controller on boot
