@@ -917,7 +917,7 @@ load_config() {
   # for jail config inside: what this jail got, and from which .jail
   applied_sha=$(sha "$conf")
   env+=(--setenv JAIL_IN_EFFECT "$(ports=("${fwd[@]}") && in_effect "$base")" --setenv JAIL_APPLIED_SHA256 "$applied_sha"
-  --setenv JAIL_APPLIED_FROM "${from:-$root/.jail}")
+    --setenv JAIL_APPLIED_FROM "${from:-$root/.jail}")
 }
 # the approved copy's source, next to it: FILE's path or .jail
 record_source() {

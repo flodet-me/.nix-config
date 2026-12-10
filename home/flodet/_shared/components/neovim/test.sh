@@ -258,9 +258,9 @@ want 'trim(system("git diff --cached --name-only"))' words.txt "Space h s stages
 # diagnostics: inline at the end of other lines, in the quickfix list with Space x x
 ex 'luaeval("vim.diagnostic.set(vim.api.nvim_create_namespace([[test]]), 0, {{ lnum = 0, col = 0, message = [[boom happened]], severity = 1 }})")' \
   >/dev/null 2>&1 || {
-  echo "FAIL: vim.diagnostic.set" >&2
-  exit 1
-}
+    echo "FAIL: vim.diagnostic.set" >&2
+    exit 1
+  }
 # extmarks with virtual lines below (the cursor line's diagnostics)
 vlines='luaeval("#vim.tbl_filter(function(m) return m[4].virt_lines ~= nil end, vim.api.nvim_buf_get_extmarks(0, -1, 0, -1, { details = true }))")'
 tm send-keys 1G
@@ -422,9 +422,9 @@ same fmt/f.nix fmt-ref/f.nix "saving a Nix file gives treefmt's bytes"
 # record notifications (conform reports a failed formatter with one)
 ex 'luaeval("(function() local n = vim.notify; _G.notes = {}; vim.notify = function(m, ...) table.insert(_G.notes, m); return n(m, ...) end; return 0 end)()")' \
   >/dev/null || {
-  echo "FAIL: recording notifications" >&2
-  exit 1
-}
+    echo "FAIL: recording notifications" >&2
+    exit 1
+  }
 tm send-keys ':e notes.txt' Enter ':w | let g:saved = 1' Enter
 want 'get(g:, "saved")' 1 "a file no formatter matches saves"
 settle
