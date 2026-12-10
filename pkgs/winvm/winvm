@@ -2167,11 +2167,12 @@ crash_summary() { # analysis file -> the interesting lines of !analyze -v
 }
 
 cmd_run() {
-  local temp=0 wait=1 timeout=0 copydir=""
+  local temp=0 wait=1 timeout=0 copydir="" limited=""
   while (($#)); do
     case $1 in
       --temp) temp=1 ;;
       --no-wait) wait=0 ;;
+      --limited) limited=" -Limited" ;;
       --timeout)
         timeout=${2:?--timeout needs seconds}
         shift
@@ -2225,7 +2226,7 @@ cmd_run() {
   args=$(python3 -I -c 'import base64,subprocess,sys; print(base64.b64encode(subprocess.list2cmdline(sys.argv[1:]).encode()).decode())' "$@")
 
   local started
-  started=$(guest_tools "Start-WinvmRun -Dir '$gdir' -Exe '${exe//\'/\'\'}' -ArgsB64 '$args' -WorkDir '${workdir//\'/\'\'}'")
+  started=$(guest_tools "Start-WinvmRun -Dir '$gdir' -Exe '${exe//\'/\'\'}' -ArgsB64 '$args' -WorkDir '${workdir//\'/\'\'}'$limited")
   info "started ${exe##*\\} in '$VM' ($started)$( ((temp)) && echo ', temporary session')"
   if ((! wait)); then
     note "it runs on the VM's desktop (winvm${VM_OPT} rdp); output collects in $gdir"
@@ -2867,7 +2868,7 @@ EOF
       ;;
     run)
       cat <<EOF
-winvm [-n NAME] run [--timeout SEC] [--no-wait] [--temp] [--dir DIR] PROGRAM [ARGS...]
+winvm [-n NAME] run [--timeout SEC] [--no-wait] [--temp] [--limited] [--dir DIR] PROGRAM [ARGS...]
 
 Copies PROGRAM into the VM, starts it on the desktop (like a double-click, so
 GUI apps work), waits until it exits and reports:
@@ -2881,10 +2882,12 @@ Starts the VM first if needed.
   PROGRAM        a file on this host, or vm:C:/path/app.exe for one in the VM
   --dir DIR      copy the whole folder DIR (app + DLLs + data); PROGRAM is
                  then relative to DIR, e.g.  winvm run --dir build/ bin/app.exe
-  --timeout SEC  kill it after SEC seconds
+  --timeout SEC  kill it, with every process it started, after SEC seconds
   --no-wait      start it and return (interact over RDP)
   --temp         run in a throwaway session of the VM: everything the program
                  changes is discarded afterwards (VM must be stopped)
+  --limited      without elevation, like a normal terminal of the desktop user
+                 (default: elevated, as the desktop user's administrator token)
 EOF
       ;;
     crashes)

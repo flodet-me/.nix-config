@@ -251,17 +251,17 @@ Each has `--help`.
 | `key KEYS...`                                                                | send keys, e.g. `ctrl-alt-delete`, also on the lock screen              |
 | `reboot [--no-wait]`                                                         | restart Windows and wait                                                |
 
-| Test, debug, capture                                                |                                   |
-| ------------------------------------------------------------------- | --------------------------------- |
-| `run [--dir DIR] [--timeout S] [--no-wait] [--temp] PROGRAM [ARGS]` | run a host program in the VM      |
-| `crashes [list \| analyze [DUMP]]`                                  | crash dumps, analyzed with WinDbg |
-| `debug [info\|vs\|windbg\|stop\|kernel on\|off]`                    | remote debugging                  |
-| `uitest [info\|start\|stop]`                                        | WinAppDriver for UI automation    |
-| `screenshot`                                                        | PNG of the screen                 |
-| `netcap start\|stop`                                                | network capture (`.pcapng`)       |
-| `proxy start\|stop`                                                 | HTTP(S) through mitmproxy         |
-| `trace start [--etw] \| stop`                                       | Process Monitor trace             |
-| `usb [list \| attach VID:PID \| detach VID:PID]`                    | USB passthrough                   |
+| Test, debug, capture                                                            |                                   |
+| ------------------------------------------------------------------------------- | --------------------------------- |
+| `run [--dir DIR] [--timeout S] [--no-wait] [--temp] [--limited] PROGRAM [ARGS]` | run a host program in the VM      |
+| `crashes [list \| analyze [DUMP]]`                                              | crash dumps, analyzed with WinDbg |
+| `debug [info\|vs\|windbg\|stop\|kernel on\|off]`                                | remote debugging                  |
+| `uitest [info\|start\|stop]`                                                    | WinAppDriver for UI automation    |
+| `screenshot`                                                                    | PNG of the screen                 |
+| `netcap start\|stop`                                                            | network capture (`.pcapng`)       |
+| `proxy start\|stop`                                                             | HTTP(S) through mitmproxy         |
+| `trace start [--etw] \| stop`                                                   | Process Monitor trace             |
+| `usb [list \| attach VID:PID \| detach VID:PID]`                                | USB passthrough                   |
 
 | Develop ([guide](docs/ide-debugging.md))                                          |                                                                                                                              |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |

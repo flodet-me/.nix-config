@@ -30,9 +30,10 @@ function Invoke-DesktopTask([string]$Exe, [string]$Arguments, [int]$WaitSec = 0)
 
 # Starts the program on the user's desktop through a one-shot scheduled task and
 # returns at once; the task's wrapper writes pid.txt, stdout/stderr and finally
-# result.json into the run directory.
+# result.json into the run directory. It runs elevated (the desktop user's admin
+# token), with -Limited without elevation like a normal terminal.
 # $ArgsB64: the complete, already quoted Windows command line (base64, UTF-8).
-function Start-WinvmRun([string]$Dir, [string]$Exe, [string]$ArgsB64, [string]$WorkDir) {
+function Start-WinvmRun([string]$Dir, [string]$Exe, [string]$ArgsB64, [string]$WorkDir, [switch]$Limited) {
     $cmdLine = if ($ArgsB64) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ArgsB64)) } else { '' }
     $wrapper = @"
 `$ErrorActionPreference = 'Stop'
@@ -57,7 +58,7 @@ try {
     if (-not $user.User) { throw 'nobody is logged on to the desktop' }
     $name = 'winvm-run-' + (Split-Path $Dir -Leaf)
     $action = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Dir\wrapper.ps1`""
-    $principal = New-ScheduledTaskPrincipal -UserId "$($user.Domain)\$($user.User)" -LogonType Interactive -RunLevel Highest
+    $principal = New-ScheduledTaskPrincipal -UserId "$($user.Domain)\$($user.User)" -LogonType Interactive -RunLevel $(if ($Limited) { 'Limited' } else { 'Highest' })
     $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries
     Register-ScheduledTask $name -Action $action -Principal $principal -Settings $settings -Force | Out-Null
     Start-ScheduledTask $name
@@ -70,8 +71,9 @@ function Get-WinvmRunState([string]$Dir) {
     if (Test-Path "$Dir\result.json") { 'done' } else { 'running' }
 }
 
+# Ends the program with every process it started (a .cmd program is only cmd.exe).
 function Stop-WinvmRun([string]$Dir) {
-    if (Test-Path "$Dir\pid.txt") { Stop-Process -Id ([int](Get-Content "$Dir\pid.txt")) -Force -ErrorAction SilentlyContinue }
+    if (Test-Path "$Dir\pid.txt") { taskkill.exe /PID ([int](Get-Content "$Dir\pid.txt")) /T /F 2>&1 | Out-Null }
 }
 
 # --- crash dumps --------------------------------------------------------------

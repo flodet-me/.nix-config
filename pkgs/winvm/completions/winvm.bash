@@ -178,7 +178,7 @@ _winvm() {
     run)
       # Before the program: options; the program and its arguments: host files.
       if [[ $cur == -* ]] && ! _winvm_has_program; then
-        _winvm_reply "--timeout --no-wait --temp --dir --help"
+        _winvm_reply "--timeout --no-wait --temp --limited --dir --help"
       else _winvm_files; fi
       return
       ;;

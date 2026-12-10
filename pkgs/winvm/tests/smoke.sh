@@ -134,6 +134,12 @@ w run --timeout 60 vm:C:/Windows/System32/rundll32.exe kernel32.dll,DebugBreak >
 check "run: crash decoded (breakpoint)" grep -q '0x80000003.*breakpoint' "$LOG.crash"
 check "run: crash dump analyzed" grep -q 'FAILURE_BUCKET_ID' "$LOG.crash"
 check "run: results saved under runs/" grep -q '^results   : .*/runs/' "$LOG.crash"
+# Mandatory label of the token: High (S-1-16-12288) by default, Medium (S-1-16-8192) with --limited.
+check "run: elevated by default" w run --timeout 60 vm:C:/Windows/System32/cmd.exe /c "whoami /groups | findstr S-1-16-12288"
+w run --timeout 10 vm:C:/Windows/System32/cmd.exe /c "ping -n 300 127.0.0.1 >nul" >"$LOG.timeout" 2>&1
+check "run --timeout: killed" grep -q 'killed after timeout' "$LOG.timeout"
+expect "run --timeout: its child processes too" "$(gssh 'if (Get-Process ping -ErrorAction SilentlyContinue) { "left" } else { "none" }')" none
+check "run --limited: not elevated" w run --limited --timeout 60 vm:C:/Windows/System32/cmd.exe /c "whoami /groups | findstr S-1-16-8192"
 
 # --- inside the VM -----------------------------------------------------------
 step "management commands"
