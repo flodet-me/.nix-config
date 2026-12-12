@@ -75,7 +75,8 @@ for f in keys/hosts/*.age; do
   [[ -e $f ]] || continue
   host=$(basename "$f" .age)
   key=$(tr -d '[:space:]' <"$f")
-  [[ $key =~ ^age1[a-z0-9]{58}$ ]] || {
+  # X25519 or post-quantum hybrid (age1pq1..., age-keygen's default since age 1.4)
+  [[ $key =~ ^age1([a-z0-9]{58}|pq1[02-9ac-hj-np-z]+)$ ]] || {
     echo "$f: not an age public key" >&2
     exit 1
   }

@@ -112,4 +112,16 @@ run --allow-host desk
 ((rc == 0)) || fail "replaced key of --allow-host: exited $rc: $(cat "$work/out")"
 reencrypted || fail "replaced key of --allow-host: nothing re-encrypted"
 
+# A post-quantum host key (age-keygen's default since age 1.4) is a key too
+pq="age1pq1$(printf 'q%.0s' {1..1950})"
+echo "$pq" >"$repo/keys/hosts/desk.age"
+run --allow-host desk
+((rc == 0)) || fail "post-quantum key: exited $rc: $(cat "$work/out")"
+reencrypted || fail "post-quantum key: nothing re-encrypted"
+grep -qF -- "$pq" "$secrets/.sops.yaml" || fail "post-quantum key: not in .sops.yaml"
+# Anything else is not
+echo "age1pq1notbech32b" >"$repo/keys/hosts/desk.age"
+run --allow-host desk
+if ((rc == 0)) || ! said "not an age public key"; then fail "malformed key accepted: $(cat "$work/out")"; fi
+
 echo "sops-sync tests passed"

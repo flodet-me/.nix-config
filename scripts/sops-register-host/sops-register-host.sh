@@ -44,7 +44,8 @@ pubkey="$2"
   echo "invalid host name: $host" >&2
   exit 1
 }
-[[ $pubkey =~ ^age1[a-z0-9]{58}$ ]] || {
+# X25519 (age1 + 58) or post-quantum hybrid (age1pq1..., age-keygen's default since age 1.4)
+[[ $pubkey =~ ^age1([a-z0-9]{58}|pq1[02-9ac-hj-np-z]+)$ ]] || {
   echo "not an age public key: $pubkey" >&2
   exit 1
 }
