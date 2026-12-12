@@ -113,7 +113,7 @@ run --allow-host desk
 reencrypted || fail "replaced key of --allow-host: nothing re-encrypted"
 
 # A post-quantum host key (age-keygen's default since age 1.4) is a key too
-pq="age1pq1$(printf 'q%.0s' {1..1950})"
+pq=$(age-keygen 2>/dev/null | age-keygen -y)
 echo "$pq" >"$repo/keys/hosts/desk.age"
 run --allow-host desk
 ((rc == 0)) || fail "post-quantum key: exited $rc: $(cat "$work/out")"

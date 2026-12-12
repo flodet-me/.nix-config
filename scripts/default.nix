@@ -20,7 +20,7 @@ rec {
   # Workflow scripts (in the dev shell and `nix run .#<name>`), see
   # docs/installer.md, docs/secrets.md, docs/cloud.md
   # nix itself comes from the system (same version as the store)
-  # Tested while built (its source, with a stub sops).
+  # Tested while built (its source, with a stub sops; the real sops with age keys).
   sops-sync =
     let
       tools = with pkgs; [
@@ -43,10 +43,14 @@ rec {
         nativeBuildInputs = tools ++ [
           pkgs.shellcheck
           pkgs.util-linux # script(1): a terminal for the test
+          pkgs.age # age-test.sh: real keys for the real sops
+          pkgs.sops
         ];
         postCheck = ''
           shellcheck ${./sops-sync/test.sh}
           bash ${./sops-sync/test.sh} ${./sops-sync/sops-sync.sh}
+          shellcheck ${./sops-sync/age-test.sh}
+          bash ${./sops-sync/age-test.sh}
         '';
       };
     };
