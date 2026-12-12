@@ -276,6 +276,7 @@ if [[ $role != server ]]; then
   elif [[ -d $home/.nix-secrets/.git ]]; then
     # a restored backup: the install's commit as a branch, nothing else changed
     git -c safe.directory='*' -C "$home/.nix-secrets" fetch --quiet "$secrets_dir" "+HEAD:refs/heads/install/$host"
+    rm -f "$home/.nix-secrets/.git/install-host" # from a backup of an older install
     how="$how (the installed secrets are the branch install/$host of the restored ~/.nix-secrets)"
   else
     mkdir -p "$home/install-$host"
