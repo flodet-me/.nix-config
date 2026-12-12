@@ -9,13 +9,21 @@
 #   workstation hosts: hosts/_shared/** and home/** secrets
 #   server hosts:      only hosts/<host>/secrets.yaml
 #
-# usage: sops-sync [--secrets DIR] [--no-reencrypt] [--verify HOST KEYFILE]
-#   --secrets DIR  checkout of the secrets repository (default: ~/.nix-secrets)
+# Access the committed .sops.yaml of the secrets repository does not grant (a
+# new key, or a known key for more files) is listed before anything is
+# re-encrypted and needs a typed `y` on a terminal: the key files and roles are
+# read from this working tree, which agents can edit. Without a terminal only
+# the key of --allow-host HOST may gain access (nix-config-register).
+#
+# usage: sops-sync [--secrets DIR] [--no-reencrypt] [--verify HOST KEYFILE] [--allow-host HOST]
+#   --secrets DIR      checkout of the secrets repository (default: ~/.nix-secrets)
+#   --allow-host HOST  keys/hosts/HOST.age may be new without a confirmation
 
 reencrypt=yes
 secrets="$HOME/.nix-secrets"
 verify_host=""
 verify_key=""
+allow_host=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --secrets)
@@ -31,8 +39,12 @@ while [[ $# -gt 0 ]]; do
       verify_key="$3"
       shift 3
       ;;
+    --allow-host)
+      allow_host="$2"
+      shift 2
+      ;;
     *)
-      echo "usage: sops-sync [--secrets DIR] [--no-reencrypt] [--verify HOST KEYFILE]" >&2
+      echo "usage: sops-sync [--secrets DIR] [--no-reencrypt] [--verify HOST KEYFILE] [--allow-host HOST]" >&2
       exit 1
       ;;
   esac
@@ -122,6 +134,39 @@ cd "$secrets" || exit 1
 echo "wrote $secrets/.sops.yaml: workstations: ${workstations[*]:-none}; servers: ${servers[*]:-none}"
 
 [[ $reencrypt == yes ]] || exit 0
+
+# Access this run adds to the committed .sops.yaml: "<path_regex> <key>"
+# pairs (age keys, pgp fingerprints), so a host moved to another role counts too
+grants() {
+  awk '/path_regex:/ { r = $NF }
+    { while (match($0, /age1[a-z0-9]{58}|[0-9A-F]{40}/)) {
+        print r, substr($0, RSTART, RLENGTH); $0 = substr($0, RSTART + RLENGTH) } }' | sort -u
+}
+allowed=""
+[[ -z $allow_host || ! -f $repo/keys/hosts/$allow_host.age ]] ||
+  allowed=$(tr -d '[:space:]' <"$repo/keys/hosts/$allow_host.age")
+new=()
+while read -r regex k; do
+  if [[ -n $k && $k != "$allowed" ]]; then new+=("$regex $k"); fi
+done < <(comm -13 <(git show HEAD:.sops.yaml 2>/dev/null | grants) <(grants <.sops.yaml))
+if ((${#new[@]})); then
+  echo "New access (not in $secrets's committed .sops.yaml):" >&2
+  for g in "${new[@]}"; do
+    k=${g#* }
+    from=$(cd "$repo" && grep -lF -- "$k" keys/admins keys/hosts/*.age 2>/dev/null | tr '\n' ' ' || true)
+    echo "  $k  (${from:-unknown source}) may decrypt ${g%% *}" >&2
+  done
+  answer=""
+  if [[ -t 0 ]]; then
+    read -r -p "Grant this and re-encrypt? [y/N] " answer
+  else
+    echo "no terminal to confirm them: run sops-sync in one" >&2
+  fi
+  [[ $answer == y || $answer == Y ]] || {
+    echo "nothing re-encrypted" >&2
+    exit 1
+  }
+fi
 
 # Make the YubiKey PIN prompt appear in this terminal (not some other one).
 if tty -s; then

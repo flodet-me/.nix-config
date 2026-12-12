@@ -99,7 +99,7 @@ if yubikey && sgit fetch --quiet origin; then
     false
   fi
   step "re-encrypting for this host (sops-sync, PIN prompt)"
-  if sops-sync --secrets "$secrets"; then
+  if sops-sync --secrets "$secrets" --allow-host "$host"; then
     step "committing $secrets"
     commit_if_changed "$secrets"
     published=yes

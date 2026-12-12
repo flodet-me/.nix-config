@@ -20,16 +20,33 @@ rec {
   # Workflow scripts (in the dev shell and `nix run .#<name>`), see
   # docs/installer.md, docs/secrets.md, docs/cloud.md
   # nix itself comes from the system (same version as the store)
-  sops-sync = script "sops-sync" (with pkgs; [
-    sops
-    gnupg
-    git
-    jq
-    gawk
-    findutils
-    gnugrep
-    coreutils
-  ]) { };
+  # Tested while built (its source, with a stub sops).
+  sops-sync =
+    let
+      tools = with pkgs; [
+        git
+        jq
+        gawk
+        findutils
+        gnugrep
+        coreutils
+      ];
+    in
+    pkgs.writeShellApplication {
+      name = "sops-sync";
+      runtimeInputs = tools ++ [
+        pkgs.sops
+        pkgs.gnupg
+      ];
+      text = builtins.readFile ./sops-sync/sops-sync.sh;
+      derivationArgs = {
+        nativeBuildInputs = tools ++ [ pkgs.shellcheck ];
+        postCheck = ''
+          shellcheck ${./sops-sync/test.sh}
+          bash ${./sops-sync/test.sh} ${./sops-sync/sops-sync.sh}
+        '';
+      };
+    };
 
   # Writes opencode's and pi's config for any system (packages.portable-tree)
   # into portable/ (portable/README.md, checks.portable)

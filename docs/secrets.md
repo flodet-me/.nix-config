@@ -63,6 +63,11 @@ change for one build: `--override-input secrets path:$HOME/.nix-secrets`.
   from those (never edit it by hand) and re-encrypts every secrets file there
   to exactly those recipients (YubiKey); `--secrets DIR` names another
   checkout. Running it again changes nothing, so recipients never accumulate.
+  Access the secrets repository's committed `.sops.yaml` does not grant (a
+  new key in `keys/`, or a host that changed role) is listed first and needs a
+  typed `y`: those files are in this repository, which agents edit. Without a
+  terminal it stops instead; `nix-config-register` passes `--allow-host
+<host>` so its own host's new key needs no confirmation.
 - The private host key lives on the host at `/persist/var/lib/sops-nix/key.txt`
   (`/var/lib/sops-nix/key.txt` without impermanence), root-only, never in the
   repo. sops-nix decrypts into `/run/secrets/<name>` (RAM only); config only
