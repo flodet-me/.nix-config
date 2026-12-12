@@ -11,9 +11,10 @@
 #
 # Access the committed .sops.yaml of the secrets repository does not grant (a
 # new key, or a known key for more files) is listed before anything is
-# re-encrypted and needs a typed `y` on a terminal: the key files and roles are
-# read from this working tree, which agents can edit. Without a terminal only
-# the key of --allow-host HOST may gain access (nix-config-register).
+# re-encrypted and needs a typed `y` on a terminal, else .sops.yaml is put
+# back as committed and nothing re-encrypted (exit 1): the key files and roles
+# are read from this working tree, which agents can edit. Without a terminal
+# only the key of --allow-host HOST may gain access (nix-config-register).
 #
 # usage: sops-sync [--secrets DIR] [--no-reencrypt] [--verify HOST KEYFILE] [--allow-host HOST]
 #   --secrets DIR      checkout of the secrets repository (default: ~/.nix-secrets)
@@ -133,14 +134,11 @@ cd "$secrets" || exit 1
 } >.sops.yaml
 echo "wrote $secrets/.sops.yaml: workstations: ${workstations[*]:-none}; servers: ${servers[*]:-none}"
 
-[[ $reencrypt == yes ]] || exit 0
-
-# Access this run adds to the committed .sops.yaml: "<path_regex> <key>"
-# pairs (age keys, pgp fingerprints), so a host moved to another role counts too
+# Access this run adds to the committed .sops.yaml: "<path_regex> <recipient>"
+# pairs, every list item under a rule whatever its shape, so a host moved to
+# another role counts too
 grants() {
-  awk '/path_regex:/ { r = $NF }
-    { while (match($0, /age1[a-z0-9]{58}|[0-9A-F]{40}/)) {
-        print r, substr($0, RSTART, RLENGTH); $0 = substr($0, RSTART + RLENGTH) } }' | sort -u
+  awk '/path_regex:/ { r = $NF } $1 == "-" && NF > 1 && $2 !~ /:$/ { print r, $2 }' | sort -u
 }
 allowed=""
 [[ -z $allow_host || ! -f $repo/keys/hosts/$allow_host.age ]] ||
@@ -158,15 +156,19 @@ if ((${#new[@]})); then
   done
   answer=""
   if [[ -t 0 ]]; then
-    read -r -p "Grant this and re-encrypt? [y/N] " answer
+    read -r -p "Grant this? [y/N] " answer || true
   else
     echo "no terminal to confirm them: run sops-sync in one" >&2
   fi
   [[ $answer == y || $answer == Y ]] || {
-    echo "nothing re-encrypted" >&2
+    # not left for a commit to make it the baseline
+    git checkout --quiet HEAD -- .sops.yaml 2>/dev/null || rm -f .sops.yaml
+    echo "not granted: nothing re-encrypted, .sops.yaml is back to its committed state" >&2
     exit 1
   }
 fi
+
+[[ $reencrypt == yes ]] || exit 0
 
 # Make the YubiKey PIN prompt appear in this terminal (not some other one).
 if tty -s; then

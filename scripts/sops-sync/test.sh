@@ -3,7 +3,7 @@
 # (scripts/default.nix). Runs the script's source (its runtime sops would
 # shadow the stub) under the strict options writeShellApplication adds, with
 # stubs for nix (host roles from $ROLES) and sops (records updatekeys), local
-# git repositories and no terminal.
+# git repositories, no terminal unless run_tty gives it one (script(1)).
 # usage: test.sh <path to sops-sync.sh>
 set -euo pipefail
 src="$1"
@@ -50,18 +50,35 @@ run() {
   (cd "$repo" && ROLES=${ROLES:-$roles} bash -o errexit -o nounset -o pipefail "$src" \
     --secrets "$secrets" "$@" </dev/null) >"$work/out" 2>&1 || rc=$?
 }
+# run_tty <answer> <args...>: the same on a terminal, answering the question
+run_tty() {
+  local answer="$1"
+  shift
+  : >"$CALLS"
+  rc=0
+  printf '%s\n' "$answer" | (cd "$repo" && ROLES=${ROLES:-$roles} script -qec \
+    "bash -o errexit -o nounset -o pipefail $src --secrets $secrets $*" /dev/null) >"$work/out" 2>&1 || rc=$?
+}
 said() { grep -qF -- "$1" "$work/out"; }
 reencrypted() { grep -q "updatekeys" "$CALLS"; }
 refused() { # <label> <key named in the listing>
   ((rc != 0)) || fail "$1: exited 0"
   said "$2" || fail "$1: $2 not listed: $(cat "$work/out")"
   ! reencrypted || fail "$1: re-encrypted anyway"
-  git -C "$repo" checkout --quiet -- keys
+  [[ -z $(git -C "$secrets" status --porcelain -- .sops.yaml) ]] || fail "$1: .sops.yaml not as committed"
+  if git -C "$repo" rev-parse --quiet --verify HEAD >/dev/null; then git -C "$repo" checkout --quiet -- keys; fi
 }
 
-# The committed state: written without re-encrypting, then committed
-run --no-reencrypt
-((rc == 0)) || fail "--no-reencrypt exited $rc: $(cat "$work/out")"
+# Nothing committed yet: every recipient is new; refused without a terminal
+# and on a terminal without a y, granted with one
+run
+refused "first run" "$fpr"
+[[ ! -e $secrets/.sops.yaml ]] || fail "first run: .sops.yaml left behind"
+run_tty n
+refused "first run, answered n" "$fpr"
+run_tty y
+((rc == 0)) || fail "first run, answered y: exited $rc: $(cat "$work/out")"
+reencrypted || fail "first run, answered y: nothing re-encrypted"
 git -C "$secrets" add -A
 git -C "$secrets" commit --quiet -m base
 git -C "$repo" add -A
@@ -76,6 +93,11 @@ reencrypted || fail "unchanged: nothing re-encrypted"
 echo "age $(key 9)" >>"$repo/keys/admins"
 run
 refused "new admin" "$(key 9)"
+
+# A recipient of another shape (a lowercase fingerprint), also with --no-reencrypt
+echo "pgp ${fpr,,}" >>"$repo/keys/admins"
+run --no-reencrypt
+refused "lowercase pgp" "${fpr,,}"
 
 # A known server key moved to the workstation secrets by a role change
 ROLES='{"desk":"workstation","srv":"workstation"}' run

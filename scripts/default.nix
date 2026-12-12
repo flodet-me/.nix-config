@@ -40,7 +40,10 @@ rec {
       ];
       text = builtins.readFile ./sops-sync/sops-sync.sh;
       derivationArgs = {
-        nativeBuildInputs = tools ++ [ pkgs.shellcheck ];
+        nativeBuildInputs = tools ++ [
+          pkgs.shellcheck
+          pkgs.util-linux # script(1): a terminal for the test
+        ];
         postCheck = ''
           shellcheck ${./sops-sync/test.sh}
           bash ${./sops-sync/test.sh} ${./sops-sync/sops-sync.sh}

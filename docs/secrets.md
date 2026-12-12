@@ -67,7 +67,8 @@ change for one build: `--override-input secrets path:$HOME/.nix-secrets`.
   Access the secrets repository's committed `.sops.yaml` does not grant (a
   new key in `keys/`, or a host that changed role) is listed first and needs a
   typed `y`: those files are in this repository, which agents edit. Without a
-  terminal it stops instead; `nix-config-register` passes `--allow-host
+  terminal, or without the `y`, it puts `.sops.yaml` back as committed and
+  stops; `nix-config-register` passes `--allow-host
 <host>` so its own host's new key needs no confirmation.
 - The private host key lives on the host at `/persist/var/lib/sops-nix/key.txt`
   (`/var/lib/sops-nix/key.txt` without impermanence), root-only, never in the
