@@ -302,7 +302,13 @@ fi
   echo
   echo "Step by step, and what to do when something goes wrong:"
   echo "~/.nix-config/docs/installer.md, section \"3. First boot\""
-  [[ $secure_boot != true ]] || echo "then turn on Secure Boot: ~/.nix-config/docs/secure-boot.md, from its step 2"
+  if [[ $secure_boot == true ]]; then
+    # The steps themselves, from the guide this install came with
+    echo
+    echo "Then turn on Secure Boot. From ~/.nix-config/docs/secure-boot.md (what to do"
+    echo "when something goes wrong is there too); the first boot after this install is its step 1:"
+    sed -n '/^## Turn it on$/,/^## /{/^## /!p}' "$work/docs/secure-boot.md"
+  fi
 } >"$home/NEXT-STEPS.txt"
 # The user's uid/gid: the first normal user (1000) in group users (100)
 chown -R 1000:100 "$home" || echo "warning: could not chown $home to the user" >&2

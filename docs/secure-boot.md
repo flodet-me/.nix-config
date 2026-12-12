@@ -37,8 +37,9 @@ first `update` that brought Limine. About 15 minutes.
    ```sh
    sbctl status     # Secure Boot: ✓ Enabled, Setup Mode: ✓ Disabled
    ```
-6. **Optional cleanup** once step 5 works: the old boot loader is still on
-   the boot partition (it was the way back until now):
+6. **Optional cleanup** once step 5 works, only if Limine came by an
+   `update` (not after an install from the stick): the old boot loader is
+   still on the boot partition (it was the way back until now):
    ```sh
    sudo bootctl remove && sudo rm -r /boot/EFI/nixos /boot/loader
    ```

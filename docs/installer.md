@@ -69,7 +69,8 @@ output? It is also in `~/NEXT-STEPS.txt` on the new machine.
    git -C ~/.nix-secrets push && git -C ~/.nix-config push
    ```
 5. **Laptop only:** turn on Secure Boot: docs/secure-boot.md, starting at
-   its step 2 (this first boot was its step 1).
+   its step 2 (this first boot was its step 1). The steps are in
+   `~/NEXT-STEPS.txt` on the laptop too.
 
 Done. What is left: logging in to accounts (browser, ...). Without network
 the machine works fine too and rebuilds (`update`) from its own copies; do
