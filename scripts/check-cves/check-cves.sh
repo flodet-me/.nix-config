@@ -36,9 +36,14 @@ whitelist="$repo/security/vulnix-whitelist.toml"
 system=$(nix eval --impure --raw --expr builtins.currentSystem)
 
 if [[ ${#hosts[@]} -eq 0 ]]; then
-  mapfile -t hosts < <(nix eval --json .#nixosConfigurations --apply \
-    "cs: builtins.filter (n: cs.\${n}.pkgs.stdenv.hostPlatform.system == \"$system\") (builtins.attrNames cs)" |
-    jq -r '.[]')
+  # a variable first: a failed eval inside <(...) would leave the list empty and pass
+  list=$(nix eval --json .#nixosConfigurations --apply \
+    "cs: builtins.filter (n: cs.\${n}.pkgs.stdenv.hostPlatform.system == \"$system\") (builtins.attrNames cs)")
+  mapfile -t hosts < <(jq -r '.[]' <<<"$list")
+fi
+if [[ ${#hosts[@]} -eq 0 ]]; then
+  echo "check-cves: no hosts to scan" >&2
+  exit 1
 fi
 
 tmp=$(mktemp -d)
@@ -49,8 +54,13 @@ found=0
 for host in "${hosts[@]}"; do
   echo "==> $host" >&2
   system_path=$(nix build --no-link --print-out-paths ".#nixosConfigurations.$host.config.system.build.toplevel")
-  # exit code 2 just means "vulnerabilities found"
+  # exit code 2 means "vulnerabilities found", but also that vulnix failed
+  # (RuntimeError): only a JSON array is a scan
   vulnix --closure --json --whitelist "$whitelist" "$system_path" >"$tmp/$host.json" || [[ $? -eq 2 ]]
+  if ! jq -e 'type == "array"' "$tmp/$host.json" >/dev/null 2>&1; then
+    echo "check-cves: vulnix produced no scan for $host (see its output above)" >&2
+    exit 1
+  fi
   # Highest score first (numeric, in jq). CVEs without a CVSSv3 score count as 0
   # and are not reported at any --min-cvss above 0.
   jq -r --arg min "$min_cvss" --arg host "$host" --arg md "$markdown" '

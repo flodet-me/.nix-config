@@ -62,12 +62,27 @@ rec {
     sops-register-host
   ]) { "@sopsKey@" = names.sopsAgeKey; };
 
-  check-cves = script "check-cves" (with pkgs; [
-    vulnix
-    jq
-    git
-    coreutils
-  ]) { };
+  # Tested while built (its source, with a stub vulnix).
+  check-cves = pkgs.writeShellApplication {
+    name = "check-cves";
+    runtimeInputs = with pkgs; [
+      vulnix
+      jq
+      git
+      coreutils
+    ];
+    text = builtins.readFile ./check-cves/check-cves.sh;
+    derivationArgs = {
+      nativeBuildInputs = [
+        pkgs.shellcheck
+        pkgs.jq
+      ];
+      postCheck = ''
+        shellcheck ${./check-cves/test.sh}
+        bash ${./check-cves/test.sh} ${./check-cves/check-cves.sh}
+      '';
+    };
+  };
 
   # Turns install-host's plain copy into a git checkout (docs/installer.md);
   # its test runs while building it.
