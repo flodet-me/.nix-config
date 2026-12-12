@@ -1706,6 +1706,13 @@
         refuses("jail push ~/mv2")  # asks, and there is no terminal
         alice("test -z \"$(git --git-dir ~/other.git for-each-ref)\"")
         answer(f"jail reset {jname('mv1')} --all", "y")
+        # jailed code made its .git anew after the last start: the newer .git does not pass it as a new clone
+        alice("git init -q ~/mv3 && cd ~/mv3 && git remote add origin ssh://localhost/home/alice/remote-mv.git")
+        jail("git config remote.origin.url ssh://localhost/home/alice/other.git", repo="~/mv3")
+        alice("sleep 1.1 && cd ~/mv3 && cp -a .git .g && rm -rf .git && mv .g .git && mv ~/mv3 ~/mv4")
+        out = start("true", repo="~/mv4")
+        assert "no push URL recorded" in out and "/home/alice/mv3" in out, out
+        answer(f"jail reset {jname('mv3')} --all", "y")
 
     with subtest("a repository under /tmp gets a jail"):
         alice("git init -q /tmp/jailtmp")

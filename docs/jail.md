@@ -483,9 +483,9 @@ the jail decides only where its data is.
 - The push URL is recorded when `jail` first starts for the repository, before
   any jailed code ran for it, and stored in the mirror; later changes in the
   repository are ignored. If none was recorded then (no remote yet, or one
-  refused, or a jailed repository is gone and this one existed when that one
-  last started: it may be the same one under a new name, with a URL jailed
-  code wrote; `jail reset NAME --all` forgets the gone one), the first
+  refused, or a jailed repository is gone: this one may be it under a new
+  name, with a URL jailed code wrote, and the age of its `.git` proves
+  nothing; `jail reset NAME --all` forgets the gone one), the first
   `jail push` shows the repository's push URL, which jailed code
   may have written, and pushes only after you type `yes` on a terminal.
   Allowed: `ssh://`, `https://`, `user@host:path`, or the absolute path of a

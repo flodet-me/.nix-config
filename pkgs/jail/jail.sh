@@ -706,12 +706,13 @@ flock -sn 9 || die "jail reset of $name runs; start again after it"
 if [ -n "$first" ]; then
   # First start: no jailed code has run for this repository yet, so its
   # push URL is still yours. Later ones jail push asks you to confirm.
-  # Not so for a jailed repository under a new name: one that is gone, and
-  # this .git existed when that one last started (a new clone is younger).
-  moved="" born=$(stat -c %W "$gitdir" 2>/dev/null) || born=0
+  # Not so for a jailed repository under a new name: while any jailed
+  # repository is gone, this may be it. (Its age tells nothing: jailed code
+  # can make its .git anew.)
+  moved=""
   for r in "$jails"/*/repo "$jails"/.*/repo; do
     [ -f "$r" ] && j=$(<"$r") && [ -n "$j" ] && [ ! -d "$j" ] || continue
-    [ "$born" -gt "$(stat -c %Y "$r")" ] || moved=$r
+    moved=$r
   done
   if [ -n "$moved" ]; then
     echo "jail: no push URL recorded for $root: the jailed repository $(esc "$(<"$moved")") is gone, this may be it under a new name; jail push asks on first use (to forget the gone one: jail reset $(basename "$(dirname "$moved")") --all)" >&2
