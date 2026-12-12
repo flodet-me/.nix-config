@@ -135,6 +135,7 @@ in
         ]
         ++ lib.optional config.hardware.bluetooth.enable "/var/lib/bluetooth"
         ++ lib.optional config.services.fwupd.enable "/var/lib/fwupd"
+        ++ lib.optional config.boot.loader.limine.secureBoot.enable "/var/lib/sbctl" # Secure Boot keys
         ++ lib.optional config.services.printing.enable "/var/lib/cups"
         ++ lib.optional config.virtualisation.docker.enable "/var/lib/docker"
         ++ lib.optional config.virtualisation.podman.enable "/var/lib/containers"

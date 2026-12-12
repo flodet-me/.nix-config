@@ -24,7 +24,8 @@ changes; for secrets it doesn't matter (see "After the install").
 ## Install
 
 1. Back up `/home/flodet` if the machine had data.
-2. Boot the stick (UEFI; on ThinkPads F12, Secure Boot off). You are logged in
+2. Boot the stick (UEFI; on ThinkPads F12, Secure Boot off; the laptop gets
+   new Secure Boot keys, enroll them afterwards: docs/secure-boot.md). You are logged in
    as `nixos`. The stick is for `desktop`, `laptop` and `moon`; `vps` is a
    legacy-BIOS cloud template and is installed over the network instead
    (`provision-server`, docs/cloud.md).

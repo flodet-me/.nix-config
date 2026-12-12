@@ -25,8 +25,9 @@ the server is encrypted: backups are encrypted client-side by restic.
 If you want LUKS anyway: `encrypt = true` in the host's disko import, plus
 `boot.initrd.network.ssh` to unlock remotely after reboots.
 moon (at home) is unencrypted on purpose: it has to come back after a power cut
-without someone typing a passphrase, and none of the machines has a TPM that
-could unlock a disk by itself. It holds nothing secret (it has no secrets
+without someone typing a passphrase, and it has no TPM that could unlock a
+disk by itself (only the laptop has one, used for Secure Boot measurements,
+not to unlock: docs/secure-boot.md). It holds nothing secret (it has no secrets
 yet, and the config is in git); a stolen disk would expose its age key and SSH
 host key, which you would replace by reinstalling.
 

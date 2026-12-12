@@ -6,6 +6,7 @@
     ./hardware-configuration.nix
     ../_shared/global.nix
     ../_shared/components/workstation.nix
+    ../_shared/components/secure-boot.nix
     # Device is only used when formatting; check `lsblk` on the laptop first.
     (import ../_shared/components/impermanence/disko.nix {
       device = "/dev/nvme0n1";

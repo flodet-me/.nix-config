@@ -57,6 +57,7 @@ ux-drive --help                            # a TUI or CLI in tmux, a desktop app
 - All four hosts use btrfs (`impermanence/disko.nix`; LUKS on `desktop` and `laptop`, plain on `moon` and `vps`) and wipe `/` to an empty subvolume on every boot. Only `/nix`, `/home`, `/boot`, and paths declared in `hosts/_shared/components/impermanence/default.nix` (`/persist`; all of `/var/lib` on servers) survive.
 - When enabling a NixOS service on a workstation that stores state in `/var/lib` or `/etc`, add it to the persist list. Shared names live in `impermanence/names.nix`. See `docs/impermanence.md`.
 - `~/.cache` uses its own `cacheSubvolume` outside `/home` snapshots; `desktop` bind-mounts `~/Projects` and `~/Games` from its encrypted second disk (`components/data-disk.nix`, erased on install—keep projects in git).
+- The laptop boots Limine with Secure Boot (`components/secure-boot.nix`, keys in the persisted `/var/lib/sbctl`, enrolled by hand); the others systemd-boot (`components/uefi-boot.nix`). See `docs/secure-boot.md`, ADR 0016.
 - Workstation upkeep lives in `components/workstation-health.nix`; libvirt secret-key repair in `components/libvirt.nix`.
 
 ## Secrets (sops-nix)
