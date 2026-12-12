@@ -17,7 +17,8 @@ ThinkPad T480) has UEFI and a TPM 2.0; desktop and moon stay on systemd-boot.
    systemd-boot). GPL-3.0; its README calls it still in development with
    sharp edges.
 2. **Limine** with `boot.loader.limine.secureBoot` from nixpkgs. Limine is
-   BSD-2-Clause, sbctl MIT; no new flake input; the module has a VM test in
+   under permissive licenses only (nixpkgs: 0BSD, BSD-2/3-Clause,
+   BSD-2-Clause-Patent, BSD-Source-Code, MIT), sbctl MIT; no new flake input; the module has a VM test in
    nixpkgs (`nixosTests.limine.secureBoot`). The signed binary carries the
    hash of its config and the config the hashes of kernels and initrds
    (Limine's USAGE.md, "Secure Boot").
@@ -27,8 +28,8 @@ ThinkPad T480) has UEFI and a TPM 2.0; desktop and moon stay on systemd-boot.
 ## Decision
 
 Option 2, in its own module imported only by the laptop. Keys are generated
-by the bootloader install (`autoGenerateKeys`, so a fresh install works) and
-enrolled by hand; `/var/lib/sbctl` is persisted. The boot menu timeout is 1 s
+by the bootloader install (`autoGenerateKeys`, so a fresh install does not
+stop for missing keys; not yet tested end to end) and enrolled by hand; `/var/lib/sbctl` is persisted. The boot menu timeout is 1 s
 with `quiet: yes`, because Limine at timeout 0 cannot show its menu.
 
 ## Consequences

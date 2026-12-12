@@ -25,11 +25,11 @@ The switch that installs Limine runs before `/var/lib/sbctl` is mounted from
 `secure-boot: /var/lib/sbctl is not the persisted one yet`). Enroll only the
 keys of the second switch:
 
-1. `update`, reboot. Limine boots (hold a key during the first second for
+1. `update`, reboot. Limine boots (press a key during the first second for
    its menu), the passphrase prompt comes as before.
-2. `update` again (or `sudo /run/current-system/bin/switch-to-configuration boot`):
-   makes the keys in the persisted directory and signs Limine with them; no
-   warning this time. Check:
+2. `sudo /run/current-system/bin/switch-to-configuration boot`: installs the
+   bootloader again, which makes the keys in the persisted directory and
+   signs Limine with them; no warning this time. Check:
    ```sh
    sudo ls /persist/var/lib/sbctl/keys   # db  KEK  PK
    sudo sbctl verify                     # the limine BOOTX64.EFI: signed
@@ -46,13 +46,16 @@ keys of the second switch:
    `sbctl status` shows `Secure Boot: ✓ Enabled` and Setup Mode disabled.
 
 Old systemd-boot files stay on the ESP and its boot entry in the firmware;
-they no longer boot with Secure Boot on. Remove them when you like:
+they are the way back while Limine is new (see below) and no longer boot
+with Secure Boot on. Once step 5 works, remove them:
 `sudo bootctl remove` (systemd-boot and its firmware entry), then
 `sudo rm -r /boot/EFI/nixos /boot/loader` (its kernels and entries; Limine
 keeps its own in `/boot/limine` and `/boot/EFI/limine`).
 
 ## When something goes wrong
 
+- **Limine does not start after step 1:** F12 at power-on, pick "Linux Boot
+  Manager" (systemd-boot, still there with its generations), Secure Boot off.
 - **Laptop does not boot after a switch** ("Security Violation" from the
   firmware, or a Limine panic about a hash): turn Secure Boot off in the
   firmware setup, boot, find the cause (`sudo sbctl verify`, are the keys
@@ -60,4 +63,7 @@ keeps its own in `/boot/limine` and `/boot/EFI/limine`).
 - **An older generation:** press a key during the first second of boot for
   Limine's menu (up to 10 generations).
 - **Reinstall:** the stick needs Secure Boot off anyway (docs/installer.md);
-  afterwards follow "Turning it on" from step 2.
+  afterwards follow "Turning it on" from step 2. The install makes keys in
+  the chroot that are lost like those of step 1; an install with Limine has
+  not been tested end to end yet (docs/testing.md, "Test the installer end to
+  end").
