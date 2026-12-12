@@ -18,7 +18,8 @@ first `update` that brought Limine. About 15 minutes.
    ```sh
    sudo /run/current-system/bin/switch-to-configuration boot
    sudo ls /persist/var/lib/sbctl/keys    # must show: db  KEK  PK
-   sudo sbctl verify                      # must show limine's BOOTX64.EFI as signed
+   sudo sbctl verify                      # must show limine's BOOTX64.EFI as signed;
+                                          # kernels "not signed" is right (Limine checks their hash)
    ```
    If it prints `secure-boot: /var/lib/sbctl is not the persisted one yet`,
    you skipped step 1: reboot and repeat this step. Never enroll keys after
