@@ -271,6 +271,8 @@ fi
 if [[ $role != server ]]; then
   if [[ ! -e $home/.nix-secrets ]]; then
     cp -r "$secrets_dir" "$home/.nix-secrets"
+    # the user's repository from now on: a later install-host must not replace it
+    rm -f "$home/.nix-secrets/.git/install-host"
   elif [[ -d $home/.nix-secrets/.git ]]; then
     # a restored backup: the install's commit as a branch, nothing else changed
     git -c safe.directory='*' -C "$home/.nix-secrets" fetch --quiet "$secrets_dir" "+HEAD:refs/heads/install/$host"
@@ -278,6 +280,7 @@ if [[ $role != server ]]; then
   else
     mkdir -p "$home/install-$host"
     cp -r "$secrets_dir" "$home/install-$host/.nix-secrets"
+    rm -f "$home/install-$host/.nix-secrets/.git/install-host"
     how="$how (~/.nix-secrets exists but isn't a git repository: the installed one is ~/install-$host/.nix-secrets)"
   fi
 fi
