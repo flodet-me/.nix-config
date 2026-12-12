@@ -12,7 +12,7 @@ The Check and the Gate are flake apps (`scripts/check/check.sh`, the one list of
 nix fmt                                                 # treefmt over every text file (treefmt.toml); the check `formatting` runs `treefmt --ci` on a copy (`--ci` writes too, then fails on any change)
 nix run .#check                                         # formatting, scripts, sops-encrypted, portable, install-host (shellchecks the installer script), `nix flake check --no-build`
 nix run .#check -- --jail                               # ... plus the jail VM test (needs KVM)
-nix run .#gate                                          # `nix flake check` (all checks, the VM tests jail and ux-drive-desktop too), install-host, every host in nixosConfigurations
+nix run .#gate                                          # `nix flake check` (all checks, the VM tests jail, ux-drive-desktop and impermanence-rollback too), install-host, every host in nixosConfigurations
 nix eval .#nixosConfigurations.<host>.config.<option>                              # inspect a system option
 nix eval .#nixosConfigurations.laptop.config.home-manager.users.flodet.<option>    # ... or a home option
 deadnix -l .                                            # unused arguments (`-e` edits: rebuild after, callers may pass them)
@@ -43,7 +43,7 @@ Docker is rootless on the workstations (user service `docker`, `DOCKER_HOST=unix
 
 `act` works for `hosts`, `checks`, `installer`, `build` and `cves`; the `update` job needs a real token and cannot be tried. If a step fails only under `act`, check `if: ${{ !env.ACT }}` first. act needs a normal clone: from a `git worktree` the flake cannot be read inside the container (its `.git` file points outside), so `git clone` the worktree to a scratch directory and run `act` there.
 
-The CI job `checks` builds every `checks.x86_64-linux.*` (a new check needs no workflow edit) and the VM tests (`jail`, `ux-drive-desktop`) only where the runner has KVM (`/dev/kvm` writable; the nix-installer action sets that up): without KVM the step ends with a notice, under `act` it does not run.
+The CI job `checks` builds every `checks.x86_64-linux.*` (a new check needs no workflow edit) and the VM tests (`jail`, `ux-drive-desktop`, `impermanence-rollback`) only where the runner has KVM (`/dev/kvm` writable; the nix-installer action sets that up): without KVM the step ends with a notice, under `act` it does not run.
 
 Every host sets `systemd.enableStrictShellChecks`: a host build fails when a unit's `script`, `preStart`, `postStart`, ... has a shellcheck finding (any severity, style included). It also changes runtime: those scripts are built with `writeShellApplication` and run with `errexit`, `nounset` and `pipefail`, the initrd `rollback` too; `ExecStart` lines and home-manager units are not covered. Fix the script; for a failing upstream nixpkgs module set that service's `enableStrictShellChecks = false` with a comment naming the module.
 

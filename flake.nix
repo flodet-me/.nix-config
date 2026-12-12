@@ -381,6 +381,8 @@
         jail = pkgs.testers.runNixOSTest (import ./pkgs/jail/test.nix { inherit home-manager; });
         # VM test: ux-drive drives a GTK window in a headless compositor (pkgs/ux-drive).
         ux-drive-desktop = pkgs.testers.runNixOSTest ./pkgs/ux-drive/desktop-test.nix;
+        # The initrd's impermanence rollback on a btrfs image (NixOS VM)
+        impermanence-rollback = pkgs.testers.runNixOSTest ./hosts/_shared/components/impermanence/rollback-test.nix;
       });
       # Machines. `user` adds home-manager (home/<username>/<host>).
       nixosConfigurations = {

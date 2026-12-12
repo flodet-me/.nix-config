@@ -15,7 +15,9 @@ Everything else (stray files in `/etc` and `/var`, `/tmp`, `/root`, state from
 services that isn't declared) is gone after a reboot.
 
 Config: `hosts/_shared/components/impermanence/` (`disko.nix` = disk layout,
-`default.nix` = rollback + persist list).
+`default.nix` = rollback + persist list, `rollback.sh` = what the initrd runs,
+tested on a btrfs image by `checks.x86_64-linux.impermanence-rollback`, a VM
+test that needs KVM).
 
 Why: [ADR 0002](adr/0002-impermanence.md).
 
