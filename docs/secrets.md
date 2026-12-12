@@ -52,8 +52,9 @@ change for one build: `--override-input secrets path:$HOME/.nix-secrets`.
   data key is stored in the file once per recipient, encrypted to that
   recipient's public key. Any **one** recipient can decrypt.
 - Recipients, one source of truth per kind:
-  - `keys/admins`: on **every** file (YubiKey PGP key; optionally an offline
-    backup age key). Used to edit secrets and to add hosts.
+  - `keys/admins`: on **every** file (the YubiKey PGP key, whose subkeys are
+    on more than one YubiKey, so losing one loses nothing; user,
+    2026-12-12). Used to edit secrets and to add hosts.
   - `keys/hosts/<host>.age`: one public age key per host, **by host name**.
     Reinstalling a host overwrites its file; deleting it removes the host.
   - Which files a host may read follows its `host.role` (set in its config):
@@ -156,9 +157,6 @@ Invalid ID`. The prompt goes to the terminal/display gpg-agent last saw.
 
 ## Further hardening (not done yet)
 
-- **Backup recipient.** Losing the YubiKey means no one can edit secrets or add
-  hosts. Create an offline key (`age-keygen`), keep the private part on paper or
-  in a password manager, add `age <public key>` to `keys/admins`, `sops-sync`.
 - **Rotation after the move.** The public history of this repository keeps
   the old ciphertext of `user-secrets.yaml` (ADR 0015): change every secret
   that was in it and is still valid.
