@@ -63,7 +63,9 @@ output? It is also in `~/NEXT-STEPS.txt` on the new machine.
    disk passphrase is the real protection (docs/secrets.md).
 3. Connect to the network and plug in the YubiKey. Within a few minutes
    `~/.nix-config` becomes a git checkout of GitHub's main and a notification
-   **"nix-config is ready"** appears (enter the YubiKey PIN if asked).
+   **"nix-config is ready"** appears. Enter the YubiKey PIN when asked: it is
+   for fetching from GitHub and re-encrypting the secrets. The two commits
+   it makes are not signed, so they need no PIN.
 4. Then publish the new host key:
    ```sh
    git -C ~/.nix-secrets push && git -C ~/.nix-config push

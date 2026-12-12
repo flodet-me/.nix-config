@@ -15,7 +15,7 @@
 #    to GitHub's history, stays on the branch install/<host>; main becomes
 #    origin/main (fast-forwarded when behind; a main that has its own commits
 #    and is behind stops: merge by hand), sops-sync re-encrypts (PIN prompt),
-#    both repositories are committed: ~/.nix-secrets as sops-sync left it
+#    both repositories are committed (unsigned): ~/.nix-secrets as sops-sync left it
 #    (it must be clean before), ~/.nix-config only flake.lock and the files
 #    install-host left (.install-keep). If sops-sync fails, main goes back
 #    to where it was. Pushing is left to the user.
@@ -51,11 +51,13 @@ on_exit() {
 }
 trap on_exit EXIT
 sgit() { git -C "$secrets" "$@"; }
+# Unsigned, like install-host's commits: a signature is one more YubiKey PIN
+# prompt per repository, for a commit nobody looked at before
 commit_if_changed() { # <git -C dir> [path...]: those paths, else everything
   local dir=$1
   shift
   git -C "$dir" add -A -- "$@"
-  git -C "$dir" diff --cached --quiet || git -C "$dir" commit --quiet -m "$msg"
+  git -C "$dir" diff --cached --quiet || git -C "$dir" -c commit.gpgsign=false commit --quiet -m "$msg"
 }
 yubikey() { gpg --card-status >/dev/null 2>&1; }
 

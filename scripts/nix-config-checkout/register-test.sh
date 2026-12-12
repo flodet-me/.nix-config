@@ -10,6 +10,10 @@ mkdir -p "$HOME" "$work/bin"
 git config --global user.name test
 git config --global user.email test@example.invalid
 git config --global init.defaultBranch main
+# nix-config-register runs with signing on, as on the workstations; the stub
+# gpg below cannot sign, so a commit of it that asks for a signature (one
+# more PIN prompt) fails
+printf '[include]\n\tpath = %s\n[commit]\n\tgpgsign = true\n' "$GIT_CONFIG_GLOBAL" >"$work/gitconfig-signing"
 host=$(uname -n)
 
 # nix: `flake update secrets` locks the secrets' HEAD; gpg: a YubiKey when
@@ -67,7 +71,7 @@ setup() {
 }
 run() {
   rc=0
-  (cd "$work/config" && "$register" "$SECRETS" "$url") >"$work/out" 2>&1 || rc=$?
+  (cd "$work/config" && GIT_CONFIG_GLOBAL="$work/gitconfig-signing" "$register" "$SECRETS" "$url") >"$work/out" 2>&1 || rc=$?
 }
 said() { grep -q -- "$1" "$work/out"; }
 config_clean_and_locked_to() { # <rev>
