@@ -71,7 +71,8 @@ install -d -m 700 "$extra$sops_dir" "$extra/persist/etc/ssh"
 
 step "Generating the server's keys locally"
 sops_key="$extra$sops_key_path"
-(umask 077 && age-keygen -o "$sops_key" 2>/dev/null)
+# -pq=false: age >= 1.4 makes post-quantum keys by default; sops-sync takes only X25519 ones
+(umask 077 && age-keygen -pq=false -o "$sops_key" 2>/dev/null)
 ssh-keygen -q -t ed25519 -N "" -C "root@$host" -f "$extra/persist/etc/ssh/ssh_host_ed25519_key"
 
 step "Registering the sops key (keys/hosts/$host.age, role from its config)"

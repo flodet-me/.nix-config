@@ -152,8 +152,9 @@ Invalid ID`. The prompt goes to the terminal/display gpg-agent last saw.
 ## Further hardening (not done yet)
 
 - **Backup recipient.** Losing the YubiKey means no one can edit secrets or add
-  hosts. Create an offline key (`age-keygen`), keep the private part on paper or
-  in a password manager, add `age <public key>` to `keys/admins`, `sops-sync`.
+  hosts. Create an offline key (`age-keygen -pq=false`: sops-sync takes only
+  X25519 keys), keep the private part on paper or in a password manager, add
+  `age <public key>` to `keys/admins`, `sops-sync`.
 - **Rotation after the move.** The public history of this repository keeps
   the old ciphertext of `user-secrets.yaml` (ADR 0015): change every secret
   that was in it and is still valid.

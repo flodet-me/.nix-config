@@ -165,7 +165,8 @@ install -d -m 700 "$(dirname "$keyfile")"
 if [[ -s $keyfile ]]; then
   echo "keeping existing key $keyfile"
 else
-  (umask 077 && age-keygen -o "$keyfile" 2>/dev/null)
+  # -pq=false: age >= 1.4 makes post-quantum keys by default; sops-sync takes only X25519 ones
+  (umask 077 && age-keygen -pq=false -o "$keyfile" 2>/dev/null)
 fi
 pubkey=$(age-keygen -y "$keyfile")
 echo "public key: $pubkey"

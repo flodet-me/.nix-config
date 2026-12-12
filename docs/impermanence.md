@@ -113,7 +113,7 @@ run `nixos-rebuild switch` on a host that hasn't been reinstalled.
    ```sh
    sudo mkdir -p /mnt/persist/var/lib/sops-nix
    sudo nix --extra-experimental-features "nix-command flakes" shell nixpkgs#age \
-     -c age-keygen -o /mnt/persist/var/lib/sops-nix/key.txt   # prints the public key
+     -c age-keygen -pq=false -o /mnt/persist/var/lib/sops-nix/key.txt   # X25519; prints the public key
    # sops-register-host <host> <pubkey> (docs/secrets.md); install-host does all of this
    ```
    Skipping this still boots, but secrets (e.g. Mullvad login) stay missing
