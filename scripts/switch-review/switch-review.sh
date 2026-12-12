@@ -69,14 +69,19 @@ inputs() {
         elif $l.url then "\($l.url) \($l.rev // "")"
         elif $l.path then $l.path else "" end)"' "$1"
 }
-# Inputs that lead to this machine's files (a url without https:// or ssh://,
-# file:, a bare path), or are locked as another type.
-local_inputs() {
-  jq -r --arg side "$2" '.root as $r | .nodes | to_entries[] | select(.key != $r)
+# Inputs of the new flake.lock that lead to this machine's files (a url
+# without https:// or ssh://, file:, a bare path), or are locked as another
+# type, unless the old flake.lock (if given) locks them the same, narHash
+# and all: what the running system was built from is no news.
+local_inputs() { # <new flake.lock> [<old flake.lock>]
+  local old='{}'
+  [[ -z ${2:-} ]] || old=$(<"$2")
+  jq -r --argjson old "$old" '.root as $r | .nodes | to_entries[] | select(.key != $r)
     | .value.locked as $l | (.value.original.type // "none") as $o
     | select($l.type == "path" or $l.type == "file" or $o != $l.type
         or ($l.url != null and ($l.url | test("^(https|ssh)://") | not)))
-    | "input \(.key) (\($side)): locked \($l.type // "none") \($l.path // (($l.url // "") + (if $l.rev then " \($l.rev)" else "" end))), original \($o)"' "$1"
+    | select($old.nodes[.key].locked != $l)
+    | "input \(.key) (new): locked \($l.type // "none") \($l.path // (($l.url // "") + (if $l.rev then " \($l.rev)" else "" end))), original \($o)"' "$1"
 }
 
 # The relative names in a root; find does not follow symlinks, so nothing
@@ -84,7 +89,7 @@ local_inputs() {
 list() { find "$1" -mindepth 1 -printf '%P\0'; }
 
 review() {
-  local old new rel o n ko kn side
+  local old new rel o n f ko kn side
   local -a files=() changed=() odd=() locals=() counts=()
   local -A in_old=() in_new=()
   step "comparing $1 with $2"
@@ -137,19 +142,23 @@ review() {
       odd+=("$(name "$rel"): NUL bytes (Nix reads a .nix file only up to the first; each run shows as one ^@): old: $(nulinfo "$o"), new: $(nulinfo "$n")")
     fi
   done
-  # flake.lock: what each side's inputs are locked to; local ones are loud.
+  # flake.lock: what each side's inputs are locked to; new local ones are loud.
+  o='' n=''
+  [[ -n ${in_old["flake.lock"]:-} && -f $old/flake.lock && ! -L $old/flake.lock ]] && o=$old/flake.lock
+  [[ -n ${in_new["flake.lock"]:-} && -f $new/flake.lock && ! -L $new/flake.lock ]] && n=$new/flake.lock
   for side in old new; do
-    [[ -n ${in_old["flake.lock"]:-} && $side == old ]] || [[ -n ${in_new["flake.lock"]:-} && $side == new ]] || continue
-    o=$old/flake.lock
-    [[ $side == new ]] && o=$new/flake.lock
-    [[ -f $o && ! -L $o ]] || continue
+    f=$o
+    [[ $side == new ]] && f=$n
+    [[ -n $f ]] || continue
     echo "== Inputs ($side flake.lock): name, locked type, source =="
-    inputs "$o"
+    inputs "$f"
     echo
-    mapfile -t locals < <(local_inputs "$o" "$side")
-    local_inputs "$o" "$side" >/dev/null # jq's errors would vanish above
-    odd+=("${locals[@]}")
   done
+  if [[ -n $n ]]; then
+    mapfile -t locals < <(local_inputs "$n" "$o")
+    local_inputs "$n" "$o" >/dev/null # jq's errors would vanish above
+    odd+=("${locals[@]}")
+  fi
 
   if ((${#changed[@]} == 0 && ${#odd[@]} == 0)); then
     echo "No changes since the running system was built."

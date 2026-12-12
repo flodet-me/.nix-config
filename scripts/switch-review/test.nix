@@ -67,14 +67,18 @@ pkgs.runCommand "switch-review-test"
     cat > old/flake.lock <<'EOF'
     {"nodes":{"root":{"inputs":{"nixpkgs":"nixpkgs","other":"other"}},
      "nixpkgs":{"locked":{"type":"github","owner":"nixos","repo":"nixpkgs","rev":"aaaa"},"original":{"type":"github","owner":"nixos","repo":"nixpkgs"}},
-     "other":{"locked":{"type":"github","owner":"o","repo":"r","rev":"bbbb"},"original":{"type":"github","owner":"o","repo":"r"}}},
+     "other":{"locked":{"type":"github","owner":"o","repo":"r","rev":"bbbb"},"original":{"type":"github","owner":"o","repo":"r"}},
+     "kept":{"locked":{"type":"git","url":"file:///home/x/kept","rev":"eeee","narHash":"sha256-k"},"original":{"type":"git","url":"file:///home/x/kept"}},
+     "refilled":{"locked":{"type":"path","path":"/home/x/dir","narHash":"sha256-before"},"original":{"type":"path","path":"/home/x/dir"}}},
      "root":"root","version":7}
     EOF
     cat > new/flake.lock <<'EOF'
     {"nodes":{"root":{"inputs":{"nixpkgs":"nixpkgs","other":"other"}},
      "nixpkgs":{"locked":{"type":"path","path":"/home/x/evil","narHash":"sha256-x"},"original":{"type":"github","owner":"nixos","repo":"nixpkgs"}},
      "other":{"locked":{"type":"git","url":"file:///home/x/repo","rev":"cccc"},"original":{"type":"git","url":"file:///home/x/repo"}},
-     "bare":{"locked":{"type":"git","url":"/home/x/bare","rev":"dddd"},"original":{"type":"git","url":"/home/x/bare"}}},
+     "bare":{"locked":{"type":"git","url":"/home/x/bare","rev":"dddd"},"original":{"type":"git","url":"/home/x/bare"}},
+     "kept":{"original":{"type":"git","url":"file:///home/x/kept"},"locked":{"narHash":"sha256-k","rev":"eeee","url":"file:///home/x/kept","type":"git"}},
+     "refilled":{"locked":{"type":"path","path":"/home/x/dir","narHash":"sha256-after"},"original":{"type":"path","path":"/home/x/dir"}}},
      "root":"root","version":7}
     EOF
     # names that are special as array subscripts
@@ -129,6 +133,9 @@ pkgs.runCommand "switch-review-test"
     has '!! input other (new): locked git file:///home/x/repo cccc, original git'
     has '!! input bare (new): locked git /home/x/bare dddd, original git'
     hasnt '!! input nixpkgs (old)'
+    # a local input locked as the running system's was is no news; new content under the same path is
+    hasnt '!! input kept'
+    has '!! input refilled (new): locked path /home/x/dir, original path'
     # the lists again after the (long) diff, right before nh asks
     sed -n '/^== Full diff/,$p' out > after
     grep -qF '== Again: changed files (diff lines) ==' after || fail "changed files not repeated"
@@ -138,6 +145,14 @@ pkgs.runCommand "switch-review-test"
     has 'cr^Mname.nix'
     has 'esc^[name.nix'
     grep -q $'[\r\033]' out && fail "raw CR or ESC in the output"
+
+    # an unchanged tree is no change, local inputs (the secrets) included
+    mkdir same1 same2
+    cp new/flake.lock same1/
+    cp new/flake.lock same2/
+    switch-review --dirs same1 same2 > out
+    cat out
+    has 'No changes since the running system was built.'
 
     ## The flow: prefetch, build exactly that tree, check the pin, review, switch
     stubs=$PWD/stubs fake=$PWD/current
