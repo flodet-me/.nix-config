@@ -118,18 +118,17 @@ done
 
 # what a session starts with must leave most of the context for the work
 # (opencode's own prompt and tools, files, output, its compaction margin):
-# rules + the largest agent + the factory skill (never all in one session,
-# so an upper bound), at bytes/3 tokens (conservative for Markdown with
-# code), within a fifth of the context
-echo "==> size: rules, largest agent and factory skill within 20% of the context"
+# the rules plus the larger of the lead's factory and grill-me skills and the
+# largest agent (a subagent: a session of its own), at bytes/3 tokens
+# (conservative for Markdown with code), within a fifth of the context
+echo "==> size: what a session starts with within 20% of the context"
 context=$(jq -r --arg p "$provider" --arg m "$model" '.providers[$p].models[$m].limit.context' "$config")
 largest=$(for f in "$tree"/agents/*.md; do wc -c <"$f"; done | sort -n | tail -n 1)
-tokens=$((($(wc -c <"$rules") + largest + $(wc -c <"$tree/skills/factory/SKILL.md")) / 3))
+lead=$(($(wc -c <"$tree/skills/factory/SKILL.md") + $(wc -c <"$tree/skills/grill-me/SKILL.md")))
+for f in "$tree"/agents/*.md; do grep -qx 'mode: subagent' "$f" || fail "${f##*/} is not a subagent: it would share the lead's session"; done
+tokens=$((($(wc -c <"$rules") + (lead > largest ? lead : largest)) / 3))
 echo "$tokens tokens of a $context-token context"
 [ "$tokens" -le $((context / 5)) ] || fail "$tokens tokens exceed 20% of the $context-token context"
-# grill-me loads with the factory, in a session that holds no agent: the
-# bound above covers it while it is smaller than the largest agent
-[ "$(wc -c <"$tree/skills/grill-me/SKILL.md")" -le "$largest" ] || fail "grill-me is larger than the largest agent"
 python3 -I -c '
 import json, sys, jsonschema
 schema, config = (json.load(open(p)) for p in sys.argv[1:])

@@ -21,9 +21,15 @@ unset NIX_CONFIG
 
 phase="starting"
 step() { phase="$1"; }
+filter_pid=""
 on_exit() {
   local rc=$?
   ((rc == 0)) || echo "switch-review FAILED (exit $rc) during: $phase; nothing was switched" >&2
+  # an exit inside filtered: let cat -v finish, or it writes after we return
+  if [[ -n $filter_pid ]]; then
+    exec 1>&"$out_fd" 2>&"$err_fd"
+    wait "$filter_pid" || true
+  fi
 }
 trap on_exit EXIT
 
@@ -204,8 +210,12 @@ difffile() {
 
 # Everything printed (errors too) passes cat -v: CR, ESC, ... made visible.
 filtered() {
-  "$@" > >(cat -v) 2>&1
-  wait $!
+  exec {out_fd}>&1 {err_fd}>&2 > >(cat -v) 2>&1
+  filter_pid=$!
+  "$@"
+  exec 1>&"$out_fd" 2>&"$err_fd"
+  wait "$filter_pid"
+  filter_pid=""
 }
 
 if [[ ${1:-} == --dirs ]]; then

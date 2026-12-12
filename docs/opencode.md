@@ -360,11 +360,12 @@ not tried) compacts a session at `context` minus the larger of 15% and 16000
 tokens, and asks for at most the room left, so a prompt at that size still
 gets a reply of about 15000 tokens.
 
-`checks.opencode` keeps `AGENTS.md`, the largest agent and the factory skill
-together within a fifth of `context`, counting bytes / 3 as tokens
-(conservative). That leaves the rest for opencode's own prompt and tools and
-the work. grill-me is not added: it loads with the factory, in a session
-that holds no agent, and the check keeps it smaller than the largest agent.
+`checks.opencode` keeps what one session starts with within a fifth of
+`context`, counting bytes / 3 as tokens (conservative): `AGENTS.md` plus the
+larger of the lead's skills (factory and grill-me together) and the largest
+agent. Every agent is a subagent, a session of its own (the check fails
+otherwise), so an agent and the factory never share one. That leaves the rest
+for opencode's own prompt and tools and the work.
 
 ### opencode on any system: the portable setup
 
@@ -675,10 +676,10 @@ opencode does go through the proxy. Then it asserts:
   `browser_evaluate`; the UI toolkits its Drivers name (GTK, Qt, Electron
   and others) are what `ux-drive` supports, so they are driver facts and not
   on the list. Each procedure is in the texts it belongs to and in no other.
-  `AGENTS.md`, the largest agent and the factory skill stay within a fifth
-  of the configured context. The factory and grill-me skills are offered to
-  the model (grill-me smaller than the largest agent, its procedure only in
-  its own text).
+  What one session starts with stays within a fifth of the configured
+  context (`AGENTS.md` with the factory and grill-me skills, or with the
+  largest agent; every agent a subagent). The factory and grill-me skills
+  are offered to the model (grill-me's procedure only in its own text).
 - **Subagents**: a scripted parent's `subagent` calls reach the reviewer
   (offered no editing tool, its write fails, its `.env` read is rejected as
   an ask in `run`) and the implementer (its write succeeds).
@@ -693,5 +694,5 @@ opencode does go through the proxy. Then it asserts:
 
 A failed assertion prints `FAIL:` and what failed. For example
 `FAIL: <n> tokens exceed 20% of the 65536-token context` means the generated
-`AGENTS.md`, largest agent and factory skill grew too big: shorten the Claude
-Code texts they come from.
+`AGENTS.md` with the factory and grill-me skills, or with the largest agent,
+grew too big: shorten the Claude Code texts they come from.
