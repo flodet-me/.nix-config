@@ -177,12 +177,17 @@ times_out() {
   u stop w
   return $rc
 }
-back_tab() { # S-Tab moves focus back: Tab Tab lands on Empty Trash (see the walk), S-Tab on Cancel
-  local rc=0
+back_tab() { # S-Tab moves focus back: from Empty Trash to Cancel
+  local rc=1
   u start k -- "$good_app" || return 1
-  u wait k 'button "Empty Trash"' 30 >/dev/null && u keys k Tab Tab &&
-    u a11y k "$out/tab.txt" | grep -q 'button "Empty Trash" \[focusable focused' &&
-    u keys k S-Tab && u a11y k "$out/back-tab.txt" | grep -q 'button "Cancel" \[focusable focused' || rc=1
+  # Whether GTK focuses Refresh by itself when the window comes up depends on timing,
+  # so Tab until Empty Trash has the focus. keys returns before the app has moved it: wait.
+  if u wait k 'button "Empty Trash"' 30 >/dev/null; then
+    for _ in 1 2 3; do
+      u keys k Tab && u wait k 'button "Empty Trash" \[focusable focused' 2 2>/dev/null && rc=0 && break
+    done
+  fi
+  [ $rc = 0 ] && u keys k S-Tab && u wait k 'button "Cancel" \[focusable focused' || rc=1
   u stop k
   return $rc
 }
