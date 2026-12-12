@@ -324,11 +324,11 @@
     "secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1797080010,
-        "narHash": "sha256-41v7Yto2nz4+F2+HriUXsxBMzaRCZ/4PZS/4lx2fXhg=",
+        "lastModified": 1797080467,
+        "narHash": "sha256-7mcYJI2ixGybLqOW6qPCF5VKPTCWwCjCoAq8mtQ43Sw=",
         "ref": "refs/heads/main",
-        "rev": "c07e65fedca5cec814fc95f10df7973cf0e18b16",
-        "revCount": 2,
+        "rev": "ec9b31f686fd43cbec9018fc12319eb9ad3ef4e3",
+        "revCount": 4,
         "type": "git",
         "url": "file:///home/flodet/.nix-secrets"
       },
