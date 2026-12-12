@@ -179,10 +179,17 @@ The dev shell also has `claude-code`, but not the plugins.
   `journalctl --user -u claude-plugins-sync`. Running
   `claude-plugins-sync` by hand does the same.
 
-Plugin code lives in `~/.claude/plugins/` and is downloaded from GitHub, so
-it is **not** pinned by `flake.lock`: a fresh install gets each plugin's
-current version. Two exceptions: Playwright MCP comes from nixpkgs, and
-graphify is pinned (`graphifyVersion` in `default.nix`).
+Plugin code lives in `~/.claude/plugins/` and is downloaded from GitHub, not
+pinned by `flake.lock`. The third-party marketplaces (`marketplaces` in
+`default.nix`: ponytail, impeccable, frontend-slides) are held at a full
+commit id (`rev`, the marketplace source's `ref`): refreshes and auto-updates
+do not move them, and their plugins come from the same repository, so a new
+upstream commit reaches this machine only through a change here. To update
+one: read what changed upstream since `rev`, set `rev` to the new commit and
+switch; the sync adds it again at that commit. The official marketplace
+(`claude-plugins-official`) is not pinned: a fresh install gets each of its
+plugins' current version. Playwright MCP comes from nixpkgs, and graphify is
+pinned (`graphifyVersion` in `default.nix`).
 
 ## After a reinstall
 
@@ -198,7 +205,8 @@ First the rules for adding one and its measured cost (`agents-context`):
 1. Edit the `marketplaces` / `plugins` / `pluginConfigs` / `mcpServers`
    lists in `home/flodet/_shared/components/claude-code/default.nix`. The
    marketplace name must match `name` in the repo's
-   `.claude-plugin/marketplace.json`. Prefer a plugin from
+   `.claude-plugin/marketplace.json`, and its `rev` is the full commit id to
+   hold it at. Prefer a plugin from
    `claude-plugins-official` when one exists (no extra marketplace).
    If its hooks or scripts call a tool, add that tool to `home.packages`.
 2. `nixos-rebuild switch`. The sync service installs it.

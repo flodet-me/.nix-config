@@ -13,12 +13,23 @@
 # The system half (claude-code itself, nix-ld libs for downloaded
 # browsers) is hosts/_shared/components/claude-code.nix.
 let
-  # Marketplaces: name -> GitHub repo. The name must match the marketplace's
-  # own `name` in its .claude-plugin/marketplace.json.
+  # Marketplaces: name -> GitHub repo and the full commit id it is held at
+  # (their plugins have relative sources, so the commit pins them too;
+  # updating: docs/claude-code.md). The name must match the marketplace's own
+  # `name` in its .claude-plugin/marketplace.json.
   marketplaces = {
-    ponytail = "DietrichGebert/ponytail";
-    impeccable = "pbakaus/impeccable";
-    frontend-slides = "zarazhangrui/frontend-slides";
+    ponytail = {
+      repo = "DietrichGebert/ponytail";
+      rev = "96608e078b2d5ea607c5c3b8b5a54d1c1fba6846"; # 5.3.3
+    };
+    impeccable = {
+      repo = "pbakaus/impeccable";
+      rev = "66b4191885c0b9bbda07247e85fc13d55e624470"; # 4.13.8
+    };
+    frontend-slides = {
+      repo = "zarazhangrui/frontend-slides";
+      rev = "9906a34d640d2111f724544cbc50f7f130569ae1"; # 2.1.0
+    };
   };
 
   # Plugins as <plugin>@<marketplace>. `claude-plugins-official` is built in.
@@ -134,10 +145,11 @@ let
 
   # Everything the activation merges into ~/.claude/settings.json.
   managed = settings // {
-    extraKnownMarketplaces = lib.mapAttrs (_: repo: {
+    extraKnownMarketplaces = lib.mapAttrs (_: m: {
       source = {
         source = "github";
-        inherit repo;
+        inherit (m) repo;
+        ref = m.rev;
       };
     }) marketplaces;
     enabledPlugins = lib.genAttrs plugins (_: true) // lib.genAttrs optInPlugins (_: false);
@@ -201,8 +213,9 @@ let
           try claude plugin marketplace remove ${m}
         fi
       '') removedMarketplaces}
-      ${lib.concatMapStrings (repo: ''
-        try claude plugin marketplace add ${repo}
+      # the source must match extraKnownMarketplaces' entry, commit included
+      ${lib.concatMapStrings (m: ''
+        try claude plugin marketplace add ${m.repo}#${m.rev}
       '') (lib.attrValues marketplaces)}
       ${lib.concatMapStrings (p: ''
         try claude plugin install ${p}
