@@ -3,6 +3,9 @@
 # nixos-anywhere. The server's keys are created here, so its secrets work from
 # the first boot and its SSH host key is pinned before we ever connect.
 #
+# The connection to <root@ip> is not verified (nixos-anywhere turns host key
+# checking off): compare its host key with the provider's first (docs/cloud.md).
+#
 # usage: provision-server <host> <root@ip> [extra nixos-anywhere args, e.g. --ssh-port 2222]
 #   <root@ip>  any Linux reachable as root over SSH (e.g. Hetzner rescue
 #              system or a stock Ubuntu image); its disk gets WIPED.

@@ -242,7 +242,7 @@ once="-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o Glo
 # What registering a key in the two repositories takes (docs/secrets.md)
 publish="in ~/.nix-config with the YubiKey: nix-config-register (sops-sync, commits both repositories), then push ~/.nix-secrets and ~/.nix-config"
 publish_server="sops-sync, commit ~/.nix-secrets, nix flake update secrets, commit ~/.nix-config, push both"
-server_how="From your workstation, in ~/.nix-config: scp $once $host:.nix-config/keys/hosts/$host.age keys/hosts/ && scp $once $host:.nix-config/hosts/$host/ssh_host_ed25519_key.pub hosts/$host/ && ssh-keygen -lf hosts/$host/ssh_host_ed25519_key.pub (must be ${hostfp:-the fingerprint above}); then $publish_server; then deploy (docs/cloud.md)."
+server_how="From your workstation, in ~/.nix-config: scp $once $host:.nix-config/keys/hosts/$host.age keys/hosts/ && scp $once $host:.nix-config/hosts/$host/ssh_host_ed25519_key.pub hosts/$host/ && ssh-keygen -lf hosts/$host/ssh_host_ed25519_key.pub (must be ${hostfp:-the fingerprint above}) && cat keys/hosts/$host.age (must be $pubkey: the files come over a connection nothing verified, and secrets get encrypted to this key); then $publish_server; then deploy (docs/cloud.md)."
 # shellcheck disable=SC2088 # the ~ in the messages is meant literally
 if [[ -d $checkout/.git ]]; then
   # restored backup with a checkout: put the files there

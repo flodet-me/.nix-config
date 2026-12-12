@@ -120,8 +120,9 @@ network the system service `nix-config-checkout`
 `~/.nix-config` a read-only checkout of GitHub's main, with the host's keys as
 local changes: its sops key and the SSH host key the install made
 (`hosts/<host>/ssh_host_ed25519_key.pub`, which the workstations pin). The
-install ends with the commands that fetch both to your workstation and the
-host key's fingerprint to compare; then `sops-sync`, commit and push both
+install ends with the commands that fetch both to your workstation, and the
+host key's fingerprint and the age key to compare them with (the fetch is not
+verified); then `sops-sync`, commit and push both
 repositories, `nix flake update secrets` and deploy, see docs/cloud.md. A restored `~/.nix-config` with a `.git` is kept; the keys
 are put into it.
 
