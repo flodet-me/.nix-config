@@ -186,7 +186,9 @@ commit id (`rev`, the marketplace source's `ref`): refreshes and auto-updates
 do not move them, and their plugins come from the same repository, so a new
 upstream commit reaches this machine only through a change here. To update
 one: read what changed upstream since `rev`, set `rev` to the new commit and
-switch; the sync adds it again at that commit. The official marketplace
+switch; the sync adds it again at that commit. A plugin already installed
+from a newer commit stays as it is (`claude plugin install` does not go back):
+uninstall it, then run `claude-plugins-sync`. The official marketplace
 (`claude-plugins-official`) is not pinned: a fresh install gets each of its
 plugins' current version. Playwright MCP comes from nixpkgs, and graphify is
 pinned (`graphifyVersion` in `default.nix`).

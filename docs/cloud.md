@@ -41,14 +41,14 @@ host key, which you would replace by reinstalling.
 - The server's SSH host key is generated locally before installing and pinned
   on the workstations (`programs.ssh.knownHosts`), so every login after the
   install is verified. The install itself is not: nixos-anywhere connects to
-  the rescue system (and the installer it boots into) with
-  `StrictHostKeyChecking=no` and sends the server's private keys over that
-  connection. Before `provision-server`, compare the rescue system's host key
-  with `ssh-keyscan -t ed25519 <ip> | ssh-keygen -lf -` and the fingerprint
-  the provider shows (Hetzner: in the rescue activation, or
-  `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` in its web console); a
-  network attacker in between later could still read the keys, so reinstall
-  (new keys) if anything about the install looked odd.
+  the target (the stock image or rescue system, then the installer it boots
+  into) with `StrictHostKeyChecking=no` and sends the server's private keys
+  over that connection. Before `provision-server`, compare the target's host
+  key, `ssh-keyscan -t ed25519 <ip> | ssh-keygen -lf -`, with what the
+  machine itself says in the provider's web console
+  (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`). The connection after
+  the switch to the installer is not covered by that: reinstall (new keys) if
+  anything about the install looked odd.
 - A server installed from the stick (`moon`) makes its keys during the
   install: you fetch the public halves once over an unverified connection
   and compare them with what the install printed, the SSH host key's
@@ -74,7 +74,7 @@ workstation, after building locally (and CI building it too).
    it was written with). Add it to `flake.nix` and to `servers` in
    `server-access.nix`, then `git add hosts/<name>`: flakes ignore files git
    does not know, which shows up as a confusing "path does not exist" error.
-3. Compare the rescue system's SSH host key with the provider's (see Access
+3. Compare the machine's SSH host key with its web console's (see Access
    above), then, with the YubiKey plugged in:
    ```sh
    provision-server <name> root@<ipv4>
