@@ -1,157 +1,159 @@
-# Installer stick
+# Installing a machine from the USB stick
 
-An offline NixOS installer for every host with a disko disk layout (currently
-`desktop`, `laptop`, `moon`, `vps`). It contains this repo, all flake inputs and the
-hosts' complete closures, so installing needs no network. Config:
-`installer/`.
+The stick installs `desktop`, `laptop` or `moon` without network: it carries
+this repo, the secrets and everything the hosts need. It **erases the
+machine's disks**. (`vps` is installed over the network: docs/cloud.md.)
 
-## Build, try, write (dev shell)
+## What you need
+
+- A USB stick of **32 GB or more** (the image is about 17 GB).
+- The YubiKey and its PIN.
+- A backup of `/home/flodet` (including `~/.gnupg`) if the machine has data.
+- About 30 minutes. Network is optional.
+
+## 1. Make the stick
+
+On a working machine, in `~/.nix-config`:
 
 ```sh
-installer-vm                  # optional: try it in a QEMU window first (blank NVMe disk)
-installer-vm --boot           #   ... and boot what was installed there
-make-installer-stick          # build the ISO and write + verify it
+nix develop               # if direnv did not already enter the dev shell
+make-installer-stick      # builds the image (10-30 min), then asks which stick
 ```
 
-`make-installer-stick` only accepts removable USB disks, unmounts them, asks
-you to type the device name, writes with `dd` (sudo) and reads it back to
-verify. `--iso FILE` skips the build, a device argument skips the selection.
-The ISO alone: `nix build .#installer-iso`.
+It lists the USB sticks (`Which device?`) and asks you to type the chosen
+one again (for example `/dev/sda`): that stick is erased, written and read
+back. Ready at `OK: /dev/sda verified`. The stick installs the config as it
+was when you built it.
 
-The stick installs the config it was built from. Rebuild it after bigger
-changes; for secrets it doesn't matter (see "After the install").
+## 2. Install
 
-## Install
-
-1. Back up `/home/flodet` if the machine had data.
-2. Boot the stick (UEFI; on ThinkPads F12, Secure Boot off; the laptop gets
-   new Secure Boot keys, enroll them afterwards: docs/secure-boot.md). You are logged in
-   as `nixos`. The stick is for `desktop`, `laptop` and `moon`; `vps` is a
-   legacy-BIOS cloud template and is installed over the network instead
-   (`provision-server`, docs/cloud.md).
-3. Plug in the YubiKey and run:
+1. Plug in the stick and the YubiKey, power on, press **F12** (ThinkPad) and
+   pick the USB stick. Secure Boot must be off (the laptop's is turned on
+   again after the install, docs/secure-boot.md).
+2. A shell opens as user `nixos`. Run:
    ```sh
-   sudo install-host laptop                       # without argument: lists the hosts on the stick
-   sudo install-host laptop --disk /dev/nvme0n1   # if the configured disk differs
+   sudo install-host laptop        # or desktop / moon
    ```
-   It shows every disk of the host that will be erased (the desktop has two: the
-   system SSD and the 860 EVO mounted at `/data`) and asks for the host name
-   before erasing them, then:
-   - formats them (encrypted hosts, desktop and laptop, ask for the new disk
-     passphrase; moon and vps are unencrypted),
-   - generates the host's sops key in `/persist/var/lib/sops-nix/key.txt`,
-   - asks `Register the new key ...? [y/N]`: Enter means no, and the secrets
-     are then missing until you run `sops-sync` later. With `y`: registers it
-     (`sops-register-host`: `keys/hosts/<host>.age` + `sops-sync`, YubiKey
-     PIN) and checks the new key can decrypt the host's secrets. The stick
-     carries the secrets as they were when the stick was built (the flake
-     input `secrets`, a tree without history). The install makes them a
-     local git repository at `/home/flodet/.nix-secrets` (the path the flake
-     reads), commits them and the registration and locks the config copy to
-     that commit. A workstation gets that repository as `~/.nix-secrets` and
-     that lock in `~/.nix-config`, so it has its secrets from the first boot
-     and rebuilds offline, without ever pulling anything (a server gets
-     neither: it never evaluates),
-   - optionally pauses so you can restore data into `/mnt` (e.g.
-     `rsync -aHAX /path/to/backup/home/ /mnt/home/`),
-   - builds and installs the system, offline. Only what the copy changes
-     is rebuilt, from build inputs the stick carries (`installer/default.nix`,
-     `storeContents`); so the copy keeps the files' executable bits and names
-     the stick's revision in `.install-revision` (git-ignored), which
-     `flake.nix` takes as `configurationRevision` instead of the copy's own.
-4. The script unmounts `/mnt`, turns the swap file off and closes the disk, so
-   the live system can restart cleanly. Reboot, remove the stick.
+3. Answer the questions in this order:
 
-The encrypted disks of the workstations are unlocked with the passphrase you
-choose during the install, typed at every boot. The YubiKey is not used for disk
-unlock (it is for signing, SSH and secrets only, docs/yubikey.md).
+   | It asks                                    | You answer                                                                 |
+   | ------------------------------------------ | -------------------------------------------------------------------------- |
+   | `Type the host name (laptop) to continue`  | `laptop` (last chance: the listed disks are erased after this)             |
+   | the new disk passphrase, twice             | a passphrase you will type at every boot (keyboard layout: US)             |
+   | `Register the new key and re-encrypt ...?` | `y`, then the YubiKey PIN                                                  |
+   | `New access ... Grant this? [y/N]`         | `y` if it names `keys/hosts/laptop.age` (the new key of this machine)      |
+   | `Pause to restore data into /mnt ...?`     | `n`, or `y` to copy a backup in from a second terminal (Alt+F2), see below |
 
-## If the install fails
+4. It builds and installs (10-20 min) and ends with `Done. Reboot, ...`.
+   Run `reboot` and pull the stick. On the laptop, the line
+   `secure-boot: ... not the persisted one yet` in the output is expected.
 
-`install-host` says which step failed, releases `/mnt` and the encrypted disk
-and tells you to run it again: a second run wipes the disk again and starts
-clean, so there is nothing to undo by hand. The error itself is above
-(Shift+PageUp). Typical causes: a disk too small for the swap file
-(`swapSize` in the host), a wrong LUKS passphrase typed twice differently, or a
-YubiKey that is not plugged in when asked (answer `n` to registration and run
-`sops-sync` later). `provision-server` (cloud servers) likewise names the step;
-the keys it generated are shredded, so run it again.
+To restore a backup during the pause: `rsync -aHAX /path/to/backup/home/ /mnt/home/`
+(on the desktop, projects go to `/mnt/data/projects`, see "Desktop" below).
 
-## After the install
+## 3. First boot
 
-Log in (user `flodet`), connect to the network, plug in the YubiKey. The rest
-is automatic:
+For `desktop` and `laptop`. On `moon`, run the commands `install-host`
+printed at the end on your workstation instead (docs/cloud.md).
 
-- gpg knows your public key (fully trusted) and learns the YubiKey's keys at
-  login and whenever it is plugged in: SSH, signed commits and sops work.
-- GitHub's SSH host key is pinned (no "trust this host?" question).
-- Mullvad logs in by itself once the network is up (`mullvad-login`, retries
-  until it works, re-checks every 15 min).
-- Without network nothing of this happens and nothing is missing: the
-  machine runs and rebuilds (`update`) from its own `~/.nix-config` and
-  `~/.nix-secrets`. An isolated machine can stay like that.
-- With network, `~/.nix-config` becomes a checkout of **GitHub's current
-  main**, plus only what the install added (`keys/hosts/<host>.age`, the
-  disk if `--disk` was used). A stick older than the repo therefore never
-  overwrites newer files. Then `nix-config-register` locks the input
-  `secrets` to `~/.nix-secrets` again and commits `~/.nix-config`; with the
-  YubiKey plugged in it also fetches GitHub's secrets, keeps the install's
-  commit on the branch `install/<host>`, moves `main` onto GitHub's history,
-  re-encrypts for this host (`sops-sync`, PIN prompt) and commits both. A
-  notification tells you when it's done; then push:
-  ```sh
-  git -C ~/.nix-secrets push && git -C ~/.nix-config push
-  ```
-  Without the YubiKey at that moment, plug it in later and run
-  `nix-config-register` in `~/.nix-config` (it is safe to run again). Do
-  not push `~/.nix-config` before that run: until then its lock names the
-  install's commit, which exists only on this machine. It commits only
-  `flake.lock` and the install's files in `~/.nix-config`, and stops
-  without changing anything when `~/.nix-secrets` has uncommitted changes
-  or its `main` has unpushed commits while GitHub's moved on (merge by
-  hand, then run it again). If `sops-sync` fails (PIN cancelled),
-  `~/.nix-secrets` goes back to the commit it was on and `~/.nix-config`
-  stays locked to it.
+1. Type the disk passphrase. (The YubiKey does not unlock the disk.)
+2. Log in as `flodet`, password `123456789`. It is trivial on purpose: the
+   disk passphrase is the real protection (docs/secrets.md).
+3. Connect to the network and plug in the YubiKey. Within a few minutes
+   `~/.nix-config` becomes a git checkout of GitHub's main and a notification
+   **"nix-config is ready"** appears (enter the YubiKey PIN if asked).
+4. Then publish the new host key:
+   ```sh
+   git -C ~/.nix-secrets push && git -C ~/.nix-config push
+   ```
+5. **Laptop only:** turn on Secure Boot: docs/secure-boot.md, starting at
+   its step 2 (this first boot was its step 1).
 
-What is left for you: logging in to accounts (browser, ...).
+Done. What is left: logging in to accounts (browser, ...). Without network
+the machine works fine too and rebuilds (`update`) from its own copies; do
+step 3 and 4 whenever it gets network.
 
-Servers (`moon`) do the same without the YubiKey: on the first boot with
-network the system service `nix-config-checkout`
-(`hosts/_shared/components/server/nix-config-checkout.nix`) makes
-`~/.nix-config` a read-only checkout of GitHub's main, with the host's keys as
-local changes: its sops key and the SSH host key the install made
-(`hosts/<host>/ssh_host_ed25519_key.pub`, which the workstations pin). The
-install ends with the commands that fetch both to your workstation, and the
-host key's fingerprint and the age key to compare them with (the fetch is not
-verified); then `sops-sync`, commit and push both
-repositories, `nix flake update secrets` and deploy, see docs/cloud.md. A restored `~/.nix-config` with a `.git` is kept; the keys
-are put into it.
+## If something goes wrong
 
-Both services run `scripts/nix-config-checkout` (`nix-config-checkout
-<target> <url> <push-url> [hook...]`). It never touches a `~/.nix-config`
-that has a `.git`, clones into `~/.nix-config-checkout` (marked as its own;
-the next run removes it if a run was killed, and refuses to start if
-something else is at that path), and swaps the clone in with one atomic
-rename. A run that fails or is stopped before the swap leaves the copy as it
-was and the service retries every minute. After the swap `~/.nix-config` is
-a checkout already: if the hook fails or is stopped, the run says so and the
-registration is left to do by hand (`nix-config-register`). Only the
-workstation passes a hook (`nix-config-register`,
-`scripts/nix-config-checkout/register.sh`); servers never commit. Its
-tests run when it is built (`checks.x86_64-linux.scripts`).
+`install-host` always ends a failure with `install-host FAILED (exit N)
+during: <step>`, cleans up, and can simply be run again (it erases the disk
+again and starts over). Scroll up (Shift+PageUp) for the real error.
 
-If you restored a backup that contained a checkout, the installer puts the
-files there instead (and the installed secrets into a restored
-`~/.nix-secrets` as the branch `install/<host>`): run `nix-config-register`
-there, then push both repositories (docs/secrets.md).
+| You see                                                            | Probable cause                                              | What to do                                                                                 |
+| ------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| The stick is not in the F12 menu, or "Security Violation"          | Secure Boot is on; or the stick was not written completely  | Secure Boot off in the firmware (F1); run `make-installer-stick` again                     |
+| `no removable USB disk found` or `is too small`                    | stick not seen as a removable USB disk; smaller than 32 GB  | another USB port or a bigger stick                                                         |
+| `configured disk /dev/... does not exist here`                     | the machine's disk has another name than in its config      | `lsblk`, then `sudo install-host laptop --disk /dev/nvme0n1` (the right name)              |
+| `disk ... of desktop does not exist here`                          | the desktop's second disk (860 EVO) is missing              | connect it; it is part of the install                                                      |
+| `aborted`                                                          | the host name was mistyped                                  | run it again                                                                               |
+| failed during `Partitioning and formatting`                        | passphrases did not match; disk too small for the swap file | run again; check the disk with `lsblk`                                                     |
+| `WARNING: no YubiKey found` / `registering failed`                 | YubiKey not plugged in, wrong PIN, or `n` at `Grant this?`  | nothing now, the install continues without secrets; fix it after the first boot (next row) |
+| `Note: the secrets were NOT re-encrypted` at the end               | the registration above did not happen                       | after the first boot, YubiKey in: `cd ~/.nix-config && nix-config-register`, then `update` |
+| After the reboot no passphrase prompt, the firmware shows up       | the machine does not boot from the new disk yet             | F12, pick the disk ("Limine" on the laptop, "Linux Boot Manager" on the others)            |
+| Passphrase is rejected at boot                                     | typed on a non-US layout (y/z, symbols differ)              | type it as on a US keyboard                                                                |
+| Notification "nix-config needs the secrets" or "... works offline" | no network or no YubiKey at the first login                 | plug both in, then `cd ~/.nix-config && nix-config-register` (safe to run again)           |
+| Notification "nix-config-register failed. During: ..."             | a step failed (PIN cancelled, network gone)                 | `cd ~/.nix-config && nix-config-register` again; it says what it stopped on                |
+| `nix-config-register` stops on uncommitted or unpushed changes     | `~/.nix-secrets` has local work while GitHub moved on       | commit or merge in `~/.nix-secrets` by hand, then run it again                             |
+
+Don't push `~/.nix-config` before "nix-config is ready": until then its lock
+points at a commit that exists only on this machine.
+
+## How it works
+
+Only needed to change or debug the installer.
+
+- **Building it:** `nix build .#installer-iso` builds the image alone;
+  `make-installer-stick --iso FILE` writes a built one, a device argument skips
+  the question. `installer-vm` tries the stick in a QEMU window,
+  `installer-vm --boot` boots what it installed. Config: `installer/`.
+- **What `install-host` does:** lists the disks to erase, formats them with
+  disko (LUKS on desktop and laptop, not on moon), makes the host's sops key
+  in `/persist/var/lib/sops-nix/key.txt`, registers it
+  (`sops-register-host`: `keys/hosts/<host>.age`, then `sops-sync` re-encrypts
+  the secrets this host may read, PIN prompt) and checks the key decrypts
+  them. Then it builds the system from what the stick carries
+  (`installer/default.nix`, `storeContents`; the copy names the stick's
+  revision in `.install-revision`, which `flake.nix` uses as
+  `configurationRevision`), runs `nixos-install`, and closes the disks.
+- **Secrets offline:** the stick has the secrets as they were when it was
+  built. The install makes them a git repository at `~/.nix-secrets`, commits
+  the registration and locks `~/.nix-config` to that commit, so the machine
+  has its secrets and rebuilds from the first boot without network.
+- **First login with network:** the user service `nix-config-checkout`
+  (`scripts/nix-config-checkout`) clones GitHub's main into
+  `~/.nix-config-checkout`, adds only what the install added
+  (`keys/hosts/<host>.age`, the disk if `--disk` was used) and swaps it in
+  with one rename; a stick older than the repo never overwrites newer files.
+  It never touches a `~/.nix-config` that already has a `.git`, and retries
+  every minute until it worked. Then `nix-config-register`
+  (`scripts/nix-config-checkout/register.sh`) locks the input `secrets` to
+  `~/.nix-secrets`; with the YubiKey it fetches GitHub's secrets, keeps the
+  install's commit as branch `install/<host>`, moves `main` onto GitHub's
+  history, re-encrypts (`sops-sync`) and commits both. If `sops-sync` fails,
+  `~/.nix-secrets` goes back to the commit it was on. Tests run at build time
+  (`checks.x86_64-linux.scripts`).
+- **Restored backup with a checkout:** if `/home` was restored with a
+  `~/.nix-config` that has a `.git`, the install puts its files into it (and
+  the secrets into a restored `~/.nix-secrets` as branch `install/<host>`):
+  run `nix-config-register` there, then push both (docs/secrets.md).
+- **Servers (`moon`):** the same without the YubiKey. On the first boot with
+  network the system service `nix-config-checkout`
+  (`hosts/_shared/components/server/nix-config-checkout.nix`) makes a
+  read-only checkout with the host's new sops key and SSH host key
+  (`hosts/<host>/ssh_host_ed25519_key.pub`) as local changes; servers never
+  commit. `install-host` ends with the commands that fetch both to your
+  workstation and the fingerprint and age key to compare them with (the fetch
+  is not verified); then `sops-sync`, commit, push, `nix flake update secrets`
+  and deploy (docs/cloud.md).
+- **Failure safety:** a second `install-host` run wipes and starts clean;
+  `provision-server` likewise names the step and shreds the keys it made.
 
 ## Making a host installable
 
-The stick includes every host of this architecture whose config has a disko
-layout. For a new or existing host:
+The stick includes every host of this architecture with a disko layout.
 
-1. Import the disk layout and, for an impermanent root, the impermanence
-   module (see `hosts/laptop/default.nix`, `hosts/vps/default.nix`):
+1. Import the disk layout and the impermanence module (see
+   `hosts/laptop/default.nix`, `hosts/vps/default.nix`):
    ```nix
    (import ../_shared/components/impermanence/disko.nix {
      device = "/dev/disk/by-id/...";   # `ls -l /dev/disk/by-id` on that machine
@@ -160,62 +162,46 @@ layout. For a new or existing host:
    })
    ../_shared/components/impermanence   # or ../_shared/components/server
    ```
-   (the LUKS mapper name, the sops key path and the disk are read from the
-   evaluated config, so no script needs editing) and remove `fileSystems`,
-   `swapDevices` and LUKS devices from its
-   `hardware-configuration.nix` (disko defines them now).
+   and remove `fileSystems`, `swapDevices` and LUKS devices from its
+   `hardware-configuration.nix` (disko defines them now). No script needs
+   editing: the LUKS name, the sops key path and the disk come from the config.
 2. Check it in a VM:
    `nix run .#nixosConfigurations.<host>.config.system.build.vmWithDisko`.
-3. Rebuild the stick. `install-host <host>` now offers it. Its role
-   (`host.role`, `server` via the server module) decides which secrets it
-   gets.
+3. Rebuild the stick. Its role (`host.role`, `server` via the server module)
+   decides which secrets it gets.
 
-**Extra data disks:** `hosts/_shared/components/data-disk.nix` adds one (LUKS,
-then btrfs with zstd, mounted at `/data`, owned by the user), as the desktop does
-with its 860 EVO. It is part of the disko layout, so every `install-host` run
-erases it too; keep anything you need elsewhere. `--disk` only changes the
-system disk.
+Don't `nixos-rebuild switch` a running host onto a disko layout; reinstall it.
 
-How it is unlocked: `install-host` makes a random key, formats the disk with it
-and stores it on the encrypted system disk (`/persist/etc/data-disk.key`, mode
-400); the temporary copy is shredded, also when the install fails. After boot,
-once the system disk is open, `/etc/crypttab` unlocks the data disk with that
-key, so there is only the one passphrase at boot. The disk is
-`nofail`: if it is missing or cannot be opened, the machine still boots and
-`/data` is simply absent. **The key lives only on the system disk**, so if that
-is lost, the data disk is unreadable. Add a passphrase as a second way in, once,
-after the first boot (choose one you will remember):
+## Extra data disks
+
+`hosts/_shared/components/data-disk.nix` adds one (LUKS, btrfs with zstd,
+mounted at `/data`), as the desktop does with its 860 EVO. It is part of the
+disko layout, so **every `install-host` run erases it too**; `--disk` only
+changes the system disk.
+
+`install-host` formats it with a random key stored on the encrypted system
+disk (`/persist/etc/data-disk.key`); after boot `/etc/crypttab` opens it with
+that key, so there is one passphrase at boot. It is `nofail`: if it is
+missing, the machine boots without `/data`. **The key lives only on the
+system disk**, so add a passphrase as a second way in, once, after the first
+boot:
 
 ```sh
 sudo cryptsetup luksAddKey /dev/disk/by-partlabel/disk-data-luks --key-file /persist/etc/data-disk.key
 ```
 
-With that, `sudo cryptsetup open /dev/disk/by-partlabel/disk-data-luks data-crypt` and
-the passphrase open it by hand on any machine. In a `vmWithDisko` VM the disk
-uses the password `disko` (test only).
+Then `sudo cryptsetup open /dev/disk/by-partlabel/disk-data-luks data-crypt`
+with that passphrase opens it on any machine. (In a `vmWithDisko` VM the
+password is `disko`.)
 
-**What lives where on the desktop:**
+## Desktop
 
-- `/data/steam` is the Steam library. Add it once in Steam: Settings → Storage →
-  add folder (Steam keeps that choice in its config in `/home`).
-- `~/Projects` and `~/Games` are bind mounts of `/data/projects` and `/data/games`
-  (`homeBinds` in `hosts/desktop/default.nix`), so source trees, their build output
-  (Rust `target`, .NET `bin`/`obj`) and Lutris/Heroic/Wine games are on the data
-  disk. A bind mount, not a symlink: a restored backup containing a real
-  `~/Projects` would make a home-manager link fail at activation, while a mount
-  just covers it.
-- `~/.cache` is its own btrfs subvolume (`cacheSubvolume` in the disko layout, on
-  desktop and laptop). NuGet (`NUGET_PACKAGES`) and npm (`NPM_CONFIG_CACHE`) caches
-  are pointed into it.
-- Snapshots: a snapshot of `/home` does not contain what is behind a mount or in
-  another subvolume. So `~/.cache`, the games and all projects are not in the
-  `/home` snapshots (nor in `impermanence.sendSnapshotsTo`); only empty directories
-  are. **Your source code on `/data/projects` is therefore not backed up by
-  anything here**: keep it in git and push, or back `/data` up yourself.
-- `install-host` erases `/data` (everything on it, projects included) and
-  re-creates the empty folders. Restore a backup of your projects into
-  `/mnt/data/projects` during the install pause, not into `/mnt/home/…/Projects`
-  (which would be covered by the mount and invisible).
-
-Like for the desktop: don't `nixos-rebuild switch` a running host onto a disko
-layout; reinstall it.
+- `/data/steam` is the Steam library: add it once in Steam (Settings →
+  Storage → add folder).
+- `~/Projects` and `~/Games` are bind mounts of `/data/projects` and
+  `/data/games` (`homeBinds` in `hosts/desktop/default.nix`). Restore projects
+  into `/mnt/data/projects` during the install pause, not into
+  `/mnt/home/…/Projects` (the mount would hide them).
+- `~/.cache` is its own subvolume (desktop and laptop).
+- **Not backed up by anything here:** `/data` (projects, games) and
+  `~/.cache` are not in the `/home` snapshots. Keep projects in git and push.
