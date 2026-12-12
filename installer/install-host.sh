@@ -178,6 +178,7 @@ echo "$pubkey" >"$work/keys/hosts/$host.age"
 keep=("keys/hosts/$host.age")
 [[ -n $disk ]] && keep+=("hosts/$host/default.nix")
 role=$(nix eval --raw "$work#nixosConfigurations.$host.config.host.role")
+secure_boot=$(nix eval "$work#nixosConfigurations.$host.config.boot.loader.limine.secureBoot.enable")
 hostfp=""
 if [[ $role == server ]]; then
   # The workstations pin a server's SSH host key (server-access.nix): made
@@ -285,6 +286,24 @@ if [[ $role != server ]]; then
     how="$how (~/.nix-secrets exists but isn't a git repository: the installed one is ~/install-$host/.nix-secrets)"
   fi
 fi
+next="Done. Reboot, remove the stick, log in, plug in the YubiKey.
+$how"
+if [[ $registered == no ]]; then
+  next="$next
+Note: the secrets were NOT re-encrypted for $host yet, so they are missing until
+that step has run ($publish) and you rebuilt: nixos-rebuild switch --sudo --flake ~/.nix-config#$host"
+fi
+# The same steps in the new home, to follow after the reboot
+# shellcheck disable=SC2088 # the ~ in the messages is meant literally
+{
+  echo "What to do after installing $host (written by install-host; delete this file when done)"
+  echo
+  echo "$next"
+  echo
+  echo "Step by step, and what to do when something goes wrong:"
+  echo "~/.nix-config/docs/installer.md, section \"3. First boot\""
+  [[ $secure_boot != true ]] || echo "then turn on Secure Boot: ~/.nix-config/docs/secure-boot.md, from its step 2"
+} >"$home/NEXT-STEPS.txt"
 # The user's uid/gid: the first normal user (1000) in group users (100)
 chown -R 1000:100 "$home" || echo "warning: could not chown $home to the user" >&2
 
@@ -292,14 +311,4 @@ step "Releasing /mnt and the encrypted disk"
 teardown
 finished=yes
 
-cat <<EOF
-
-Done. Reboot, remove the stick, log in, plug in the YubiKey.
-$how
-EOF
-if [[ $registered == no ]]; then
-  cat <<EOF
-Note: the secrets were NOT re-encrypted for $host yet, so they are missing until
-that step has run ($publish) and you rebuilt: nixos-rebuild switch --sudo --flake ~/.nix-config#$host
-EOF
-fi
+printf '\n%s\n(also in ~/NEXT-STEPS.txt on %s)\n' "$next" "$host"

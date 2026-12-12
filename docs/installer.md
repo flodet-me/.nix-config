@@ -44,8 +44,9 @@ was when you built it.
    | `New access ... Grant this? [y/N]`         | `y` if it names `keys/hosts/laptop.age` (the new key of this machine)      |
    | `Pause to restore data into /mnt ...?`     | `n`, or `y` to copy a backup in from a second terminal (Alt+F2), see below |
 
-4. It builds and installs (10-20 min) and ends with `Done. Reboot, ...`.
-   Run `reboot` and pull the stick. On the laptop, the line
+4. It builds and installs (10-20 min) and ends with `Done. Reboot, ...` and
+   what to do next. The same text is in `~/NEXT-STEPS.txt` on the new
+   machine. Run `reboot` and pull the stick. On the laptop, the line
    `secure-boot: ... not the persisted one yet` in the output is expected.
 
 To restore a backup during the pause: `rsync -aHAX /path/to/backup/home/ /mnt/home/`
@@ -54,7 +55,8 @@ To restore a backup during the pause: `rsync -aHAX /path/to/backup/home/ /mnt/ho
 ## 3. First boot
 
 For `desktop` and `laptop`. On `moon`, run the commands `install-host`
-printed at the end on your workstation instead (docs/cloud.md).
+printed at the end on your workstation instead (docs/cloud.md). Lost the
+output? It is also in `~/NEXT-STEPS.txt` on the new machine.
 
 1. Type the disk passphrase. (The YubiKey does not unlock the disk.)
 2. Log in as `flodet`, password `123456789`. It is trivial on purpose: the
@@ -79,21 +81,22 @@ step 3 and 4 whenever it gets network.
 during: <step>`, cleans up, and can simply be run again (it erases the disk
 again and starts over). Scroll up (Shift+PageUp) for the real error.
 
-| You see                                                            | Probable cause                                              | What to do                                                                                 |
-| ------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| The stick is not in the F12 menu, or "Security Violation"          | Secure Boot is on; or the stick was not written completely  | Secure Boot off in the firmware (F1); run `make-installer-stick` again                     |
-| `no removable USB disk found` or `is too small`                    | stick not seen as a removable USB disk; smaller than 32 GB  | another USB port or a bigger stick                                                         |
-| `configured disk /dev/... does not exist here`                     | the machine's disk has another name than in its config      | `lsblk`, then `sudo install-host laptop --disk /dev/nvme0n1` (the right name)              |
-| `disk ... of desktop does not exist here`                          | the desktop's second disk (860 EVO) is missing              | connect it; it is part of the install                                                      |
-| `aborted`                                                          | the host name was mistyped                                  | run it again                                                                               |
-| failed during `Partitioning and formatting`                        | passphrases did not match; disk too small for the swap file | run again; check the disk with `lsblk`                                                     |
-| `WARNING: no YubiKey found` / `registering failed`                 | YubiKey not plugged in, wrong PIN, or `n` at `Grant this?`  | nothing now, the install continues without secrets; fix it after the first boot (next row) |
-| `Note: the secrets were NOT re-encrypted` at the end               | the registration above did not happen                       | after the first boot, YubiKey in: `cd ~/.nix-config && nix-config-register`, then `update` |
-| After the reboot no passphrase prompt, the firmware shows up       | the machine does not boot from the new disk yet             | F12, pick the disk ("Limine" on the laptop, "Linux Boot Manager" on the others)            |
-| Passphrase is rejected at boot                                     | typed on a non-US layout (y/z, symbols differ)              | type it as on a US keyboard                                                                |
-| Notification "nix-config needs the secrets" or "... works offline" | no network or no YubiKey at the first login                 | plug both in, then `cd ~/.nix-config && nix-config-register` (safe to run again)           |
-| Notification "nix-config-register failed. During: ..."             | a step failed (PIN cancelled, network gone)                 | `cd ~/.nix-config && nix-config-register` again; it says what it stopped on                |
-| `nix-config-register` stops on uncommitted or unpushed changes     | `~/.nix-secrets` has local work while GitHub moved on       | commit or merge in `~/.nix-secrets` by hand, then run it again                             |
+| You see                                                            | Probable cause                                               | What to do                                                                                 |
+| ------------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| The stick is not in the F12 menu, or "Security Violation"          | Secure Boot is on; or the stick was not written completely   | Secure Boot off in the firmware (F1); run `make-installer-stick` again                     |
+| `no removable USB disk found` or `is too small`                    | stick not seen as a removable USB disk; smaller than 32 GB   | another USB port or a bigger stick                                                         |
+| `configured disk /dev/... does not exist here`                     | the machine's disk has another name than in its config       | `lsblk`, then `sudo install-host laptop --disk /dev/nvme0n1` (the right name)              |
+| `disk ... of desktop does not exist here`                          | the desktop's second disk (860 EVO) is missing               | connect it; it is part of the install                                                      |
+| `aborted`                                                          | the host name was mistyped                                   | run it again                                                                               |
+| failed during `Partitioning and formatting`                        | passphrases did not match; disk too small for the swap file  | run again; check the disk with `lsblk`                                                     |
+| `WARNING: no YubiKey found` / `registering failed`                 | YubiKey not plugged in, wrong PIN, or `n` at `Grant this?`   | nothing now, the install continues without secrets; fix it after the first boot (next row) |
+| `not an age public key: age1pq1...`                                | a stick from before 2026-12-12, which took only classic keys | make a new stick (`make-installer-stick`), install again                                   |
+| `Note: the secrets were NOT re-encrypted` at the end               | the registration above did not happen                        | after the first boot, YubiKey in: `cd ~/.nix-config && nix-config-register`, then `update` |
+| After the reboot no passphrase prompt, the firmware shows up       | the machine does not boot from the new disk yet              | F12, pick the disk ("Limine" on the laptop, "Linux Boot Manager" on the others)            |
+| Passphrase is rejected at boot                                     | typed on a non-US layout (y/z, symbols differ)               | type it as on a US keyboard                                                                |
+| Notification "nix-config needs the secrets" or "... works offline" | no network or no YubiKey at the first login                  | plug both in, then `cd ~/.nix-config && nix-config-register` (safe to run again)           |
+| Notification "nix-config-register failed. During: ..."             | a step failed (PIN cancelled, network gone)                  | `cd ~/.nix-config && nix-config-register` again; it says what it stopped on                |
+| `nix-config-register` stops on uncommitted or unpushed changes     | `~/.nix-secrets` has local work while GitHub moved on        | commit or merge in `~/.nix-secrets` by hand, then run it again                             |
 
 Don't push `~/.nix-config` before "nix-config is ready": until then its lock
 points at a commit that exists only on this machine.
