@@ -74,13 +74,11 @@ inputs() {
 # type, unless the old flake.lock (if given) locks them the same, narHash
 # and all: what the running system was built from is no news.
 local_inputs() { # <new flake.lock> [<old flake.lock>]
-  local old='{}'
-  [[ -z ${2:-} ]] || old=$(<"$2")
-  jq -r --argjson old "$old" '.root as $r | .nodes | to_entries[] | select(.key != $r)
+  jq -r --slurpfile old "${2:-/dev/null}" '.root as $r | .nodes | to_entries[] | select(.key != $r)
     | .value.locked as $l | (.value.original.type // "none") as $o
     | select($l.type == "path" or $l.type == "file" or $o != $l.type
         or ($l.url != null and ($l.url | test("^(https|ssh)://") | not)))
-    | select($old.nodes[.key].locked != $l)
+    | select($old[0].nodes[.key].locked != $l)
     | "input \(.key) (new): locked \($l.type // "none") \($l.path // (($l.url // "") + (if $l.rev then " \($l.rev)" else "" end))), original \($o)"' "$1"
 }
 
