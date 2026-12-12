@@ -28,8 +28,12 @@ first `update` that brought Limine. About 15 minutes.
    Security → Password, set a **Supervisor Password** and keep it safe:
    without it anyone can just turn Secure Boot off. Save and boot Linux.
 4. **Enroll the keys**, keeping Microsoft's (the firmware of the graphics and
-   Thunderbolt chips needs them):
+   Thunderbolt chips needs them). The kernel marks the firmware's key
+   variables immutable and sbctl refuses to write them ("File is
+   immutable"), so lift that flag first (it comes back at the next boot):
    ```sh
+   sudo $(nix build --no-link --print-out-paths nixpkgs#e2fsprogs.bin)/bin/chattr -i \
+     /sys/firmware/efi/efivars/KEK-* /sys/firmware/efi/efivars/db-*
    sudo sbctl enroll-keys --microsoft
    ```
 5. **Turn it on:** reboot, F1, Security → Secure Boot → **On**. Save, boot,
@@ -57,6 +61,7 @@ turn it on again.
 | After the first `update`, the firmware or no boot loader            | the new Limine entry is not first or did not start    | F12, pick "Limine"; if that fails, "Linux Boot Manager" (the old loader, until step 6)                         |
 | Step 2: `ls` says no such file, or the warning appears              | no reboot since Limine came in (step 1 skipped)       | reboot, repeat step 2                                                                                          |
 | Step 4: `sbctl` says the firmware is not in Setup Mode              | step 3 not saved, or the wrong menu item              | repeat step 3                                                                                                  |
+| Step 4: `File is immutable: /sys/firmware/efi/efivars/...`          | the `chattr -i` line of step 4 was skipped            | run the `chattr -i` line, then `enroll-keys` again                                                             |
 | After step 5 or a later `update`: "Security Violation" / red screen | Limine is signed with keys the firmware does not know | Secure Boot off, boot, `sudo sbctl verify`; are the keys in `/persist/var/lib/sbctl/keys`? Then step 2 and 3-5 |
 | A Limine panic about a hash or checksum                             | a file on the boot partition changed or is damaged    | Secure Boot off does not help here: pick an older generation in the menu (next row), then `update`             |
 | A new generation does not work                                      | a normal config problem, not Secure Boot              | at boot press a key in the first second, pick an older generation (Limine keeps 10)                            |
