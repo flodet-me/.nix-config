@@ -165,7 +165,10 @@ The dev shell also has `claude-code`, but not the plugins.
   marketplaces and plugins (`claude plugin …`), the user-scope MCP servers
   (`claude mcp add-json -s user`), and graphify
   (`uv tool install graphifyy==<graphifyVersion>`, then `graphify install`). Every step is
-  idempotent.
+  idempotent. It and every session fetch plugins over HTTPS
+  (`CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`, also in `settings.json` `env`):
+  otherwise Claude Code first probes `ssh git@github.com`, and the YubiKey in
+  gpg-agent asks for its PIN at every login.
 - It runs **automatically** as the systemd user service
   `claude-plugins-sync`: at login, and on `nixos-rebuild switch` whenever the
   declared lists change. It retries every 60 s and gives up after 10 starts

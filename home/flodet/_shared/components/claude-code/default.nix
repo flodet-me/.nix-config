@@ -182,6 +182,10 @@ let
       failed=()
       try() { "$@" || failed+=("$*"); }
 
+      # Every repo is public: fetch over HTTPS. Otherwise claude probes
+      # `ssh git@github.com` first, and the gpg-agent YubiKey asks for its PIN.
+      export CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1
+
       # ponytail only refreshes its status line script, it creates it only when no
       # statusLine is set (Nix sets one): seed it so the badge shows on a fresh install.
       try mkdir -p "$HOME/.claude"
