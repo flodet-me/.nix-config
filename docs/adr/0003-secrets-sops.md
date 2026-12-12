@@ -41,8 +41,10 @@ and `sudo` at the keyboard; LUKS protects the data.
 
 - Editing secrets, `sops-sync` and adding a host need the YubiKey (touch and
   PIN), so they are human-only steps.
-- Losing the YubiKey means nobody can edit secrets or add hosts until an
-  offline backup age recipient is added to `keys/admins` (not done yet).
+- The admin key is on more than one YubiKey; the spares are the backup, no
+  other recipient is kept. If all are lost, or a lost one's PIN may be known,
+  the admin key is replaced by one on new YubiKeys and every secret gets a new
+  value (decided by the user, 2026-12-12; [secrets.md](../secrets.md)).
 - The host's private age key lives at `/persist/var/lib/sops-nix/key.txt`
   (ADR 0002); a host whose key is not registered boots without its secrets.
 - Removing a host means deleting its key file, `sops-sync`, and rotating

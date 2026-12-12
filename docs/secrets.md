@@ -115,8 +115,20 @@ After `git pull` in `~/.nix-config`, also run `git -C ~/.nix-secrets pull`.
 Use a spare. The admin key in `keys/admins` is one OpenPGP key whose subkeys
 are on more than one YubiKey, so the spares decrypt everything and nothing
 needs re-encrypting. The lost YubiKey still holds the same key, guarded by
-its PIN. What to do if you think the PIN is known too (a new admin key,
-changing every secret) is not written down yet.
+its PIN.
+
+If all of them are lost, or the lost one's PIN may be known, the old key is
+burnt: it still opens every secrets file in the repository's history. Then:
+
+1. Make a new admin key on new YubiKeys (more than one again, `docs/yubikey.md`)
+   and put it in `keys/admins` and `keys/flodet.asc`, its SSH key in
+   `keys/flodet-ssh.pub` and on GitHub. The servers let in only the old SSH
+   key: deploy them while an old YubiKey still works, else first add the new
+   key by hand at their console (the provider's web console, moon's screen).
+2. Give every secret a new value where it comes from (a new Mullvad account
+   key, new backup credentials, ...) and write each secrets file again with
+   it, as in "Add a new secret".
+3. `sops-sync`, then commit, lock and push as in "Change a secret".
 
 ## If something goes wrong
 
