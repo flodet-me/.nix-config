@@ -8,6 +8,12 @@ tm() { tmux -S "$tsock" -f /dev/null "$@"; }
 ex() { timeout 2 "$nvim" --server "$sock" --remote-expr "$1"; }
 # the start sheet (start.txt): virtual lines in the empty buffer
 marks='luaeval("#vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_create_namespace([[cheatsheet]]), 0, -1, {})")'
+# the screen, then FAIL: MSG as the last line (nix shows a failed build's last 25); PANE: tmux target
+fail() {
+  tm capture-pane ${2:+-t "$2"} -p >&2 || true
+  echo "FAIL: $1" >&2
+  exit 1
+}
 # until [ "$(ex EXPR)" = WANT ], for $wait seconds (10)
 want() {
   local until=$((SECONDS + ${wait:-10}))
@@ -15,18 +21,14 @@ want() {
     [ "$(ex "$1" 2>/dev/null)" = "$2" ] && return 0
     sleep 0.1
   done
-  echo "FAIL: $3: $1 is $(ex "$1" 2>&1), not $2" >&2
-  tm capture-pane -p >&2 || true
-  exit 1
+  fail "$3: $1 is $(ex "$1" 2>&1), not $2"
 }
 screen() {
   for _ in $(seq 50); do
     tm capture-pane -p | grep -q "$1" && return 0
     sleep 0.1
   done
-  echo "FAIL: $2" >&2
-  tm capture-pane -p >&2
-  exit 1
+  fail "$2"
 }
 
 # one tmux server for all sessions: otherwise the next session can race the
@@ -365,10 +367,8 @@ same() {
     cmp -s "$1" "$2" && return 0
     sleep 0.1
   done
-  echo "FAIL: $3: $1 differs from $2" >&2
   diff "$2" "$1" >&2 || true
-  tm capture-pane -p >&2 || true
-  exit 1
+  fail "$3: $1 differs from $2"
 }
 # a project with treefmt.toml: saving formats through treefmt, as `nix fmt`
 # does; a copy formatted by treefmt itself has the expected bytes
@@ -471,9 +471,7 @@ gone() {
   local until=$((SECONDS + 20))
   while tm has-session -t "$1" 2>/dev/null; do
     [ "$SECONDS" -lt "$until" ] || {
-      echo "FAIL: $2" >&2
-      tm capture-pane -t "$1" -p >&2
-      exit 1
+      fail "$2" "$1"
     }
     sleep 0.1
   done
