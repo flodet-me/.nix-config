@@ -12,7 +12,7 @@ nix-shell              # on a blank NixOS install (bootstraps the same tooling)
 
 # Build & validate (never run `nixos-rebuild switch` on the current host when testing)
 nix fmt             # treefmt (treefmt.toml): every text file; a second run changes nothing
-nix run .#check     # Check (minutes): formatting, scripts, sops-encrypted, portable, install-host, `nix flake check --no-build`; `-- --jail` adds the jail VM test; in a jail (or `-- --stub-secrets`) it uses ./secrets-stub
+nix run .#check     # Check (minutes): formatting, scripts, sops-encrypted, portable, install-host, every host evaluated, `nix flake check --no-build`; `-- --jail` adds the jail VM test; in a jail (or `-- --stub-secrets`) it uses ./secrets-stub
 nix run .#gate      # Gate: `nix flake check` (every check, jail VM test included), install-host, every host's toplevel
 nix run .#portable  # rewrite portable/ (opencode's and pi's config as plain files for any machine, portable/README.md) after changing their sources; checks.portable fails while it differs
 

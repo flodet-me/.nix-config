@@ -57,6 +57,11 @@ for c in formatting scripts sops-encrypted; do
 done
 called "build --no-link \.#install-host" || fail "check: install-host not built"
 called "flake check --no-build" || fail "check: flake not evaluated"
+# the hosts evaluated first, in a mode that copies their secrets files into the
+# store: --no-build only names a builtins.path the store lacks
+grep -nE "^eval .*nixosConfigurations.*drvPath" "$NIX_CALLS" >/dev/null || fail "check: hosts not evaluated before --no-build"
+(($(grep -nE "drvPath" "$NIX_CALLS" | head -1 | cut -d: -f1) < $(grep -n "flake check --no-build" "$NIX_CALLS" | cut -d: -f1))) ||
+  fail "check: hosts evaluated after --no-build"
 ! called ".*jail.*" || fail "check: jail test ran without --jail"
 
 # Outside a jail: the real input secrets, no override anywhere
@@ -67,6 +72,7 @@ stub="--override-input secrets path:$work/repo/secrets-stub"
 JAIL=x run "$work/repo"
 ((rc == 0)) || fail "check in a jail exited $rc: $(cat "$work/out")"
 called "flake check --no-build $stub" || fail "check in a jail: evaluated without the stub"
+grep -qE "^eval .*$stub .*nixosConfigurations.*drvPath" "$NIX_CALLS" || fail "check in a jail: hosts evaluated without the stub"
 called "build --no-link $stub \.#install-host" || fail "check in a jail: install-host without the stub"
 run "$work/repo" --gate --stub-secrets
 ((rc == 0)) || fail "gate --stub-secrets exited $rc: $(cat "$work/out")"

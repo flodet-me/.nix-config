@@ -23,7 +23,9 @@ nix run .#gate     # the Gate, before a merge: ends with "gate passed"
 Each step is announced as `==> <step>`. What they run:
 
 - `nix run .#check`: the checks formatting, scripts, sops-encrypted and
-  portable, `install-host` (shellchecks the installer script),
+  portable, `install-host` (shellchecks the installer script), every host
+  evaluated (that copies the secrets files they use into the store:
+  `--no-build` writes nothing there, so a new one fails as "is not valid"),
   `nix flake check --no-build`. `-- --jail` adds the jail VM test (needs
   KVM).
 - `nix run .#gate`: `nix flake check` (every check, the VM tests jail,

@@ -5,7 +5,8 @@
 # repository root. Each step is announced; a failure names it and exits != 0.
 #
 # usage: check [--jail]   fast: formatting, scripts, sops-encrypted, install-host,
-#                         nix flake check --no-build; --jail adds the jail VM test
+#                         every host evaluated, nix flake check --no-build;
+#                         --jail adds the jail VM test
 #        check --gate     full (`gate`): nix flake check (builds every check, the
 #                         jail VM test too), install-host, every host's toplevel
 #        --stub-secrets   (with either) build against ./secrets-stub instead of
@@ -91,6 +92,12 @@ else
   done
   step "build install-host"
   nix build --no-link "${ovr[@]}" .#install-host
+  # --no-build evaluates without writing to the store, so a secrets file
+  # (fromSecrets: builtins.path) the store does not have yet "is not valid";
+  # a plain evaluation of the hosts copies them in
+  step "evaluate every host (copies their secrets files into the store)"
+  nix eval --json "${ovr[@]}" .#nixosConfigurations \
+    --apply 'cs: builtins.mapAttrs (_: c: c.config.system.build.toplevel.drvPath) cs' >/dev/null
   step "nix flake check --no-build"
   nix flake check --no-build "${ovr[@]}"
   if $jail; then
