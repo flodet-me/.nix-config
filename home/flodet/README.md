@@ -1,10 +1,9 @@
 # flodet
 
 [home-manager](https://github.com/nix-community/home-manager) configuration
-for [`flodet`](https://github.com/flodet-me), applied together with the system
-by `nixos-rebuild` (home-manager runs as a NixOS module).
-
-Public GPG key: [keys/flodet.asc](../../keys/flodet.asc)
+for [`flodet`](https://github.com/flodet-me). It runs as a NixOS module, so
+one `nixos-rebuild switch` (or `update`) applies it with the system. Only
+`desktop` and `laptop` have it.
 
 ```
 .
@@ -12,5 +11,7 @@ Public GPG key: [keys/flodet.asc](../../keys/flodet.asc)
 └── <host>      | Per-machine entry point (imported by flake.nix)
 ```
 
-Secrets are system-level (`hosts/_shared/users/flodet`), read here via
-`osConfig.sops.secrets.<name>.path`. See [docs/secrets.md](../../docs/secrets.md).
+- Public GPG key: [keys/flodet.asc](../../keys/flodet.asc) (docs/yubikey.md).
+- Secrets are system-level (`hosts/_shared/users/flodet`), read here via
+  `osConfig.sops.secrets.<name>.path`. See
+  [docs/secrets.md](../../docs/secrets.md).

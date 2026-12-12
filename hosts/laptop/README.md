@@ -1,10 +1,11 @@
 # Laptop
 
-Mobile setup for mobile work and small tasks.
+Mobile workstation for work on the go and small tasks.
 
-## System information
+Boot: Limine with Secure Boot on your own keys; the LUKS passphrase is typed
+at every boot ([docs/secure-boot.md](../../docs/secure-boot.md)).
 
-The host itself is based on the following core components.
+## Hardware
 
 ```
 Host: 20L6S1NX00 (ThinkPad T480)
@@ -15,7 +16,4 @@ GPU 1: NVIDIA GeForce MX150
 GPU 2: Intel UHD Graphics 620 @ 1.15 GHz [Integrated]
 ```
 
-Boot: Limine with Secure Boot on the user's own keys, LUKS passphrase typed
-at boot ([docs/secure-boot.md](../../docs/secure-boot.md)).
-
-These information can be accessed by using [fastfetch](https://github.com/fastfetch-cli/fastfetch).
+As shown by [fastfetch](https://github.com/fastfetch-cli/fastfetch).

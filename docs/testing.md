@@ -1,55 +1,131 @@
 # Testing and VM runs
 
-Non-destructive checks, closure diffs, `vmWithDisko`, and end-to-end installer ISO testing. Everything here runs without `sudo` and without the YubiKey. New files must be known to git (`git add -N <file>`) or flakes will not see them.
+How to check a change without switching the machine: the Check and the Gate,
+closure diffs, CI jobs under `act`, a host in a VM, and the installer end to
+end. Everything here runs without `sudo` and without the YubiKey.
 
-Do not `nixos-rebuild switch` the machine you are on to test: build instead.
+Two rules first:
+
+- Do not `nixos-rebuild switch` the machine you are on to test: build instead.
+- New files must be known to git (`git add -N <file>`), or flakes will not
+  see them.
 
 ## Quick checks (after any Nix change)
 
-The Check and the Gate are flake apps (`scripts/check/check.sh`, the one list of both); run them from the repository root, they build the flake in the current directory. Each step is announced, a failure prints `FAILED (exit N) during: <step>` and exits non-zero. Before the first step, `nix run` evaluates the flake and builds the `check` package (its build runs `scripts/check/test.sh` against a stub nix): a failure there is a plain nix error, and a `FAILED ... during:` line in it comes from that stub test, not from your tree.
+Run from the repository root:
 
 ```sh
-nix fmt                                                 # treefmt over every text file (treefmt.toml); the check `formatting` runs `treefmt --ci` on a copy (`--ci` writes too, then fails on any change)
-nix run .#check                                         # formatting, scripts, sops-encrypted, portable, install-host (shellchecks the installer script), `nix flake check --no-build`
-nix run .#check -- --jail                               # ... plus the jail VM test (needs KVM)
-nix run .#gate                                          # `nix flake check` (all checks, the VM tests jail, ux-drive-desktop and impermanence-rollback too), install-host, every host in nixosConfigurations
+nix fmt            # format every text file (treefmt.toml)
+nix run .#check    # the Check: minutes; ends with "check passed"
+nix run .#gate     # the Gate, before a merge: ends with "gate passed"
+```
+
+Each step is announced as `==> <step>`. What they run:
+
+- `nix run .#check`: the checks formatting, scripts, sops-encrypted and
+  portable, `install-host` (shellchecks the installer script),
+  `nix flake check --no-build`. `-- --jail` adds the jail VM test (needs
+  KVM).
+- `nix run .#gate`: `nix flake check` (every check, the VM tests jail,
+  ux-drive-desktop and impermanence-rollback too), `install-host`, every
+  host in `nixosConfigurations`.
+
+Both first check that `flake.lock` locks the input `secrets` as git. With
+`-- --stub-secrets` (on by itself in a jail, `$JAIL`) they build against
+`./secrets-stub` instead of the private input `secrets` and print
+`using ./secrets-stub for the input secrets`.
+
+More quick looks:
+
+```sh
 nix eval .#nixosConfigurations.<host>.config.<option>                              # inspect a system option
 nix eval .#nixosConfigurations.laptop.config.home-manager.users.flodet.<option>    # ... or a home option
 deadnix -l .                                            # unused arguments (`-e` edits: rebuild after, callers may pass them)
 statix check .                                          # Nix anti-patterns
 ```
 
+### If the Check fails
+
+| You see                                                                                               | Probable cause                                                         | What to do                                                                                       |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `check FAILED (exit N) during: <step>` (or `gate FAILED ...`)                                         | that step failed                                                       | scroll up to the step's own output; fix, run again                                               |
+| `check: no ./flake.nix in <dir>; run it from the repository root`                                     | started outside the repository root                                    | `cd` to the root, run again                                                                      |
+| `flake.lock locks the input secrets as '<type>', not git: nix flake update secrets (docs/secrets.md)` | a lock left by `--override-input` (a local path)                       | `nix flake update secrets`; never commit such a lock                                             |
+| A plain nix error before the first `==>` line                                                         | `nix run` failed to evaluate the flake or to build the `check` package | a `FAILED ... during:` line in it comes from the package's own test (stub nix), not your tree    |
+| The step `build checks.<system>.formatting` fails                                                     | `nix fmt` would change a file, or a file type has no formatter         | `nix fmt`; for a new file type add a formatter (or an exclude with the reason) to `treefmt.toml` |
+| A host build fails on a shellcheck finding in a unit's script                                         | `systemd.enableStrictShellChecks` (below)                              | fix the script                                                                                   |
+
+### How the Check and the Gate work
+
+The Check and the Gate are flake apps (`scripts/check/check.sh`, the one list
+of both); they build the flake in the current directory, never a store copy
+of it. A failure exits non-zero. Before the first step, `nix run` evaluates
+the flake and builds the `check` package; its build runs
+`scripts/check/test.sh` against a stub nix.
+
+The check `formatting` runs treefmt with `--ci` on a copy of the tree
+(`--ci` writes too, then fails on any change), then again among foreign
+config files (`scripts/fmt/foreign-configs.sh`): config files above the tree
+and in HOME must not change the result.
+
 ## Prove a refactor changed nothing
 
-Before editing, record:
+1. Before editing, record for each host:
+   ```sh
+   nix eval --raw .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath
+   ```
+2. Afterwards build the old one (`nix build "<old drv>^out"`) and the new
+   toplevel.
+3. Compare: `nix store diff-closures <old> <new>` (packages) and
+   `diff -rq <old>/ <new>/` (generated files such as `etc/`,
+   `kernel-params`).
 
-```sh
-nix eval --raw .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath
-```
-
-for each host. Afterwards `nix build "<old drv>^out"` and the new toplevel, then `nix store diff-closures <old> <new>` (packages) and `diff -rq <old>/ <new>/` (generated files such as `etc/`, `kernel-params`). Only intended differences may remain; `nix-diff` is too verbose to read.
+Only intended differences may remain; `nix-diff` is too verbose to read.
 
 ## Scripts and workflows
 
 ```sh
 shellcheck -S warning scripts/<name>/<name>.sh
 actionlint .github/workflows/*.yml
-act -W .github/workflows/nix.yml -j checks --container-options --init   # run a CI job in Docker (one-time image build: docker build -t ubuntu-act-nix:local .github/act); --init: a PID 1 that reaps, or the opencode and ux-drive tests wait on zombies (the image's Nix builds without a sandbox; act refuses the flag in .actrc)
+act -W .github/workflows/nix.yml -j checks --container-options --init   # run a CI job in Docker
 act -W .github/workflows/nix.yml -j build --matrix host:vps
 act -W .github/workflows/security.yml -j cves --matrix host:vps   # fails when CVEs are found: that is its job
 ```
 
-Docker is rootless on the workstations (user service `docker`, `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/docker.sock` set at login, data in `~/.cache/docker`, outside the `/home` snapshots). It has its own image store, so build the act image once more after switching from the old system daemon; `.actrc` needs no socket path.
+- **act image:** build it once: `docker build -t ubuntu-act-nix:local .github/act`.
+- **`--init`:** gives the container a PID 1 that reaps, or the opencode and
+  ux-drive tests wait on zombies (the image's Nix builds without a sandbox;
+  act refuses the flag in `.actrc`).
+- **Which jobs:** `act` works for `hosts`, `checks`, `installer`, `build`
+  and `cves`; the `update` job needs a real token and cannot be tried. If a
+  step fails only under `act`, check `if: ${{ !env.ACT }}` first.
+- **Worktrees:** act needs a normal clone: from a `git worktree` the flake
+  cannot be read inside the container (its `.git` file points outside), so
+  `git clone` the worktree to a scratch directory and run `act` there.
+- **Docker** is rootless on the workstations (user service `docker`,
+  `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/docker.sock` set at login, data in
+  `~/.cache/docker`, outside the `/home` snapshots). It has its own image
+  store, so build the act image once more after switching from the old
+  system daemon; `.actrc` needs no socket path.
 
-`act` works for `hosts`, `checks`, `installer`, `build` and `cves`; the `update` job needs a real token and cannot be tried. If a step fails only under `act`, check `if: ${{ !env.ACT }}` first. act needs a normal clone: from a `git worktree` the flake cannot be read inside the container (its `.git` file points outside), so `git clone` the worktree to a scratch directory and run `act` there.
+The CI job `checks` builds every `checks.x86_64-linux.*` (a new check needs
+no workflow edit) and the VM tests (`jail`, `ux-drive-desktop`,
+`impermanence-rollback`) only where the runner has KVM (`/dev/kvm` writable;
+the nix-installer action sets that up): without KVM the step ends with a
+notice, under `act` it does not run.
 
-The CI job `checks` builds every `checks.x86_64-linux.*` (a new check needs no workflow edit) and the VM tests (`jail`, `ux-drive-desktop`, `impermanence-rollback`) only where the runner has KVM (`/dev/kvm` writable; the nix-installer action sets that up): without KVM the step ends with a notice, under `act` it does not run.
-
-Every host sets `systemd.enableStrictShellChecks`: a host build fails when a unit's `script`, `preStart`, `postStart`, ... has a shellcheck finding (any severity, style included). It also changes runtime: those scripts are built with `writeShellApplication` and run with `errexit`, `nounset` and `pipefail`, the initrd `rollback` too; `ExecStart` lines and home-manager units are not covered. Fix the script; for a failing upstream nixpkgs module set that service's `enableStrictShellChecks = false` with a comment naming the module.
+Every host sets `systemd.enableStrictShellChecks`: a host build fails when a
+unit's `script`, `preStart`, `postStart`, ... has a shellcheck finding (any
+severity, style included). It also changes runtime: those scripts are built
+with `writeShellApplication` and run with `errexit`, `nounset` and
+`pipefail`, the initrd `rollback` too; `ExecStart` lines and home-manager
+units are not covered. Fix the script; for a failing upstream nixpkgs module
+set that service's `enableStrictShellChecks = false` with a comment naming
+the module.
 
 ## Run a host in a VM
 
-Needs `/dev/kvm`; LUKS passphrase `disko`, login password `123456789`:
+Needs `/dev/kvm`. LUKS passphrase `disko`, login password `123456789`.
 
 ```sh
 nix build .#nixosConfigurations.<host>.config.system.build.vmWithDisko -o /tmp/vm
@@ -57,22 +133,58 @@ cd "$(mktemp -d)"   # never start it inside the repo, see below
 QEMU_OPTS="-nographic" QEMU_KERNEL_PARAMS="console=ttyS0" /tmp/vm/bin/disko-vm
 ```
 
-The VM writes its UEFI variable store, `<host>-efi-vars.fd` (about 0.5 MB), into the **current directory**, so start it from a scratch directory, never from the repo (a started-in-background `expect` job inherits the directory you were in). `.gitignore` hides such files as a safety net, but delete them with the rest of the test data.
-
-With those two variables the VM has a serial console, so an `expect` script can log in and run commands (`nixpkgs#expect`). The disk is a fresh copy each run unless you set `tmp` in the wrapper script. `virtiofs` (the default store share) cannot hibernate; use a store image instead (`virtualisation.useNixStoreImage`, `sharedDirectories = lib.mkForce { }` in a throw-away module).
+- The VM writes its UEFI variable store, `<host>-efi-vars.fd` (about
+  0.5 MB), into the **current directory**, so start it from a scratch
+  directory, never from the repo (a started-in-background `expect` job
+  inherits the directory you were in). `.gitignore` hides such files as a
+  safety net, but delete them with the rest of the test data.
+- With those two variables the VM has a serial console, so an `expect`
+  script can log in and run commands (`nixpkgs#expect`).
+- The disk is a fresh copy each run unless you set `tmp` in the wrapper
+  script.
+- `virtiofs` (the default store share) cannot hibernate; use a store image
+  instead (`virtualisation.useNixStoreImage`,
+  `sharedDirectories = lib.mkForce { }` in a throw-away module).
 
 ## Test the installer end to end
 
 This is what proves `install-host`:
 
-1. `nix build .#installer-iso -o /tmp/inst/iso` (large; the first build is slow).
-2. A blank NVMe disk (`qemu-img create -f qcow2 disk.qcow2 64G`) and UEFI (OVMF `OVMF_CODE.fd` read-only plus a copy of `OVMF_VARS.fd`), with `-nic none -nographic -cdrom <iso> -boot order=d`. Take `qemu`, `OVMF` and `expect` from the flake's nixpkgs (`nix build .#nixosConfigurations.laptop.pkgs.qemu_kvm`, `.OVMF.fd`, `.expect`): the ones from the registry's nixpkgs were broken once. The stick has a serial console already. A host with a second disk (the desktop) needs that disk in the VM under its real by-id name, or `install-host` refuses to start:
-   `-device ich9-ahci,id=ahci -drive file=data.qcow2,if=none,id=sata1 -device ide-hd,drive=sata1,bus=ahci.0,model="Samsung SSD 860 EVO 1TB",serial=S3Z9NBRK603979F`
-   gives `ata-Samsung_SSD_860_EVO_1TB_S3Z9NBRK603979F`. After "Done", the system disk can be opened by hand (`cryptsetup open … --key-file=-`) to check `/persist/etc/data-disk.key` and `cryptsetup open --test-passphrase` the data disk.
-3. Drive it with `expect`: wait for `nixos@nixos:~]$`, run `sudo install-host <host> [--disk /dev/nvme0n1]`, then answer in order: the host name, the LUKS passphrase (encrypted hosts only), `Register the new key` (`n`: there is no YubiKey in a VM), `Pause to restore` (`n`), wait for `Done. Reboot`. Afterwards `findmnt -R /mnt` and `ls /dev/mapper` must show nothing mounted and no open LUKS device.
-   Write every `expect { ... }` block over several lines: a one-line `expect { "text" { send "x\r" } }` is taken as a single pattern and the answer is silently never sent (the prompt just sits there). `exp_internal 1` shows what it matched.
-4. The installed system has no serial console. Boot the disk with `-display none -monitor unix:<sock>,server,nowait`, send the passphrase with `sendkey` through the monitor (`socat`), wait, `screendump x.ppm`, convert with `magick x.ppm x.png` and look at it.
-5. To test failure handling use a disk too small for the swap file (12G with the laptop's 16G): the run must name the failed step and leave nothing mounted, and a second `install-host` on the same disk must work.
+1. `nix build .#installer-iso -o /tmp/inst/iso` (large; the first build is
+   slow).
+2. Start QEMU with a blank NVMe disk (`qemu-img create -f qcow2 disk.qcow2 64G`)
+   and UEFI (OVMF `OVMF_CODE.fd` read-only plus a copy of `OVMF_VARS.fd`),
+   with `-nic none -nographic -cdrom <iso> -boot order=d`. Take `qemu`,
+   `OVMF` and `expect` from the flake's nixpkgs
+   (`nix build .#nixosConfigurations.laptop.pkgs.qemu_kvm`, `.OVMF.fd`,
+   `.expect`): the ones from the registry's nixpkgs were broken once. The
+   stick has a serial console already.
+   - A host with a second disk (the desktop) needs that disk in the VM under
+     its real by-id name, or `install-host` refuses to start:
+     `-device ich9-ahci,id=ahci -drive file=data.qcow2,if=none,id=sata1 -device ide-hd,drive=sata1,bus=ahci.0,model="Samsung SSD 860 EVO 1TB",serial=S3Z9NBRK603979F`
+     gives `ata-Samsung_SSD_860_EVO_1TB_S3Z9NBRK603979F`.
+   - After "Done", the system disk can be opened by hand
+     (`cryptsetup open … --key-file=-`) to check
+     `/persist/etc/data-disk.key` and `cryptsetup open --test-passphrase`
+     the data disk.
+3. Drive it with `expect`: wait for `nixos@nixos:~]$`, run
+   `sudo install-host <host> [--disk /dev/nvme0n1]`, then answer in order:
+   the host name, the LUKS passphrase (encrypted hosts only),
+   `Register the new key` (`n`: there is no YubiKey in a VM),
+   `Pause to restore` (`n`), and wait for `Done. Reboot`. Afterwards
+   `findmnt -R /mnt` and `ls /dev/mapper` must show nothing mounted and no
+   open LUKS device.
+   Write every `expect { ... }` block over several lines: a one-line
+   `expect { "text" { send "x\r" } }` is taken as a single pattern and the
+   answer is silently never sent (the prompt just sits there).
+   `exp_internal 1` shows what it matched.
+4. The installed system has no serial console. Boot the disk with
+   `-display none -monitor unix:<sock>,server,nowait`, send the passphrase
+   with `sendkey` through the monitor (`socat`), wait, `screendump x.ppm`,
+   convert with `magick x.ppm x.png` and look at it.
+5. To test failure handling use a disk too small for the swap file (12G with
+   the laptop's 16G): the run must name the failed step and leave nothing
+   mounted, and a second `install-host` on the same disk must work.
 
 ## Typical timings
 

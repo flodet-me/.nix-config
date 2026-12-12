@@ -1,25 +1,90 @@
 # Coding agents: what loads, what it costs
 
-What enters the model's context in each of the three harnesses (Claude Code,
-Codex, opencode with Qwen), per session and per subagent spawn, with each
-plugin's share, the rules for adding a plugin, the language names the shared
-texts still carry, and the overlapping review and planning paths. Goal G-21
-(`docs/goals.md`); this is its baseline (item A1), measured 2026-11-30 before
-any change. Proposals here are proposals: C1, X1, Q1 and W1 decide and change.
+What enters the model's context in the three coding agents (Claude Code,
+Codex, opencode with Qwen), per session and per subagent spawn, and each
+plugin's share. Use it before you add or remove a plugin, skill, hook or
+agent: measure with `agents-context`, follow the rules below, and record
+the cost here.
 
-Sizes are bytes; tokens are estimated as bytes / 4 (no tokenizer was run).
+The numbers come from goal G-21 (done; its text:
+`git show 7200ae5:docs/goals.md`): the baseline A1 measured on 2026-11-30,
+then the cuts C1 and W1 (sections "After C1" and "After W1"). Sizes are
+bytes; tokens are estimated as bytes / 4 (no tokenizer was run).
+
+## Common tasks
+
+**Measure what loads now.** From the repository root, in the dev shell:
+
+```sh
+agents-context                                       # newest session transcript of $PWD's project
+agents-context --session ~/.claude/projects/<project>/<id>.jsonl
+agents-context --claude-dir /some/other/.claude      # another config dir (default: ~/.claude)
+nix run .#agents-context -- --session FILE           # without the dev shell
+```
+
+It is read-only and prints one tab-separated row per item: scope, item,
+bytes, ~tokens. For example (2026-12-12):
+
+```text
+plugin	ponytail@ponytail	skills (6)	1750	438
+plugin	ponytail@ponytail	SessionStart	3231	808
+user	skills (6)	1282	321
+```
+
+On stderr it names the transcript each `spawn:` row comes from
+(`agents-context: spawn:implementer is <file>`). What each scope means:
+"How it was measured".
+
+**Add a plugin.**
+
+1. Check it against "Rules for adding a plugin" below.
+2. Run `agents-context > before.tsv`.
+3. Add it as docs/claude-code.md, "Adding or removing a plugin" says, and
+   switch.
+4. Start a new session, run `agents-context > after.tsv` and compare. Put
+   the rows that changed and the reason it is worth them into "Per plugin"
+   below.
+
+## If something goes wrong
+
+| You see                                                                          | Probable cause                                              | What to do                                                           |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| `agents-context: cannot read <dir>/settings.json` (exit 1)                       | wrong `--claude-dir`, or Claude Code was never set up there | point `--claude-dir` at a directory with a `settings.json`           |
+| `usage: agents-context [--claude-dir DIR] [--session FILE]` (exit 2)             | an unknown option                                           | use only these two options, each with a value                        |
+| `agents-context: cannot read .../plugins/installed_plugins.json; no plugin rows` | plugins are enabled but none is installed                   | `claude-plugins-sync`, then run it again                             |
+| `agents-context: <plugin> is enabled but not installed`                          | the sync service has not installed it yet                   | `claude-plugins-sync`, then run it again                             |
+| `agents-context: <plugin dir>: a SessionStart hook failed` (or `SubagentStart`)  | the hook exited with an error or ran longer than 20 s       | its row counts only what it printed; run the hook by hand to see why |
+| `agents-context: no session transcript (...); no session or spawn rows`          | no Claude Code session was started in this directory yet    | start one here, or pass `--session FILE`                             |
+| a `codex` or `opencode` row that reads `nix eval failed`                         | the desktop's home-manager config does not evaluate         | run `nix flake check --no-build` to see the error                    |
+| no `repo`, `codex` or `opencode` rows                                            | not run from the repository root                            | `cd ~/.nix-config` and run it again                                  |
+
+## Rules for adding a plugin
+
+1. **Local only.** Nothing that needs an online service, account or
+   subscription at runtime, and nothing that sends data to a third party
+   (docs/claude-code.md, "Which tool for which job", its "Local first"
+   paragraph).
+2. **Pinned.** The marketplace source names a commit (`rev` in
+   `marketplaces`, `claude-code/default.nix`, written as the source's
+   `ref`), raised on purpose after reading the diff, like `graphifyVersion`.
+   The three third-party marketplaces are pinned; the built-in
+   `claude-plugins-official` is not ("Pinning" below).
+3. **One job.** It does something no installed plugin, bundled skill or own
+   skill does; overlapping skills are hidden or the plugin is not added. The
+   job goes into the "Use this one" table in docs/claude-code.md.
+4. **Measured cost.** Run `agents-context` before and after; its rows (listing,
+   agents, hooks, per session and per spawn) go into the table "Per plugin"
+   with the reason it is worth them.
+5. **Hooks read before enabling.** Read every `hooks.json` entry and the script
+   it runs: what it injects (bytes, on which events, into subagents too), what
+   it writes, whether it reaches the network, and which switch turns it off.
+6. **Language-specific plugins go to projects**, off globally (`optInPlugins`),
+   on in the project's `.claude/settings.json`.
 
 ## How it was measured
 
-`agents-context` (`scripts/agents-context/`, in the dev shell, or
-`nix run .#agents-context -- ...`) is read-only and prints one row per item,
-tab-separated: scope, item, bytes, ~tokens. Run it from the repository root:
-
-```sh
-agents-context                                 # newest session transcript of $PWD's project
-agents-context --session ~/.claude/projects/<project>/<id>.jsonl
-agents-context --claude-dir /some/other/.claude
-```
+`agents-context` (`scripts/agents-context/`, tested while built) rows by
+scope:
 
 - `plugin`: each enabled plugin's skill listing lines and agent lines (from its
   `SKILL.md` and agent frontmatter, as Claude Code lists them) and the context
@@ -31,7 +96,8 @@ agents-context --claude-dir /some/other/.claude
   transcript's lines are longer (a plugin's three agents: 942 here, 1,032
   there).
 - `user`: the skills in `~/.claude/skills` the model sees (`skillOverrides`
-  `off` and `user-invocable-only` are not listed).
+  `off` and `user-invocable-only` are not listed; `name-only` counts the
+  name only).
 - `session` and `spawn:<agent type>`: what the transcript recorded: the first
   request's system prompt and tool schemas (later requests add the deferred
   tools `ToolSearch` loaded), the skill, agent and deferred-tool listings, the
@@ -46,7 +112,7 @@ agents-context --claude-dir /some/other/.claude
   inputs and writes nix's evaluation cache; when it fails the row says
   `nix eval failed`.
 
-Two caveats for comparing runs:
+Caveats for comparing runs:
 
 - The transcript shows the deployed state, the `repo` rows the checkout. On
   2026-11-30 they differ: the running `personal.md` is 4,742 bytes against
@@ -82,7 +148,7 @@ context.
 | MCP                        | Playwright: 25 tools, deferred (880 of names); 20,874 of schemas only when loaded       | none                                                   | Playwright (Code Mode)                                                     |
 | Per spawn: agent body      | implementer 3,450, reviewer 2,910 (system prompt as sent)                               | —                                                      | implementer 4,348, reviewer 3,163, ux-reviewer 17,446 (each with the note) |
 | Per spawn: everything else | see below                                                                               | —                                                      | global rules again (opencode loads `AGENTS.md` for subagents too)          |
-| Model limits               | `autoCompactWindow` 250,000                                                             | its own                                                | context 262,144, output 32,768 (`opencode/default.nix`)                    |
+| Model limits               | `autoCompactWindow` 250,000                                                             | its own                                                | context 262,144 then, 65,536 now; output 32,768 (`qwen-server.nix`)        |
 
 ### Claude Code, per session (the orchestrator)
 
@@ -103,8 +169,9 @@ AskUserQuestion 5,229, Agent 4,774, ScheduleWakeup 4,692. Each deferred tool
 loaded later adds its schema (this session grew to 21 tools, 96,359 bytes,
 with Monitor 7,891, SendMessage 6,261, TaskStop and WebSearch).
 
-The hooks run again on `/clear` and compaction (superpowers and ponytail:
-`startup|clear|compact`).
+The hooks run again on `/clear` and compaction (superpowers:
+`startup|clear|compact`; ponytail 5.3.3, installed now:
+`startup|resume|clear|compact`, its `hooks/claude-codex-hooks.json`).
 
 The advisor (`advisorModel` "fable" in settings.json) costs three things: its
 tool schema (92 bytes), its instructions (2,054, in the session and every
@@ -172,7 +239,7 @@ configured 65,536-token context.
 
 ## Per plugin: cost and verdict proposal
 
-Per factory item = one session's share plus one implementer and one reviewer
+The baseline's proposals; C1 and W1 decided them (next sections). Per factory item = one session's share plus one implementer and one reviewer
 spawn (listings and instructions repeat in each).
 
 | Plugin                                        | Session                                        | Per implementer / reviewer spawn | Per item | Proposal                           |
@@ -380,32 +447,17 @@ deployed, older agents):
   superpowers none
   (`hooks/session-start` always injects).
 - **Pinning:** a marketplace's GitHub source takes `ref` ("Git branch, tag or
-  full commit id", bundle schema); none of ours sets one, so an install takes
-  the branch head. The nixpkgs wrapper exports `DISABLE_AUTOUPDATER=1` and
-  `FORCE_AUTOUPDATE_PLUGINS=1`; `known_marketplaces.json` has no
-  `autoUpdate`, and every plugin's `lastUpdated` equals its `installedAt`, so
-  no automatic update was seen. Whether plugins would update on their own is
-  unverified.
-
-## Rules for adding a plugin
-
-1. **Local only.** Nothing that needs an online service, account or
-   subscription at runtime, and nothing that sends data to a third party
-   (docs/claude-code.md, "Local first").
-2. **Pinned.** The marketplace source names a commit (`ref`), raised on
-   purpose after reading the diff, like `graphifyVersion`. Open: none of the
-   current marketplaces sets one yet ("Pinning" above).
-3. **One job.** It does something no installed plugin, bundled skill or own
-   skill does; overlapping skills are hidden or the plugin is not added. The
-   job goes into the "Use this one" table in docs/claude-code.md.
-4. **Measured cost.** Run `agents-context` before and after; its rows (listing,
-   agents, hooks, per session and per spawn) go into the table above with the
-   reason it is worth them.
-5. **Hooks read before enabling.** Read every `hooks.json` entry and the script
-   it runs: what it injects (bytes, on which events, into subagents too), what
-   it writes, whether it reaches the network, and which switch turns it off.
-6. **Language-specific plugins go to projects**, off globally (`optInPlugins`),
-   on in the project's `.claude/settings.json`.
+  full commit id", bundle schema). At the baseline none of ours set one.
+  Since then the three third-party marketplaces (ponytail, impeccable,
+  frontend-slides) are held at a full commit id (`rev` in `marketplaces`,
+  `claude-code/default.nix`, written as `ref`); the built-in
+  `claude-plugins-official` is not pinned, so a fresh install gets its
+  plugins' current version. A plugin already installed from a newer commit
+  stays as it is (docs/claude-code.md). The nixpkgs wrapper exports
+  `DISABLE_AUTOUPDATER=1` and `FORCE_AUTOUPDATE_PLUGINS=1`;
+  `known_marketplaces.json` had no `autoUpdate`, and every plugin's
+  `lastUpdated` equalled its `installedAt`, so no automatic update was seen.
+  Whether plugins would update on their own is unverified.
 
 ## Language names in the shared texts
 
@@ -486,8 +538,11 @@ Recommendation, one per job:
 - An independent second model: `/consult-codex`.
 - The whole repo: `/ponytail-audit`.
 - Cut (C1): superpowers `requesting-code-review` with the plugin (ADR 0012);
-  `/simplify` hidden from Claude, still yours to type. The table is "Use this
-  one" in docs/claude-code.md.
+  `/simplify` hidden from Claude, still yours to type. Since then
+  `/code-review` and `/security-review` are hidden from Claude too
+  (`skillOverrides` in `claude-code/settings.json`; `/ponytail-review` is
+  Claude's review path), so the two "deep or risky branch" paths above are
+  yours to type. The table is "Use this one" in docs/claude-code.md.
 
 Planning paths: the factory (goal → items → implementer/reviewer), superpowers
 `brainstorming`, `writing-plans`, `executing-plans`,

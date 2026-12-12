@@ -1,10 +1,10 @@
 # Desktop
 
-Stationary desktop main system.
+Stationary main workstation, with NVIDIA graphics and gaming. A second disk
+(Samsung 860 EVO) holds `/data`: Steam, `~/Projects`, `~/Games`; it is
+erased on every install (docs/installer.md, "Desktop").
 
-## System Information
-
-The host itself is based on the following core components.
+## Hardware
 
 ```
 Host: MS-7C56 (2.0)
@@ -14,4 +14,4 @@ CPU: AMD Ryzen 7 5800 X (14) @ 4.85 GHz
 GPU: NVIDIA GeForce RTX 3070
 ```
 
-These information can be accessed by using [fastfetch](https://github.com/fastfetch-cli/fastfetch).
+As shown by [fastfetch](https://github.com/fastfetch-cli/fastfetch).

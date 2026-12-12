@@ -1,6 +1,46 @@
 # Git and Git LFS
 
-## Git LFS on these machines
+How git is set up on these machines, and what to do when a repository uses
+Git LFS: in a system service, in a Nix flake, with treefmt. This repository
+itself has no LFS files.
+
+## Common tasks
+
+- **Put files into LFS:** `git lfs track '*.bin'`, then commit
+  `.gitattributes`. The LFS filter is already in your and the system's git
+  config.
+- **A NixOS service that runs git on an LFS repository:**
+  `path = [ pkgs.git pkgs.git-lfs ];` on the unit.
+- **A flake with files in LFS:** `inputs.self.lfs = true;` at the top level
+  of its `flake.nix`.
+- **treefmt in a repository with LFS files:** every `filter=lfs` pattern of
+  `.gitattributes` into `excludes` in `treefmt.toml`.
+- **List the git aliases:** `git aliases`.
+
+## If something goes wrong
+
+| You see                                                                   | Probable cause                                                      | What to do                                                         |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| A git command in a service fails in the LFS filter                        | `git-lfs` not on the unit's `PATH`; the filter is `required = true` | the unit's `path` (Common tasks)                                   |
+| A flake input has the LFS pointer text instead of the file, without error | LFS is off for that fetch                                           | `inputs.self.lfs` in that flake, or `?lfs=1` in the consumer's URL |
+| `error: uploading to 'file://…/info/lfs/objects/batch' is not supported`  | Nix cannot use a `file://` LFS remote                               | fetch from an HTTP(S) remote with an LFS server                    |
+| treefmt fails on an LFS file no formatter matches, or rewrites one        | an LFS pattern is missing from `excludes`                           | `excludes` (Common tasks)                                          |
+
+## Reference
+
+### Your git config
+
+Home-manager's git (`home/flodet/_shared/components/git`): `gitconfig` there
+has your name, the aliases and signed commits (`commit.gpgsign = true` with
+the YubiKey's signing subkey, docs/yubikey.md; `commit.verbose` shows the diff
+below the message). `delta` is the pager for diff, log, show, blame and
+`add -p` (`n`/`N` jump between files). Global ignores: `.direnv/`, `result`,
+`result-*`, `.envrc.local`, `*.swp`, `*~`, `.DS_Store`, `.playwright-mcp/`.
+command-and-control's agent worktrees
+(`~/Projects/command-and-control/.bare/worktrees/agent-*`) commit as "Claude
+agent", unsigned.
+
+### Git LFS on these machines
 
 - Workstations: `hosts/_shared/components/git.nix` (`programs.git.lfs`) puts
   the LFS filter into `/etc/gitconfig` with `required = true` (a failing
@@ -10,17 +50,20 @@
 - Your user config: home-manager's git (`home/flodet/_shared/components/git`,
   `programs.git.lfs.enable`) has the same filter.
 - System services: the filter, LFS's hooks and its `file://` transfer call
-  `git-lfs` by name, so a unit that works on an LFS repository needs
-  `path = [ pkgs.git pkgs.git-lfs ];`.
+  `git-lfs` by name, so a unit that works on an LFS repository needs it on
+  its `path`.
 - Jails: LFS works inside as outside ([docs/jail.md](jail.md)); `jail push`
   carries the LFS objects of the pushed commits
   ([ADR 0008](adr/0008-jail-push-lfs.md)).
-- Servers (`moon`, `vps`): no system git config and no git-lfs; no git work
-  happens there.
+- Servers (`moon`, `vps`): no system git config and no git-lfs. The only git
+  work there is the read-only checkout of this repository that
+  `nix-config-checkout` makes at the first boot
+  (`hosts/_shared/components/server/nix-config-checkout.nix`, docs/installer.md);
+  it needs no LFS.
 - Offline remote: a `file://` remote uses git-lfs's standalone file transfer
   (the jail VM test, `pkgs/jail/test.nix`). Nix cannot fetch from it (below).
 
-## Nix flakes with LFS files (Nix 2.35)
+### Nix flakes with LFS files (Nix 2.35)
 
 - A local checkout (`nix eval .`, `nix build .`, `nix develop`, direnv's
   `use flake`) sees the content when the worktree is dirty. Clean, it sees the
@@ -38,7 +81,7 @@
   `/info/lfs`), not git-lfs. A `file://` LFS remote fails:
   `error: uploading to 'file://…/info/lfs/objects/batch' is not supported`.
 
-## Tools that walk files (treefmt)
+### Tools that walk files (treefmt)
 
 `on-unmatched = "fatal"` (`treefmt.toml`) fails on a file no formatter
 matches. In a repository with LFS files, put every `filter=lfs` pattern of
