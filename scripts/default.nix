@@ -137,12 +137,14 @@ rec {
     runtimeInputs = [
       pkgs.git
       pkgs.coreutils
+      pkgs.util-linux # flock
     ];
     text = builtins.readFile ./nix-config-checkout/register.sh;
     derivationArgs = {
       nativeBuildInputs = [
         pkgs.git
         pkgs.shellcheck
+        pkgs.util-linux # flock, also in the test
       ];
       postCheck = ''
         shellcheck ${./nix-config-checkout/register-test.sh}

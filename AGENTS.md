@@ -35,7 +35,7 @@ agents-context [--session FILE]            # what enters the agents' context per
 opencode                                   # second coding agent on Qwen4-35B-A3B from an OpenAI-compatible server (client only, untested; docs/opencode.md)
 pi                                         # third coding agent, the same Qwen server, no permission system (client only, untested; docs/pi.md)
 winvm help                                 # Windows test VMs on QEMU/KVM (pkgs/winvm/README.md); data in WINVM_HOME
-nix-config-register                        # in ~/.nix-config after an install: lock to ~/.nix-secrets; with the YubiKey also register the host on GitHub's secrets (docs/installer.md)
+nix-config-register --interactive          # in ~/.nix-config after an install: the first-login setup window by hand: register the host on GitHub's secrets (YubiKey), commit, offer to push (docs/installer.md)
 ux-drive --help                            # a TUI or CLI in tmux, a desktop app in a headless cage, for the ux-reviewer agent (pkgs/ux-drive)
 ```
 

@@ -241,14 +241,15 @@ checkout="$home/.nix-config"
 # key is the old one until then (hence the one-time ssh options).
 once="-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null -o GlobalKnownHostsFile=/dev/null"
 # What registering a key in the two repositories takes (docs/secrets.md)
-publish="in ~/.nix-config with the YubiKey: nix-config-register (sops-sync, commits both repositories), then push ~/.nix-secrets and ~/.nix-config"
+publish="with network and the YubiKey: cd ~/.nix-config && nix-config-register --interactive (re-encrypts with sops-sync, commits both repositories, offers to push; asks before each step)"
 publish_server="sops-sync, commit ~/.nix-secrets, nix flake update secrets, commit ~/.nix-config, push both"
 server_how="From your workstation, in ~/.nix-config: scp $once $host:.nix-config/keys/hosts/$host.age keys/hosts/ && scp $once $host:.nix-config/hosts/$host/ssh_host_ed25519_key.pub hosts/$host/ && ssh-keygen -lf hosts/$host/ssh_host_ed25519_key.pub (must be ${hostfp:-the fingerprint above}) && cat keys/hosts/$host.age (must be $pubkey: the files come over a connection nothing verified, and secrets get encrypted to this key); then $publish_server; then deploy (docs/cloud.md)."
 # shellcheck disable=SC2088 # the ~ in the messages is meant literally
 if [[ -d $checkout/.git ]]; then
   # restored backup with a checkout: put the files there
   (cd "$work" && cp --parents "${keep[@]}" "$checkout/")
-  how="In your restored ~/.nix-config (YubiKey plugged in, ~/.nix-secrets cloned): $publish"
+  how="In your restored ~/.nix-config (YubiKey plugged in, ~/.nix-secrets cloned): $publish. The window \"Set up this machine\" at the first login runs it for you."
+  setup=yes
   [[ $role != server ]] || how="The restored ~/.nix-config has this host's new keys as local changes. $server_how"
 elif [[ ! -e $checkout ]]; then
   # becomes a git checkout on the first login (user service nix-config-checkout)
@@ -256,7 +257,8 @@ elif [[ ! -e $checkout ]]; then
   # a server never evaluates its copy: the lock as published (and no
   # ~/.nix-secrets there, below)
   [[ $role != server ]] || cp --no-preserve=mode "$repo_src/flake.lock" "$checkout/flake.lock"
-  how="Works offline as installed: ~/.nix-config is locked to ~/.nix-secrets. On the first login with network ~/.nix-config becomes a checkout of GitHub's main plus this host's key; with the YubiKey plugged in, ~/.nix-secrets is put onto GitHub's history and re-encrypted (PIN prompt), and both are committed (nix-config-register). Then push ~/.nix-secrets and ~/.nix-config"
+  how="Works offline as installed: ~/.nix-config is locked to ~/.nix-secrets. On the first login a window \"Set up this machine\" opens (nix-config-register --interactive): with network it makes ~/.nix-config a checkout of GitHub's main plus this host's key, then with the YubiKey puts ~/.nix-secrets onto GitHub's history, re-encrypts it for $host, commits both repositories and offers to push them. It explains and asks before each step (the PIN is for GitHub and for decrypting). Closed early, a notification \"Set up now\" opens it again; it comes back at every login until it is done."
+  setup=yes
   # a server: a read-only checkout on the first boot with network (system
   # service nix-config-checkout, server/nix-config-checkout.nix)
   [[ $role != server ]] || how="On the first boot with network ~/.nix-config becomes a checkout of GitHub's main, with this host's keys as local changes. $server_how"
@@ -285,6 +287,12 @@ if [[ $role != server ]]; then
     rm -f "$home/install-$host/.nix-secrets/.git/install-host"
     how="$how (~/.nix-secrets exists but isn't a git repository: the installed one is ~/install-$host/.nix-secrets)"
   fi
+fi
+# The setup window at every login until it registered this host
+# (home/flodet/_shared/components/nix-config-checkout.nix)
+if [[ $role != server && ${setup:-} == yes ]]; then
+  mkdir -p "$home/.local/state/nix-config"
+  touch "$home/.local/state/nix-config/setup-pending"
 fi
 next="Done. Reboot, remove the stick, log in, plug in the YubiKey.
 $how"

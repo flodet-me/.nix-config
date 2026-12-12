@@ -51,10 +51,11 @@ The mechanics (decided by: agent):
   history) a local repository at the same path, `~/.nix-secrets`, commits it
   and the host's registration there, and locks the config to that commit;
   the new machine gets both, so it rebuilds offline forever. When it has
-  network and the YubiKey, `nix-config-register` (first login, or by hand)
-  keeps the install's commit on the branch `install/<host>`, moves `main`
-  onto GitHub's history, re-encrypts and commits both repositories; pushing
-  stays with the user. `provision-server` locks to `~/.nix-secrets`' working
+  network and the YubiKey, `nix-config-register --interactive` (a window at
+  every login until it is done, or by hand) keeps the install's commit on the
+  branch `install/<host>`, moves `main` onto GitHub's history, re-encrypts and
+  commits both repositories, asking before each step; it offers to push, and
+  pushes only on the user's `y`. `provision-server` locks to `~/.nix-secrets`' working
   tree for the install and restores `flake.lock` afterwards.
 - The weekly `update-flake-lock` names every input but `secrets`.
 

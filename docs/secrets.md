@@ -68,8 +68,9 @@ To try an uncommitted change in one build, add
 Usually nothing to do by hand:
 
 - **From the installer stick** (docs/installer.md): `install-host` makes the
-  host's key and registers it, and `nix-config-register` finishes it at the
-  first login with network and the YubiKey. You only push.
+  host's key and registers it, and the setup window at the first login
+  (`nix-config-register --interactive`) finishes it with network and the
+  YubiKey and offers to push.
 - **A cloud server:** `provision-server` (docs/cloud.md).
 
 By hand, for a host that is already running (YubiKey plugged in):
@@ -215,9 +216,9 @@ gpg reports a missing PIN prompt (timed out) as
 `install-host` gives a new machine its own `~/.nix-secrets` (one local
 commit, re-encrypted for its key) with `~/.nix-config` locked to it, so it
 has its secrets from the first boot and rebuilds without network.
-`nix-config-register` later moves it onto GitHub's history (the install's
-commit stays on the branch `install/<host>`) and commits both repositories;
-you push them. Details: docs/installer.md, "How it works".
+The setup window at the first login (`nix-config-register --interactive`)
+later moves it onto GitHub's history (the install's commit stays on the
+branch `install/<host>`), commits both repositories and offers to push them. Details: docs/installer.md, "How it works".
 
 ### Files
 
